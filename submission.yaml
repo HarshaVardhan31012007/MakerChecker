@@ -1,7 +1,11 @@
-# Filled in by the organisers when your team repo is created. Do not change it:
-# team and use case come from the official roster, and the evaluation uses the roster.
-team_id: ""
-team_name: ""
-prefix: ""
-use_case: ""
-members: []
+# Filled in by the organisers. Do not change team or use case details:
+# they come from the official roster, and the evaluation uses the roster.
+team_id: T01
+team_name: T01
+prefix: uc01
+members:
+- viha7
+- HarshaVardhan31012007
+- Jaidev-cr7
+- ritwin82
+- Ad1th
