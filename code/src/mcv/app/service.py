@@ -197,7 +197,7 @@ class Service:
             raise ValueError("Core returned duplicate request IDs")
         return results, plain(inputs)
 
-    def _run(self, ledger, actor_id, request_id=None, submission_id=None, snapshot=None):
+    def _run(self, ledger, actor_id, request_id=None, submission_id=None, snapshot=None, attachments=()):
         rules = self._ruleset(ledger)
         try:
             if snapshot is None:
@@ -228,6 +228,8 @@ class Service:
                   "engine_hash": self.ports.engine_hash, "required_checkers": required,
                   "submission_id": submission_id, "submitter": actor_id if submission_id else None,
                   "submitters": submitters}
+        if attachments:
+            record["attachments"] = list(attachments)
         run_id = ledger.append("validation", actor_id, record)
         self._draft_after_validation(ledger, run_id, rules, snapshot, all_results)
         return run_id, results
@@ -333,7 +335,27 @@ class Service:
                     break
             return feed
 
-    def _submit(self, ledger, identity, request_id, submission_id):
+    def submission_documents(self, actor, request_id, run_id, index=None):
+        with self.store.transaction() as ledger:
+            self._actor(ledger, actor, "decide", request_id)
+            run = current_run(ledger, request_id)
+            if run["record_id"] != run_id:
+                raise ValueError("The run changed. Reopen the case.")
+            self._check_duty(ledger, actor, request_id, run["body"])
+            body = run["body"]
+            if not body.get("submission_id"):
+                # Revalidation can produce a new run for the same captured inputs.
+                latest = next((entry["body"] for entry in reversed(ledger.events("validation"))
+                               if entry["body"].get("submission_id") and entry["body"]["request_id"] == request_id), {})
+                body = latest if latest.get("snapshot") == body["snapshot"] else {}
+            docs = body.get("attachments", [])
+            if index is None:
+                return [{k: v for k, v in doc.items() if k != "content"} for doc in docs]
+            if index < 0 or index >= len(docs):
+                raise KeyError("document")
+            return docs[index]
+
+    def _submit(self, ledger, identity, request_id, submission_id, documents):
         if not isinstance(submission_id, str) or not submission_id.strip() or len(submission_id) > 128:
             raise IntakeRefused("invalid_submission_id", "A nonblank submission ID of up to 128 characters is required")
         for entry in ledger.events("validation"):
@@ -341,15 +363,17 @@ class Service:
             if body["submission_id"] == submission_id:
                 if body["submitter"] != identity or body["request_id"] != request_id:
                     raise IntakeRefused("submission_id_conflict", "Submission ID already belongs to a different submission")
+                if documents != body.get("attachments", []):
+                    raise IntakeRefused("submission_id_conflict", "These files differ from the recorded submission")
                 return case_view(ledger, entry, body["results"][0])
-        run_id, results = self._run(ledger, identity, request_id, submission_id)
+        run_id, results = self._run(ledger, identity, request_id, submission_id, attachments=documents)
         return case_view(ledger, ledger.record("validation", run_id), results[0])
 
-    def submit(self, actor, request_id, submission_id):
+    def submit(self, actor, request_id, submission_id, *, documents=()):
         with self.store.transaction(write=True) as ledger:
             identity = self._actor(ledger, actor, "submit", request_id)
             try:
-                return masked_case(self._submit(ledger, identity, request_id, submission_id))
+                return masked_case(self._submit(ledger, identity, request_id, submission_id, list(documents)))
             except (IntakeRefused, UnknownRequest, ValidationIncomplete, Unavailable) as error:
                 refusal = error
             reasons = {UnknownRequest: "unknown_request", ValidationIncomplete: "validation_incomplete",
