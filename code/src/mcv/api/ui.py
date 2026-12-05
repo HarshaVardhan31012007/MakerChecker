@@ -400,7 +400,6 @@ def render_workbench_html() -> str:
     </header>
 
     <main class="content">
-      <div id="workflowStepper" class="stepper"></div>
       <div id="globalBanner"></div>
       <div id="errorBanner" class="banner banner-exc hidden"></div>
 
@@ -718,32 +717,9 @@ def render_workbench_html() -> str:
         if (state.activeTab === 'rules' && state.app.actor && state.app.service_available) {
           await loadProposals();
         }
-        renderStepper();
       } catch (e) {
         showError(e.message);
       }
-    }
-
-    function renderStepper() {
-      const { service_available, startup, actor } = state.app || {};
-      const hasRuleset = !!(startup && startup.active_ruleset);
-      const hasLiveCases = !state.isPreview && state.cases.length > 0;
-      const hasDecision = !state.isPreview && state.cases.some(c => (c.decisions || []).length > 0);
-      const steps = [
-        { n: 1, title: 'Sign In', sub: actor ? `${actor.user} (${actor.role})` : 'Choose Maker/Checker/Admin', done: !!actor, act: () => actor ? switchTab('cases') : openLogin() },
-        { n: 2, title: 'Baseline Ruleset', sub: hasRuleset ? 'Active & verified' : (service_available ? 'Admin import & approve' : 'Preview active'), done: hasRuleset, act: () => switchTab('rules') },
-        { n: 3, title: 'Validate & Submit', sub: hasLiveCases ? `${state.cases.length} live cases` : 'Run all & Maker submit', done: hasLiveCases, act: () => switchTab('cases') },
-        { n: 4, title: 'Checker Decision', sub: hasDecision ? 'Decisions recorded' : 'Independent Approve/Investigate', done: hasDecision, act: () => switchTab('cases') }
-      ];
-      let foundCurrent = false;
-      $('workflowStepper').innerHTML = steps.map((s, idx) => {
-        const cls = s.done ? 'done' : (!foundCurrent ? (foundCurrent = true, 'current') : '');
-        return `<button type="button" class="step-pill ${cls}" onclick="window._stepAct(${idx})">
-          <span class="step-num">${s.done ? '✓' : s.n}</span>
-          <div><div class="step-title">${esc(s.title)}</div><div class="step-sub">${esc(s.sub)}</div></div>
-        </button>`;
-      }).join('');
-      window._stepAct = (i) => steps[i].act();
     }
 
     function renderHeader() {
