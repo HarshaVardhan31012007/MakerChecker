@@ -179,3 +179,6 @@ details>summary::-webkit-details-marker{display:none}
 details>summary::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .25s var(--ease-out)}
 details[open]>summary::before{transform:rotate(45deg)}
 .more-tools>summary::before{display:none}
+.env-list{border:0;border-top:1px solid var(--ink);border-radius:0;overflow:visible}
+.env-row{background:transparent;border-top:0;border-bottom:1px solid var(--rule);padding:16px 4px;transition:background-color .2s var(--ease-out)}
+.env-row:hover{background:color-mix(in srgb,var(--sheet) 70%,transparent)}
