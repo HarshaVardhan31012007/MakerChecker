@@ -307,16 +307,17 @@ BEGIN
      WHERE NEW.author_type IS NOT (SELECT actor_type FROM users WHERE user_id = NEW.author_id);
 END;
 
-CREATE TRIGGER IF NOT EXISTS proposals_fixed_columns BEFORE UPDATE ON proposals
-WHEN NEW.proposal_id IS NOT OLD.proposal_id OR NEW.author_id IS NOT OLD.author_id
-  OR NEW.author_type IS NOT OLD.author_type OR NEW.base_ruleset_hash IS NOT OLD.base_ruleset_hash
-  OR NEW.proposed_ruleset_hash IS NOT OLD.proposed_ruleset_hash OR NEW.proposed_json IS NOT OLD.proposed_json
-  OR NEW.changes_json IS NOT OLD.changes_json OR NEW.direction IS NOT OLD.direction
-  OR NEW.created_at IS NOT OLD.created_at
-BEGIN SELECT RAISE(ABORT, 'refused: proposal columns fixed'); END;
-
+-- One BEFORE UPDATE trigger per table: SQLite does not promise an order between triggers,
+-- so every check lives in one body, in the order the codes should win.
 CREATE TRIGGER IF NOT EXISTS proposals_update BEFORE UPDATE ON proposals
 BEGIN
+    -- only state, reviewer_id, replay_json and decided_at may change
+    SELECT RAISE(ABORT, 'refused: proposal columns fixed')
+     WHERE NEW.proposal_id IS NOT OLD.proposal_id OR NEW.author_id IS NOT OLD.author_id
+        OR NEW.author_type IS NOT OLD.author_type OR NEW.base_ruleset_hash IS NOT OLD.base_ruleset_hash
+        OR NEW.proposed_ruleset_hash IS NOT OLD.proposed_ruleset_hash OR NEW.proposed_json IS NOT OLD.proposed_json
+        OR NEW.changes_json IS NOT OLD.changes_json OR NEW.direction IS NOT OLD.direction
+        OR NEW.created_at IS NOT OLD.created_at;
     -- state moves forward only
     SELECT RAISE(ABORT, 'refused: proposal state')
      WHERE NEW.state IS NOT OLD.state
@@ -385,12 +386,11 @@ BEGIN
      WHERE NEW.status IS NOT 'PENDING';
 END;
 
-CREATE TRIGGER IF NOT EXISTS cases_fixed_columns BEFORE UPDATE ON cases
-WHEN NEW.request_id IS NOT OLD.request_id OR NEW.customer_id IS NOT OLD.customer_id
-BEGIN SELECT RAISE(ABORT, 'refused: case columns fixed'); END;
-
 CREATE TRIGGER IF NOT EXISTS cases_update BEFORE UPDATE ON cases
 BEGIN
+    -- only latest_result_hash, status and updated_at may change
+    SELECT RAISE(ABORT, 'refused: case columns fixed')
+     WHERE NEW.request_id IS NOT OLD.request_id OR NEW.customer_id IS NOT OLD.customer_id;
     -- previews sit beside live results; they never replace them
     SELECT RAISE(ABORT, 'refused: preview cannot be latest')
      WHERE (SELECT r.ruleset_state FROM results x JOIN runs r ON r.run_id = x.run_id
