@@ -1,0 +1,21 @@
+{
+  "version": "2",
+  "fields": {
+    "settlement_routing": {
+      "aliases": ["Settlement Rate", "Setl Rt"],
+      "comparison": "settlement_padding",
+      "evidence_requirements": [
+        {"document_type": "signed_instruction", "allowed_statuses": ["verified"], "allowed_sources": ["synthetic_document_register"]}
+      ]
+    },
+    "delivery_method": {
+      "aliases": ["DELIVERY_METHOD", "Delivery Method"],
+      "comparison": "exact",
+      "audit_values": {"01": "Mail", "03": "Email"}
+    },
+    "ach_hold": {
+      "aliases": ["ACH_HOLD", "ACH Hold"],
+      "comparison": "exact"
+    }
+  }
+}
