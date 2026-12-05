@@ -10,6 +10,17 @@ import sqlite3
 from mcv.app.service import Agent, CONFIG, Unavailable, from_checkout, optional_module, preview_alias, preview_results
 
 
+_COMMON = {"validate", "list-cases", "get-case", "verify", "export-csv"}
+_REVIEW = {"list-proposals", "propose", "propose-inbox", "replay-proposal", "replay"}
+_COMMANDS = {
+    "maker": _COMMON | {"submit", "maker-analytics"},
+    "checker": _COMMON | _REVIEW | {"decide", "checker-analytics", "suggest-alias", "propose-alias",
+                                    "suggest-case-aliases", "propose-case-alias"},
+    "admin": _COMMON | _REVIEW | {"import-baseline", "approve-proposal", "reject-proposal", "revert",
+                                  "issue-agent-token", "revoke-agent-token"},
+}
+
+
 def write_result(result, output=None):
     body = json.dumps(result, ensure_ascii=True, indent=2) + "\n"
     if output:
@@ -84,7 +95,6 @@ def main(argv=None):
             return
         if bool(args.user) == args.agent:
             raise ValueError("Use either --user or --agent for authenticated actions")
-        service = from_checkout()
         if args.agent:
             actor = Agent(os.environ.get("MCV_AGENT_TOKEN", ""))
         else:
@@ -92,6 +102,13 @@ def main(argv=None):
             if accounts is None or not callable(getattr(accounts, "sign_in", None)):
                 raise Unavailable("Core sign-in hand-off is pending")
             actor = accounts.sign_in(args.user, getpass("Password: "))
+            desk = accounts.workspace_for(actor)
+            if args.command not in _COMMANDS.get(desk, set()):
+                raise PermissionError("This account cannot perform that workspace action")
+        service = from_checkout()
+        if args.command == "get-case" and not args.agent:
+            write_result(service.get_case(actor, args.request_id, inspect=desk == "checker"))
+            return
         if args.command == "validate":
             write_result(service.run_all(actor), args.output)
             return
