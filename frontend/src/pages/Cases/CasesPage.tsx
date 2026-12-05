@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Play, Search } from 'lucide-react';
+import { Cell, Pie, PieChart, Tooltip } from 'recharts';
 import { useWorkbench } from '../../app/providers';
 import { api } from '../../services/api';
 import type { RoleAnalyticsResponse } from '../../types/api';
@@ -235,6 +236,92 @@ export function CasesPage() {
             </button>
           );
         })}
+      </div>
+
+      {/* Verdict Pie Chart & Field Accuracy Strip (flat, no nested boxes) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pb-5 mb-6 border-b border-hairline items-center">
+        <div className="flex items-center gap-5">
+          <div className="w-[120px] h-[120px] shrink-0">
+            <PieChart width={120} height={120}>
+              <Pie
+                data={[
+                  { name: 'Pass', value: metrics.pass, color: '#157347' },
+                  { name: 'Exception', value: metrics.exc, color: '#c02b2b' },
+                  { name: 'Incomplete', value: metrics.inc, color: '#b26500' },
+                ].filter((d) => d.value > 0)}
+                dataKey="value"
+                nameKey="name"
+                cx="50%"
+                cy="50%"
+                innerRadius={34}
+                outerRadius={54}
+                paddingAngle={2}
+                stroke="none"
+              >
+                {[
+                  { name: 'Pass', value: metrics.pass, color: '#157347' },
+                  { name: 'Exception', value: metrics.exc, color: '#c02b2b' },
+                  { name: 'Incomplete', value: metrics.inc, color: '#b26500' },
+                ]
+                  .filter((d) => d.value > 0)
+                  .map((entry) => (
+                    <Cell key={entry.name} fill={entry.color} />
+                  ))}
+              </Pie>
+              <Tooltip
+                contentStyle={{
+                  background: 'var(--surface-elevated)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '4px',
+                  fontSize: '12px',
+                }}
+              />
+            </PieChart>
+          </div>
+          <div className="space-y-1.5 text-[12.5px]">
+            <div className="font-semibold text-ink mb-2">Verdict Breakdown</div>
+            <div className="flex items-center gap-2 text-ink-secondary">
+              <span className="w-2 h-2 rounded-full bg-[#157347]" />
+              <span>Pass:</span>
+              <strong className="font-mono tabular-nums text-ink">{metrics.pass}</strong>
+            </div>
+            <div className="flex items-center gap-2 text-ink-secondary">
+              <span className="w-2 h-2 rounded-full bg-[#c02b2b]" />
+              <span>Exception:</span>
+              <strong className="font-mono tabular-nums text-ink">{metrics.exc}</strong>
+            </div>
+            <div className="flex items-center gap-2 text-ink-secondary">
+              <span className="w-2 h-2 rounded-full bg-[#b26500]" />
+              <span>Incomplete:</span>
+              <strong className="font-mono tabular-nums text-ink">{metrics.inc}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div className="md:pl-8 md:border-l border-hairline space-y-2.5 text-[12.5px]">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-ink">Field Reconciliation Accuracy</span>
+            <strong className="font-mono tabular-nums text-ink">
+              {metrics.fTotal
+                ? `${metrics.fMatched}/${metrics.fTotal} (${Math.round((metrics.fMatched / metrics.fTotal) * 100)}%)`
+                : '—'}
+            </strong>
+          </div>
+          <div className="h-2 w-full rounded-[2px] bg-recessed overflow-hidden flex gap-[1px]">
+            {metrics.fTotal > 0 && (
+              <>
+                <div style={{ width: `${(metrics.fMatched / metrics.fTotal) * 100}%`, background: '#157347' }} />
+                <div style={{ width: `${(metrics.fExc / metrics.fTotal) * 100}%`, background: '#c02b2b' }} />
+                <div style={{ width: `${(metrics.fUnreq / metrics.fTotal) * 100}%`, background: '#b26500' }} />
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-5 text-[12px] text-ink-muted">
+            <span>Matched: <strong className="font-mono text-ink">{metrics.fMatched}</strong></span>
+            <span>Exceptions: <strong className="font-mono text-ink">{metrics.fExc}</strong></span>
+            <span>Unrequested: <strong className="font-mono text-ink">{metrics.fUnreq}</strong></span>
+          </div>
+        </div>
       </div>
 
       {/* Role-Scoped Summary (flat, no card boxes) */}

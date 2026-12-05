@@ -119,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="w-1.5 h-1.5 rounded-full"
               style={{ background: serviceAvailable ? 'var(--pass)' : 'var(--text-muted)' }}
             />
-            <span>{serviceAvailable ? 'Live Ledger · Simulated' : 'Synthetic Preview · Simulated'}</span>
+            <span>{serviceAvailable ? 'Backend Connected · Simulated' : 'Preview Mode · Simulated'}</span>
           </div>
           <div className="flex items-center justify-between px-1">
             <span>Command bar</span>
