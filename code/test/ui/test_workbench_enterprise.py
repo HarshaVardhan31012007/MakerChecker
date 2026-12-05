@@ -146,6 +146,16 @@ def test_compliance_audit_packet_masks_customer_id_and_includes_seals(monkeypatc
         assert packet["customer_id_masked"] == "••••••9001"
         assert "CUST-9001" not in json.dumps(packet)
         assert set(packet["seals"].keys()) == {"run_id", "result_hash", "ruleset_hash", "engine_hash", "input_hash"}
+        assert client.post("/api/auth/login", json={"username": "checker1", "password": "demo-secret-123"}).status_code == 200
+        reviewed = client.get("/api/cases/REQ-1001").json()
+        assert reviewed["can_decide"]
+        decision = {"run_id": reviewed["run_id"], "result_hash": reviewed["result_hash"],
+                    "choice": "Approve", "note": "Private review note"}
+        assert client.post("/api/cases/REQ-1001/decide", json=decision).status_code == 200
+        shared = client.get("/api/cases/REQ-1001/packet").json()
+        assert shared["status"] == "Approved" and shared["decisions"][0]["choice"] == "Approve"
+        assert "note" not in shared["decisions"][0]
+        assert "customer_id" not in shared["result"]
 
 
 def test_case_scoped_alias_and_rule_drafts_endpoints(monkeypatch, workbench_service):

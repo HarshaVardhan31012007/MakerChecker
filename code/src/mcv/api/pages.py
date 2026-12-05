@@ -20,6 +20,7 @@ from mcv.app.accounts import ROLES, current_actor, load_users, sign_in
 from mcv.app.authz import Actor, Refused as AuthzRefused
 from mcv.app.keys import KeyRefused, get_key
 from mcv.app.masking import mask
+from mcv.app.views import masked_case
 from mcv.app.service import CONFIG, Refused, Unavailable, ValidationIncomplete, optional_module, preview_alias
 from mcv.store import IntegrityError
 
@@ -362,6 +363,8 @@ def export_case_packet(request_id: str, request: Request):
     service = require_service(request)
     try:
         case = service.get_case(actor, request_id)
+        if case.get("can_inspect_values"):
+            case = masked_case(case)
         raw_result = dict(case.get("result") or {})
         masked_customer = raw_result.get("customer_id_masked") or mask(raw_result.pop("customer_id", None))
         return {
