@@ -1,9 +1,6 @@
-# [Project Name]
+# UC01 Maker–Checker validator
 
-> Replace this whole README with your own — keep the section headings below,
-> since a missing/placeholder README costs you points under the "Artifacts
-> completeness" evaluation category (see the FAQ in the help repo for what's
-> being scored, at a high level).
+A configuration-driven validator for bank maker–checker changes. It compares what was **approved** with what the system **actually changed**, field by field and in both directions, and explains every finding. A Checker then records **Approve** or **Investigate**. The system never decides.
 
 ## Table of Contents
 - [Problem](#problem)
@@ -15,86 +12,106 @@
 - [Team](#team)
 
 ## Problem
-Your team's use case is in [`USE_CASE.md`](USE_CASE.md) (assigned by the organisers); the problem statement PDF
-and its synthetic data arrive in [`docs/`](docs/) on Fri 4 Dec.
-What's the specific gap you're closing, and for whom?
+A bank changes customer settings through maker–checker: a request is raised and approved, a **Maker** enters the change, and a **Checker** confirms that what was entered matches what was approved. Today that check is manual. It is slow, and errors slip through: a wrong routing number, a change that was never made, an extra change nobody asked for, or a missing supporting document. The problem statement is in [`USE_CASE.md`](USE_CASE.md) and [`docs/Use case/`](docs/Use%20case/).
 
 ## Solution
-What does your solution do? Who is it for? What's the core user flow?
+For each request, the validator pairs the approved request lines with the system's own change log. That log is an **independent** audit feed, not anything the Maker typed. The validator then:
+
+1. names each field through configured aliases (`Setl Rt` and `Settlement Rate` are the same routing field);
+2. normalises values while keeping the raw ones (for example, `zero_pad: 9` turns `0121000248` into `121000248`);
+3. matches in **both directions**: requested but not made, made but not requested, or made twice;
+4. compares the new value, the old value and the format (an ABA routing checksum), and checks required evidence;
+5. gives **PASS** only when there is no finding at all. Anything unknown becomes an exception, and an unreadable feed gives **Validation incomplete**.
+
+Every finding states the expected and actual values (raw and normalised), the source row IDs, the rule and the reason, plus `SIMULATED` or `INFERRED` labels. The five seeded scenarios:
+
+| Case | Verdict | Finding |
+|---|---|---|
+| REQ-1001 | PASS | none (routing matches only after `zero_pad`) |
+| REQ-1002 | EXCEPTION | `VALUE_MISMATCH`: approved 121000248, entered 091000019 |
+| REQ-1003 | EXCEPTION | `NOT_IMPLEMENTED`: routing change requested, never made |
+| REQ-1004 | EXCEPTION | `UNREQUESTED_CHANGE`: routing changed without a request |
+| REQ-1005 | EXCEPTION | `EVIDENCE_MISSING`: the value matches, but no supporting document |
+
+**Configuration, not code.** Fields, aliases, code tables, normalising steps, evidence policy and wording all live in [`code/config/ruleset.yaml`](code/config/ruleset.yaml). Removing the `zero_pad` line flips REQ-1001 to EXCEPTION with no code change (requirement 14). Rule changes are governed:
+
+- a change becomes a **proposal**;
+- **Rule Replay** re-runs every stored case under the old and new rules;
+- only provably stricter changes publish by themselves;
+- anything that could loosen a result needs a second person who isn't the author.
 
 ## Architecture
-See [`artifacts/arch/`](artifacts/arch/) for the diagram. Summarize the key
-components and data flow here in 3-5 sentences.
+Diagram and NFR map: [`artifacts/arch/`](artifacts/arch/), with page 1 as a PNG and the full three-page PDF.
+
+One container, one process, one SQLite database, fully offline. The layers only call downward:
+
+- **Front ends:** web pages and the CLI. Presentation only.
+- **Application service** (`mcv.app`): the single door. One `authorize` call denies by default, and separation of duty is checked by staff ID.
+- **Rule lifecycle** (`mcv.rules`): a strict YAML loader, schema v1, fingerprints, proposals, Rule Replay and the stricter-or-looser table.
+- **Constant core** (`mcv.core`): pure Python using only the standard library. No clock, network or files; a test enforces this. Same inputs, rules and engine give byte-identical results.
+- **Store** (`mcv.store`): SQLite in WAL mode with append-only tables and an HMAC-chained audit log.
+- **Adapters** (`mcv.adapters`): strict readers for markdown, CSV/TSV, JSON/JSONL, XML and fixed-width files.
+
+Every result carries `engine_hash`, `ruleset_hash` and `input_hash`. A decision binds to the exact `result_hash` the Checker saw, and `replay <run_id>` reproduces any past result.
 
 ## How to run
 ```bash
 # Clone
-git clone <this-repo-url>
-cd <this-repo>
+git clone https://github.com/ewfx/codeiton26-uc01-t01.git
+cd codeiton26-uc01-t01
 
-# Build & run (Docker is the expected path: replace the placeholder Dockerfile at the repo root with your own)
-docker build -t my-submission .
-docker run --env-file .env -p 8080:8080 my-submission
+# Build and run (the same way the organisers' self-check does)
+docker build -t uc01 .
+docker run --rm -p 8080:8080 --env-file .env.example uc01
+# open http://localhost:8080 ; health: http://localhost:8080/health
 
-# Or run tests locally
-cd code
-pip install -r requirements.txt   # or: npm install / mvn install / go build ...
-pytest                            # or your stack's test runner
+# Run the tests inside the image, offline
+docker run --rm --network=none -e HOME=/tmp uc01 python -m pytest -q -p no:cacheprovider
+
+# Or locally (Python 3.12)
+python -m venv .venv && . .venv/bin/activate
+pip install -r code/requirements.txt
+python -m pytest -q
 ```
+
+On first start the app generates its keys into the data folder. It then imports the baseline ruleset with its two-person approval record (`code/config/approvals/baseline.yaml`), runs the known-answer self-test, and checks the `core.lock` fingerprint and the audit chain.
+
+**Demo accounts** (SIMULATED, in [`code/config/users.yaml`](code/config/users.yaml)) all sign in with the demo-only `DEMO_PASSWORD` from `.env.example`:
+
+| Account | Role | Staff ID | Shows |
+|---|---|---|---|
+| `maker1` | Operator | NAC800 | submits cases |
+| `checker1`, `checker2` | Operator | NAC905, NAC906 | independent Checkers (two for two-Checker cases) |
+| `requestor101` | Operator | NAC101 | requested REQ-1001, so is refused as its Checker |
+| `approver0` | Operator | NAC900 | approved REQ-1001, so is refused as its Checker |
+| `admin1`, `admin2`, `admin3` | Admin | NAC950–NAC952 | rule approvals; admins never decide cases |
+
+**CLI** (signs in as a person, JSON output, stable exit codes):
+
+```bash
+docker run --rm -it -e DEMO_PASSWORD=demo-only-uc01 uc01 python -m mcv --user maker1 validate --all
+docker run --rm -it -e DEMO_PASSWORD=demo-only-uc01 uc01 python -m mcv --help
+```
+
+Exit codes: `0` OK · `1` completed with exceptions · `2` usage error · `3` refused · `4` input rejected or incomplete · `5` integrity failure.
 
 ## Tech stack
-- **Frontend:**
-- **Backend:**
-- **Database:**
-- **Other (LLM/GenAI APIs, infra, etc.):**
+- **Frontend:** server-rendered pages from FastAPI (autoescaped), with a small JSON API behind them
+- **Backend:** Python 3.12, FastAPI, uvicorn; a pure validation core using only the standard library
+- **Database:** SQLite (WAL); append-only tables protected by triggers; HMAC-SHA256 audit chain
+- **Other:** PyYAML (`BaseLoader` plus duplicate-key, tag and anchor checks), `hashlib` scrypt, `cryptography` (AES-256-GCM for portable handoff files), pytest and Hypothesis. **No external or LLM APIs.** The alias assistant is an offline character n-gram TF-IDF ranker whose output is only a proposal, never part of a verdict.
 
 ## Security
-Briefly describe: where secrets/config come from (should be `.env`, never
-committed — see `.env.example`), whether/how you handle any PII in your
-data, and anything else a reviewer should know.
+- **Secrets:** none are committed. `AUDIT_HMAC_KEY` and `SESSION_SECRET` are left empty in `.env.example`; the app then generates them at first start into the data folder (mode 0600), outside the database. `DEMO_PASSWORD` is a labelled demo-only value for the SIMULATED accounts.
+- **Access:** one permission check guards every action from the web, the CLI or an agent, and denies by default. A Checker who requested, approved or submitted a case is refused, compared by **staff ID**. Admins and AI agents can never decide a case. Approving an exception needs a written note.
+- **Integrity:** append-only tables and an HMAC chain, so a single changed byte fails `verify`. Every result carries three fingerprints. `code/core.lock` fingerprints the frozen engine; any change fails the build until a second person reviews the new lock.
+- **Input safety:** strict parsers with size, row and cell limits; no `eval` or `pickle`; YAML tags, anchors and duplicate keys are refused; document references must stay inside the evidence folder; parameterised SQL; CSV export neutralises formula cells.
+- **Data:** synthetic data only. The evidence register is labelled **SIMULATED** and the delivery code table **INFERRED**. Ignored columns are dropped at parse time; values are masked in lists and logs. The answer columns in `expected-results.md` are never read, and a test scrambles them to prove it.
 
 ## Team
-Team name and members are in `submission.yaml`. Add each member's role here:
-- [Member name](https://github.com/<username>): role
-
----
-### Must-have files (delete this section before submitting)
-We build, test and run every repo automatically from a fresh clone, without internet access, before the judges
-review the finalists. A repo that builds and runs gets credit for those checks. If it doesn't build in our sandbox,
-you don't lose points for it: those checks just aren't scored, and organisers look at it by hand. A repo with **no
-Dockerfile** (or still the placeholder) can't earn them at all.
-
-Use the **Submission self-check** to make sure yours works: **Actions → Submission self-check → Run workflow**, then
-open the run's Summary (or run `bash .github/scripts/self-check.sh` if you have Docker). It's advisory and doesn't
-affect your score. Run it after big changes and once more before the freeze.
-
-| File | Why it matters |
-|---|---|
-| Your own `Dockerfile` at the repo root (or in `code/`) | We build and start your app from it. The `Dockerfile` in the template is a **placeholder** with the rules in it: replace the whole file |
-| Every file your Dockerfile copies, e.g. `code/requirements.txt` / `package.json` / `pom.xml` / `go.mod` | A missing one fails the build: in our dry run, 2 of 10 builds failed on a missing `code/requirements.txt` |
-| Your test tool **inside the image**: `pytest` in `requirements.txt` / `jest` in `devDependencies` | We run your tests inside your own image; without the test tool they can't run at all |
-| An app that listens on `0.0.0.0` on the port your Dockerfile `EXPOSE`s, ideally with a `GET /health` route | We start the container and check it answers; `127.0.0.1`/`localhost` can't be reached from outside the container |
-| Tests under `code/test/` that pass **without internet** | Tests run with no network: mock LLM and other external API calls |
-| `README.md` (your own, all sections), `artifacts/arch/` diagram, `artifacts/demo/DEMO.md` link | Scored as artifacts |
-| Your deck in `docs/` (`CodeItOn_LT_Demo_UC##_Team##_2026.pptx`), copied from `docs/Presentation template/` | Used for the finalist presentation and judging |
-| `.env.example` (names only, no real values) and `submission.yaml` as we filled it in | Needed to start the app; identifies your team |
-
-Or check it by hand from a fresh clone:
-```bash
-git clone <this-repo-url> check && cd check
-docker build -t check .
-docker run --rm --network=none check python -m pytest   # or: npm test / mvn -o test
-```
-
-### Submission checklist (delete before submitting)
-- [ ] Deleted all `Delete this file` placeholder READMEs under `code/src`, `code/test`, `artifacts/arch`, `artifacts/demo`
-- [ ] Left `submission.yaml` as the organisers filled it in (team and use case come from the roster)
-- [ ] Added a real architecture diagram to `artifacts/arch/`
-- [ ] Added a demo link to `artifacts/demo/DEMO.md` **before the 06:00 hard freeze** (unlisted YouTube / Loom)
-- [ ] Added your deck to `docs/` as `CodeItOn_LT_Demo_UC##_Team##_2026.pptx`, every `[placeholder]` filled in, guidance slide deleted
-- [ ] Replaced the placeholder `Dockerfile` with your own; it builds **from a fresh clone** (every file it copies is committed) and the app responds on its exposed port
-- [ ] Tests exist under `code/test`, the test tool is installed in the image, and they pass with no internet
-- [ ] `.env.example` lists every required environment variable (no real secrets)
-- [ ] No committed secrets, API keys, or real personal data anywhere in the repo
-- [ ] Ran **Actions → Submission self-check → Run workflow** on your final code: green (or you know why it isn't)
-- [ ] Everything pushed before **06:00**: the repo becomes read-only then, with no grace period
+Team T01, use case UC01 (see [`submission.yaml`](submission.yaml)). Each lane owns its files outright; see [`AGENTS.md`](AGENTS.md) section 15.
+- [Ad1th](https://github.com/Ad1th): Core and security: validation engine, ruleset schema, permissions, separation of duty, self-test, `core.lock`
+- [ritwin82](https://github.com/ritwin82): Features and app: application service, store and audit chain, CLI, rule lifecycle, Docker
+- [Jaidev-cr7](https://github.com/Jaidev-cr7): Data and evidence: adapters, strict loader, baseline ruleset, simulated evidence
+- [HarshaVardhan31012007](https://github.com/HarshaVardhan31012007): UI and UX: workbench pages and styles
+- [viha7](https://github.com/viha7): team member
