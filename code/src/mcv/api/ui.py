@@ -766,6 +766,21 @@ def render_workbench_html() -> str:
       .grid-kpi { grid-template-columns: repeat(2, 1fr); }
       .cmd-trigger { min-width: auto; }
     }
+    h1 {font-family: Georgia, serif; font-weight: 500; font-size: clamp(30px, 4vw, 44px); letter-spacing: -.035em; margin: 6px 0 18px;}
+    h2 {font-size: 18px;}
+    :focus-visible {outline: 3px solid #16857d; outline-offset: 3px;}
+    .card, .split > *, .toolbar > * {min-width: 0;}
+    .card .mono {overflow-wrap: anywhere;}
+    button[aria-pressed=true] {background: var(--primary); color: white;}
+    @media (max-width:860px) {
+      .sidebar {display:block;} .nav {display:flex;overflow-x:auto;gap:4px;margin-top:8px;}
+      .nav-btn {width:auto;flex:none;white-space:nowrap;} .brand-sub {display:none;}
+      .content {padding:14px;} .topbar {position:static;padding:10px 14px;}
+      .grid-kpi {grid-template-columns:repeat(2,minmax(0,1fr));}
+      .card {padding:14px;} .split {grid-template-columns:minmax(0,1fr);}
+      .banner {flex-wrap:wrap;} .toolbar {flex-wrap:wrap;}
+    }
+    @media (prefers-reduced-motion: reduce) {*,*::before,*::after {animation:none!important;transition:none!important;}}
   </style>
 </head>
 <body>
@@ -848,11 +863,12 @@ def render_workbench_html() -> str:
 
     <main class="content">
       <div id="globalBanner"></div>
-      <div id="errorBanner" class="banner banner-exc hidden"></div>
+      <div role="alert" id="errorBanner" class="banner banner-exc hidden"></div>
 
       <!-- TAB: CASES -->
       <section id="tab-cases">
         <div id="caseListView">
+          <h1>Case workbench</h1>
           <div class="dash-top">
             <div class="grid-kpi" id="kpiGrid"></div>
             <div class="analytics-card" id="analyticsCard">
@@ -894,15 +910,15 @@ def render_workbench_html() -> str:
             <div class="toolbar">
               <div class="search-box">
                 <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input id="searchInput" class="input" type="search" placeholder="Filter request ID or masked customer… (/)" />
+                <input aria-label="Search cases" id="searchInput" class="input" type="search" placeholder="Filter request ID or masked customer… (/)" />
               </div>
-              <select id="verdictFilter" class="select">
+              <select aria-label="Filter by verdict" id="verdictFilter" class="select">
                 <option value="ALL">All Verdicts</option>
                 <option value="PASS">PASS</option>
                 <option value="EXCEPTION">EXCEPTION</option>
                 <option value="INCOMPLETE">INCOMPLETE</option>
               </select>
-              <select id="statusFilter" class="select">
+              <select id="statusFilter" aria-label="Filter by status" class="select">
                 <option value="ALL">All Statuses</option>
                 <option value="Pending">Pending</option>
                 <option value="Approved">Approved</option>
@@ -1343,7 +1359,7 @@ def render_workbench_html() -> str:
 
       // Demo chips in login modal (one Maker, one Checker, one Admin for quick testing)
       $('demoWarning').classList.toggle('hidden', demo_password_configured);
-      const primaryDemoUsers = new Set(['maker1', 'checker1', 'admin1']);
+      const primaryDemoUsers = new Set(['maker1', 'checker1', 'checker2', 'admin1', 'admin2', 'admin3']);
       $('demoChips').innerHTML = (demo_users || [])
         .filter(u => primaryDemoUsers.has(u.username))
         .map(u =>
