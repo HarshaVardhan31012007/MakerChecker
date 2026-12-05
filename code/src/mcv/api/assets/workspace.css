@@ -164,3 +164,5 @@ button.mini:hover{border-color:var(--ink);color:var(--ink);background:transparen
 .stat strong{font:400 2.1rem/1.1 var(--serif);letter-spacing:-.02em;color:var(--ink)}
 .stat small{font:500 .68rem var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .empty{padding:22px 0;color:var(--muted);font-style:italic;font-family:var(--serif);font-size:1.05rem}
+.feed li{padding:12px 0;border-bottom:1px solid var(--rule-soft)}
+.feed time{font:400 .74rem var(--mono);color:var(--faint);margin-bottom:2px}
