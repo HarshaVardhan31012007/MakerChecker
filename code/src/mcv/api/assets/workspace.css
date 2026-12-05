@@ -108,3 +108,6 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .environment{font:500 .7rem var(--mono);letter-spacing:.06em;color:var(--amber);gap:8px}
 .environment i{background:var(--amber);border-radius:50%;width:7px;height:7px;box-shadow:0 0 0 3px var(--amber-wash)}
 .content{max-width:1180px;padding:clamp(28px,4vw,52px) clamp(20px,4vw,56px) 80px;margin:0}
+.page-heading{align-items:flex-end;margin-bottom:34px;padding-bottom:20px;border-bottom:1px solid var(--rule)}
+.page-heading h1{font:450 clamp(2.3rem,3.4vw,3.4rem)/1.04 var(--serif);letter-spacing:-.03em;margin-bottom:10px}
+.page-heading p{max-width:62ch;font-size:1rem}
