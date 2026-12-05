@@ -699,7 +699,7 @@ class Store:
             rows = conn.execute(
                 "SELECT c.request_id, c.customer_id, c.latest_result_hash, c.status, c.updated_at, "
                 "x.run_id, x.verdict, x.required_checkers, "
-                "(SELECT COUNT(DISTINCT upper(trim(d.checker_staff_id))) FROM decisions d "
+                "(SELECT COUNT(DISTINCT upper(d.checker_staff_id)) FROM decisions d "
                 " WHERE d.result_hash = c.latest_result_hash AND d.decision = 'APPROVE') AS approvals "
                 "FROM cases c JOIN results x ON x.result_hash = c.latest_result_hash "
                 "ORDER BY c.request_id").fetchall()
@@ -746,7 +746,7 @@ class Store:
             status = "INVESTIGATE"
         else:
             row = conn.execute(
-                "SELECT x.required_checkers, (SELECT COUNT(DISTINCT upper(trim(d.checker_staff_id))) "
+                "SELECT x.required_checkers, (SELECT COUNT(DISTINCT upper(d.checker_staff_id)) "
                 "FROM decisions d WHERE d.result_hash = x.result_hash AND d.decision = 'APPROVE') AS approvals "
                 "FROM results x WHERE x.result_hash = ?", (result_hash,)).fetchone()
             status = "APPROVED" if row["approvals"] >= row["required_checkers"] else "PENDING"

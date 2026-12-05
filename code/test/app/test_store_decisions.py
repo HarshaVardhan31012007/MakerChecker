@@ -138,8 +138,43 @@ def test_refused_separation_of_duty(env, checker, why):
     _assert_refused(env, rh, "refused: separation of duty", checker=checker, decision="INVESTIGATE")
 
 
-def test_separation_of_duty_ignores_case_and_spaces_in_header_ids(env):
-    rh = env.decidable(requestor=" nac905 ")
+def test_separation_of_duty_ignores_case_in_header_ids(env):
+    rh = env.decidable(requestor="nac905")
+    _assert_refused(env, rh, "refused: separation of duty", checker="u-checker1")
+
+
+@pytest.mark.parametrize("staff", [" NAC905", "NAC905 ", "\tNAC905", "NAC905\u00a0", "NAC 905", "NAC905\u200b",
+                                   "NAC9O5\u0410", "", "N" * 33])
+@pytest.mark.parametrize("column", ["requestor", "approver"])
+def test_header_staff_ids_must_be_canonical(env, staff, column):
+    """Whitespace or look-alike characters in a header ID would slip past the duty check, so intake refuses them."""
+    with pytest.raises((Refused, ValueError)):
+        env.submit(**{column: staff})
+    assert env.count("submissions") == 0
+
+
+@pytest.mark.parametrize("staff", ["NAC905 ", "\tNAC999", "NAC\u00a0999", ""])
+def test_account_staff_ids_must_be_canonical(env, staff):
+    user = {"user_id": "u-x", "username": "x", "staff_id": staff, "role": "OPERATOR", "password_hash": "h"}
+    with pytest.raises((Refused, ValueError)):
+        env.store.seed_users([user], env.at())
+    assert env.store.get_user(user_id="u-x") is None
+
+
+def test_separation_of_duty_covers_every_submission_of_the_request(env):
+    """maker1 submits; someone else re-submits and that run becomes latest; maker1 is still refused."""
+    env.submit(submitted_by="u-maker1")
+    sid2 = env.submit(submitted_by="u-checker2")
+    rh = env.run(submission_id=sid2, started_by="u-checker2")
+    _assert_refused(env, rh, "refused: separation of duty", checker="u-maker1")
+    _assert_refused(env, rh, "refused: separation of duty", checker="u-checker2")
+    assert env.decide(rh, checker="u-checker1") == "APPROVED"
+
+
+def test_separation_of_duty_covers_header_ids_of_every_submission(env):
+    env.submit(requestor="NAC905")                     # an earlier submission named checker1 as requestor
+    sid2 = env.submit(requestor="NAC101")
+    rh = env.run(submission_id=sid2)
     _assert_refused(env, rh, "refused: separation of duty", checker="u-checker1")
 
 

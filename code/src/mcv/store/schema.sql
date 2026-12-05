@@ -17,7 +17,7 @@
 CREATE TABLE IF NOT EXISTS users (
     user_id        TEXT PRIMARY KEY,
     username       TEXT NOT NULL UNIQUE,
-    staff_id       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    staff_id       TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK (length(staff_id) BETWEEN 1 AND 32 AND staff_id NOT GLOB '*[^A-Za-z0-9_-]*'),  -- canonical: no spaces or look-alikes
     role           TEXT NOT NULL CHECK (role IN ('OPERATOR', 'ADMIN')),
     actor_type     TEXT NOT NULL DEFAULT 'person' CHECK (actor_type IN ('person', 'agent')),
     password_hash  TEXT NOT NULL,
@@ -29,8 +29,8 @@ CREATE TABLE IF NOT EXISTS submissions (
     request_id          TEXT NOT NULL,
     customer_id         TEXT NOT NULL,
     submitted_by        TEXT NOT NULL REFERENCES users (user_id),
-    requestor_staff_id  TEXT NOT NULL,                  -- from the request header (separation of duty)
-    approver_staff_id   TEXT NOT NULL,                  -- from the request header (separation of duty)
+    requestor_staff_id  TEXT NOT NULL CHECK (length(requestor_staff_id) BETWEEN 1 AND 32 AND requestor_staff_id NOT GLOB '*[^A-Za-z0-9_-]*'),  -- request header (duty check)
+    approver_staff_id   TEXT NOT NULL CHECK (length(approver_staff_id) BETWEEN 1 AND 32 AND approver_staff_id NOT GLOB '*[^A-Za-z0-9_-]*'),  -- request header (duty check)
     snapshot_hash       TEXT NOT NULL CHECK (snapshot_hash GLOB 'sha256:*'),
     created_at          TEXT NOT NULL
 );
@@ -468,7 +468,7 @@ BEGIN
     SELECT RAISE(ABORT, 'refused: not enough approvals')
      WHERE NEW.latest_result_hash IS OLD.latest_result_hash AND NEW.status = 'APPROVED'
        AND OLD.status IS NOT 'APPROVED'
-       AND (SELECT COUNT(DISTINCT upper(trim(checker_staff_id))) FROM decisions
+       AND (SELECT COUNT(DISTINCT upper(checker_staff_id)) FROM decisions
              WHERE result_hash = NEW.latest_result_hash AND decision = 'APPROVE')
          < (SELECT required_checkers FROM results WHERE result_hash = NEW.latest_result_hash);
     SELECT RAISE(ABORT, 'refused: no investigate decision')
@@ -513,16 +513,15 @@ BEGIN
      WHERE (SELECT role FROM users WHERE user_id = NEW.checker_id) = 'ADMIN';
     SELECT RAISE(ABORT, 'refused: staff id mismatch')
      WHERE (SELECT staff_id FROM users WHERE user_id = NEW.checker_id) IS NOT NEW.checker_staff_id;
-    -- I2: never the requestor, the approver or the submitter (compared by staff ID)
+    -- I2: never the requestor, the approver or the submitter (compared by staff ID), across every
+    -- submission of the same request, so a re-submission by someone else cannot launder the Maker.
+    -- Staff IDs are canonical (CHECKs above); case is ignored.
     SELECT RAISE(ABORT, 'refused: separation of duty')
-     WHERE EXISTS (SELECT 1 FROM results x
-                     JOIN runs r ON r.run_id = x.run_id
-                     JOIN submissions s ON s.submission_id = r.submission_id
-                     JOIN users u ON u.user_id = s.submitted_by
-                    WHERE x.result_hash = NEW.result_hash
-                      AND upper(trim(NEW.checker_staff_id)) IN (upper(trim(s.requestor_staff_id)),
-                                                               upper(trim(s.approver_staff_id)),
-                                                               upper(trim(u.staff_id))));
+     WHERE EXISTS (SELECT 1 FROM submissions s JOIN users u ON u.user_id = s.submitted_by
+                    WHERE s.request_id = (SELECT request_id FROM results WHERE result_hash = NEW.result_hash)
+                      AND upper(NEW.checker_staff_id) IN (upper(s.requestor_staff_id),
+                                                          upper(s.approver_staff_id),
+                                                          upper(u.staff_id)));
     SELECT RAISE(ABORT, 'refused: audit link')
      WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE seq = NEW.audit_seq AND action = 'DECISION_RECORDED');
 END;
