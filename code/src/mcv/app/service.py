@@ -195,10 +195,11 @@ class Service:
             raise ValueError("Core returned duplicate request IDs")
         return results, plain(inputs)
 
-    def _run(self, ledger, actor_id, request_id=None, submission_id=None):
+    def _run(self, ledger, actor_id, request_id=None, submission_id=None, snapshot=None):
         rules = self._ruleset(ledger)
         try:
-            snapshot = self._capture()
+            if snapshot is None:
+                snapshot = self._capture()
         except (ValueError, OSError) as error:
             raise ValidationIncomplete("Validation incomplete: configured source data could not be captured") from error
         results, normalized_inputs = self._read(snapshot, rules["raw"])
@@ -262,6 +263,22 @@ class Service:
             identity = self._actor(ledger, actor, "run_all")
             run_id, results = self._run(ledger, identity)
             return {"run_id": run_id, "results": [masked_result(result) for result in results]}
+
+    def refresh_sources(self):
+        """Validate changed inputs once, across concurrent app workers."""
+        with self.store.transaction(write=True) as ledger:
+            active = active_ruleset(ledger)
+            if not active:
+                return
+            snapshot = self._capture()
+            runs = ledger.events("validation")
+            latest_full = next((i for i in range(len(runs) - 1, -1, -1)
+                                if runs[i]["body"]["request_id"] is None), None)
+            if latest_full is not None and all(r["body"]["ruleset_hash"] == active["hash"]
+                    and r["body"]["engine_hash"] == self.ports.engine_hash and r["body"]["snapshot"] == snapshot
+                    for r in runs[latest_full:]):
+                return
+            self._run(ledger, "system", snapshot=snapshot)
 
     def _submit(self, ledger, identity, request_id, submission_id):
         if not isinstance(submission_id, str) or not submission_id.strip() or len(submission_id) > 128:
@@ -349,8 +366,15 @@ class Service:
                 rejected = error
             else:
                 try:
-                    return record_decision(ledger, request_id, run_id, result_hash, choice, note, identity,
-                                           lambda body: self._check_duty(ledger, actor, request_id, body))
+                    def current_duty(body):
+                        self._check_duty(ledger, actor, request_id, body)
+                        try:
+                            unchanged = self._capture() == body["snapshot"]
+                        except (ValueError, OSError):
+                            unchanged = False
+                        if not unchanged:
+                            raise Refused("Source files changed or are unavailable. Rerun before deciding.")
+                    return record_decision(ledger, request_id, run_id, result_hash, choice, note, identity, current_duty)
                 except (Refused, ValueError, KeyError) as error:
                     rejected = error
             ledger.append("decision_refused", identity, {"request_id": request_id, "run_id": run_id})

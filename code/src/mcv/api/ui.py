@@ -1314,6 +1314,8 @@ def render_workbench_html() -> str:
         gb.textContent = 'Integrity or storage check failed. Live operations are unavailable.';
       } else if (!service_available) {
         gb.innerHTML = '<div class="banner banner-warn"><div><strong>Synthetic Preview Mode:</strong> Core/Data handoffs are pending. Displaying the 5 synthetic scenarios. Maker submissions and Checker decisions are disabled.</div></div>';
+      } else if (state.app.source_status) {
+        gb.textContent = state.app.source_status;
       } else if (!hasRuleset) {
         gb.innerHTML = `<div class="banner banner-warn"><div><strong>Baseline Ruleset Pending:</strong> Import and approve a baseline ruleset before running live validations. ${isAdmin ? 'Open <strong>Ruleset Lifecycle</strong> to import <code>ruleset.yaml</code>.' : 'Sign in as an Admin to import the baseline.'}</div><button class="btn btn-sm" onclick="switchTab('rules')">Open Ruleset Lifecycle</button></div>`;
       } else if (!actor) {

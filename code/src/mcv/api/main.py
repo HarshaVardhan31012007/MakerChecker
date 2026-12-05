@@ -1,6 +1,7 @@
 """FastAPI factory and startup health."""
 
 from contextlib import asynccontextmanager
+import asyncio
 import logging
 import sqlite3
 
@@ -31,10 +32,30 @@ def initialize(app, service_factory):
 
 
 def create_app(service_factory=from_checkout, page_router=None):
+    async def monitor(app, stop):
+        while not stop.is_set():
+            try:
+                await asyncio.to_thread(app.state.service.refresh_sources)
+                app.state.source_status = None
+            except (Unavailable, IntegrityError, sqlite3.DatabaseError, ValueError, OSError):
+                app.state.source_status = "Source or integrity check failed. Review the sources and retry validation."
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=15)
+            except TimeoutError:
+                pass
+
     @asynccontextmanager
     async def lifespan(app):
         initialize(app, service_factory)
-        yield
+        stop = asyncio.Event()
+        app.state.source_status = None
+        task = asyncio.create_task(monitor(app, stop)) if app.state.service is not None else None
+        try:
+            yield
+        finally:
+            stop.set()
+            if task:
+                await task
 
     app = FastAPI(title="Maker–Checker Validation", lifespan=lifespan)
     app.state.preview_results = preview_results

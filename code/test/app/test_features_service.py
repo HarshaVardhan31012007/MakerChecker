@@ -231,6 +231,22 @@ def test_unavailable_source_is_incomplete_and_retryable(backend):
     assert backend.submit(MAKER, "REQ-1001", "try-again")["status"] == "Pending"
 
 
+def test_changed_feed_blocks_old_decision_and_monitor_runs_once(backend):
+    baseline(backend)
+    backend.refresh_sources()
+    case = backend.submit(MAKER, "REQ-1001", "first")
+    path = backend.input_dir / "inputs.json"
+    path.write_bytes(path.read_bytes() + b"\n")
+    with pytest.raises(Refused, match="Source files changed"):
+        decide(backend, case)
+    backend.refresh_sources()
+    backend.refresh_sources()
+    with backend.store.transaction() as ledger:
+        assert len(ledger.events("validation")) == 3
+    current = backend.get_case(CHECKER, "REQ-1001")
+    assert current["run_id"] != case["run_id"] and current["can_decide"]
+
+
 def test_preview_and_pending_startup(backend, capsys):
     main(["validate", "--all", "--preview"])
     preview = json.loads(capsys.readouterr().out)
