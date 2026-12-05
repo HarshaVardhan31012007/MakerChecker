@@ -3,8 +3,9 @@ const purposes=["source_request","actual_results"];
 const batchPath=id=>batchesApi+"/"+enc(id);
 const batchLabel=r=>`${r.names[0]} · ${date(r.at)} · ${r.id.slice(0,8)}`;
 const batchHref=id=>`?batch=${enc(id)}`;
+const decisionLabel=d=>d.checker==="checker-service" && d.choice==="Approve" ? "Auto-approved" : d.choice;
 function rawTables(tables){
-    return tables.map((t,i)=>panel(i===0?"Source request":"Audit event",
+    return tables.map((t,i)=>panel(i===0?"Customer requests":"Recorded changes",
         `<p>${esc(t.name)} · ${esc(t.count)} rows${t.count>t.rows.length?` · first ${t.rows.length} shown`:""}</p>
         <div class="raw-csv">${table(t.headers,t.rows.map(row=>row.map(esc)))}</div>`)).join("");
 }
@@ -18,12 +19,21 @@ async function batchHistory(){
 }
 
 async function batchIntake(){
+    const selected=url.searchParams.get("batch");
+    if(selected){
+        document.querySelector(".page-heading h1").textContent="Submitted batch";
+        document.querySelector(".page-heading p").innerHTML='<a class="back-inbox" href="/workspace/maker/intake">← My batches and uploads</a>';
+        root.innerHTML='<div class="stack" id="batch-detail"></div>';
+        await batchDetail(selected);
+        return;
+    }
     const pick=(name,title,hint)=>`<label class="batch-upload">${title}<input type="file" name="${name}" accept=".csv,text/csv" required><span class="mini">${hint}</span></label>`;
-    root.innerHTML='<div class="stack">'+panel("Batch files",`<form id="batch-form">
-    <div class="batch-pair">${pick("source_request","Source requests CSV","One row per requested change.")}${pick("actual_results","Actual results CSV","One row per recorded audit event.")}</div>
+    root.innerHTML='<div class="stack">'+panel("Upload your two CSVs",`<form id="batch-form">
+    <div class="batch-pair">${pick("source_request","What the customer requested","source_request.csv · One row per requested change.")}${pick("actual_results","What the Maker recorded","actual_results.csv · One row per completed change.")}</div>
+    <p id="upload-status" role="status">Choose both files to submit the batch.</p>
     <details><summary>Sample CSV files</summary><p>Download the sample records, or use both files in the form. Upload UTF-8 CSVs up to 4 MiB combined.</p>
     <div class="row"><a download href="/assets/source_request.csv">source_request.csv</a><a download href="/assets/actual_results.csv">actual_results.csv</a></div></details>
-    <div class="row"><button class="primary">Send batch to Checker</button><button id="sample-batch" type="button">Use sample CSVs</button></div>
+    <div class="row"><button id="send-batch" class="primary" disabled>Send batch to Checker</button><button id="sample-batch" type="button">Use sample CSVs</button></div>
     <p class="feedback" role="alert"></p><div id="batch-receipt" role="status"></div></form>`)+
     '<div class="stack" id="file-preview"></div>'+panel("My batches",'<div id="batch-history">Loading batches…</div>')+'<div class="stack" id="batch-detail"></div></div>';
     const form=$("batch-form");
@@ -35,16 +45,26 @@ async function batchIntake(){
     }
     function reset(){
         key=crypto.randomUUID();
+        $("send-batch").disabled=true;
+        $("upload-status").textContent="Choose both files to submit the batch.";
         $("batch-receipt").replaceChildren();$("file-preview").replaceChildren();form.querySelector(".feedback").textContent="";
     }
     async function previewFiles(){
         reset();
-        if(!purposes.every(p=>form.elements[p].files.length))return;
+        const missing=purposes.filter(p=>!form.elements[p].files.length);
+        if(missing.length){
+            if(missing.length===1)$("upload-status").textContent=missing[0]==="source_request"?"Choose the customer requests CSV to continue.":"Choose the recorded changes CSV to continue.";
+            return;
+        }
+        $("upload-status").textContent="Checking the CSV files…";
         const generation=key;
         try{
             const tables=await api(batchesApi+"/preview","POST",await payload());
-            if(key===generation)$("file-preview").innerHTML=rawTables(tables);
-        } catch(err){if(key===generation)form.querySelector(".feedback").textContent=err.message;}
+            if(key!==generation)return;
+            $("file-preview").innerHTML='<details class="panel"><summary>Preview uploaded rows</summary>'+rawTables(tables)+'</details>';
+            $("upload-status").textContent="Both files are ready to send.";
+            $("send-batch").disabled=false;
+        } catch(err){if(key===generation){$("upload-status").textContent="Check the files before submitting.";form.querySelector(".feedback").textContent=err.message;}}
     }
     listen("batch-form","change",previewFiles);
     listen("sample-batch","click",async()=>{
@@ -59,22 +79,39 @@ async function batchIntake(){
         });
         await previewFiles();
     });
-    listen("batch-form","submit",async()=>{
-        const batch=await api(batchesApi,"POST",await payload());
-        form.reset();reset();$("batch-receipt").textContent="Batch sent. Awaiting Checker review.";
-        await batchHistory();await batchDetail(batch.id);
+    form.addEventListener("submit",async event=>{
+        event.preventDefault();
+        if($("send-batch").disabled)return;
+        const controls=[...purposes.map(p=>form.elements[p]),$("sample-batch"),$("send-batch")];
+        controls.forEach(el=>el.disabled=true);
+        $("upload-status").textContent="Sending files for comparison…";
+        try{
+            const batch=await api(batchesApi,"POST",await payload());
+            form.reset();reset();$("batch-detail").replaceChildren();
+            $("batch-receipt").innerHTML=`<a href="${batchHref(batch.id)}">Batch submitted</a>. ${batch.status==="Approved"?"Every case passed and was approved automatically.":batch.status==="Waiting for review"?"Comparison complete. A Checker will review the exceptions.":esc(batch.status)}`;
+            url.searchParams.delete("batch");history.replaceState(null,"",url);
+            await batchHistory();
+        }catch(err){
+            form.querySelector(".feedback").textContent=err.message;
+            if(form.elements.source_request.files.length)$("upload-status").textContent="Submission could not be confirmed. Retry with the same files.";
+        }finally{
+            controls.forEach(el=>el.disabled=false);
+            $("send-batch").disabled=!purposes.every(p=>form.elements[p].files.length);
+        }
     });
     await batchHistory();
-    if(url.searchParams.get("batch"))await batchDetail(url.searchParams.get("batch"));
 }
 
 async function batchReview(selected){
     const rows=await api(batchesApi);
-    const pending=rows.filter(r=>r.status==="Awaiting check"),done=rows.filter(r=>r.status!=="Awaiting check");
+    const pending=rows.filter(r=>r.status==="Waiting for review");
+    const processing=rows.filter(r=>r.status==="Awaiting comparison");
+    const done=rows.filter(r=>["Approved", "Investigate", "Needs correction"].includes(r.status));
     const id=selected||url.searchParams.get("batch")||pending[0]?.id;
     root.innerHTML='<div class="stack">'+panel("Waiting for review",pending.length?
         `<label>Choose a batch<select id="batch-select"><option value="">Select a batch</option>${pending.map(r=>`<option value="${esc(r.id)}">${esc(batchLabel(r))}</option>`).join("")}</select></label>`:
-        empty("No batches are waiting. New submissions appear here after the Maker sends both CSVs."))+
+        empty("No batches have exceptions awaiting a Checker’s decision."))+
+        (processing.length?panel("Awaiting comparison",table(["Batch","Submitted"],processing.map(r=>[esc(r.names.join(", ")),esc(date(r.at))]))):"")+
         '<div class="stack" id="batch-detail"></div>'+(done.length?`<details class="panel"><summary>Completed reviews (${done.length})</summary>${table(["Batch","Status","Note"],done.map(r=>[
             `<a href="${batchHref(r.id)}">${esc(batchLabel(r))}</a>`,tag(r.status),esc(r.note||"—")]))}</details>`:"")+"</div>";
     listen("batch-select","change",(_,el)=>{if(el.value)return batchDetail(el.value);$("batch-detail").replaceChildren();++batchGeneration;});
@@ -88,45 +125,96 @@ let batchGeneration=0;
 async function batchDetail(id){
     const generation=++batchGeneration,box=$("batch-detail");
     box.textContent="Opening batch…";
-    const d=await api(batchPath(id));
-    if(generation!==batchGeneration||!box.isConnected)return;
     setQuery("batch",id);
-    const pending=d.status==="Awaiting check";
+    let d;
+    try {
+        d = await api(batchPath(id));
+    } catch (err) {
+        if(generation===batchGeneration && box.isConnected)
+            box.innerHTML=panel("Batch could not be opened",`<p class="error">${esc(err.message)}</p><p>Use Refresh to retry.</p>`);
+        return;
+    }
+    if(generation!==batchGeneration||!box.isConnected)return;
+    const pending=d.status==="Waiting for review";
     const records=rawTables(d.tables);
     if(role!=="checker" || !d.comparison){
-        box.innerHTML=records+panel("Review status",`${tag(d.status)} <p>${esc(d.note)}</p>`+
-            (role==="checker"&&pending?'<button class="primary" id="run-comparison">Run comparison</button>':""));
-        listen("run-comparison","click",async()=>{
-            await api(batchPath(id)+"/compare","POST");
-            if(generation===batchGeneration)await batchDetail(id);
-        });
+        const decisions = (d.case_decisions || []).map(item => [esc(item.request_id), esc(item.customer_id), tag(decisionLabel(item)), esc(item.note || "—")]);
+        box.innerHTML=panel("Review status",`${tag(d.status)} <p>${esc(d.note)}</p>`+
+            (decisions.length ? table(["Request","Customer","Decision","Checker’s note"], decisions) : ""))+'<details class="panel"><summary>Original CSV records</summary>'+records+'</details>';
         return;
     }
     const comparison=d.comparison;
+    const saved = new Map((d.case_decisions || []).map(item => [JSON.stringify([item.request_id,item.customer_id]),item]));
+    const current = comparison.case_review_version === 2;
     box.innerHTML=panel("Comparison",`<p>${esc(d.names[0])} and ${esc(d.names[1])}</p>
-        ${stats([["Requests",comparison.requests],["Matched",comparison.requests-comparison.exceptions],["With exceptions",comparison.exceptions]])}
-        <label>Show requests<select id="batch-filter"><option value="all">All requests</option><option value="exceptions">With exceptions only</option></select></label>
+        <p>Batch verdict · ${tag(comparison.verdict || (comparison.exceptions ? "EXCEPTION" : "PASS"))}</p>
+        ${current ? "" : '<p class="mini">Historical value-only comparison. Evidence was not checked in this run.</p>'}
+        ${stats([["Cases",comparison.requests],["PASS",comparison.requests-comparison.exceptions],["EXCEPTION",comparison.exceptions]])}
+        <p id="case-progress"></p>
+        <label>Show requests<select id="batch-filter">${pending&&current?'<option value="undecided">Needs my decision</option>':""}<option value="all">All requests</option><option value="exceptions">With exceptions only</option></select></label>
         <div id="batch-rows"></div><div class="row" id="batch-pager"></div>`) +
-        (pending&&role==="checker"?panel("Batch decision",`<form id="batch-decision">
-        ${comparison.exceptions?'<p>Send the exceptions to the Maker for correction.</p>':""}
-        <label>Note to Maker <span class="mini">(required for corrections)</span><textarea name="note" maxlength="600" rows="2"></textarea></label>
-        <div class="row"><button class="primary" value="Approved" ${comparison.exceptions?"disabled":""}>Approve batch</button>
-        <button value="Needs correction">Request correction</button></div><p class="feedback" role="alert"></p></form>`):
-        panel("Review status",`${tag(d.status)} <p>${esc(d.note)}</p>`));
+        (pending ? "" : panel("Review status",`${tag(d.status)} <p>${esc(d.note)}</p>`));
     box.insertAdjacentHTML("beforeend", '<details class="panel"><summary>Original CSV records</summary>'+records+'</details>');
     let pageIndex=0;
     function renderRows(){
-        const cases=$("batch-filter").value==="all"?comparison.cases:comparison.cases.filter(c=>!c.matches);
-        const renderValues=values=>values.length?values.map(v=>`<div>${esc(v.value===""?"(empty)":v.value)} <span class="mini">· row ${esc(v.row)}</span></div>`).join(""):"—";
-        $("batch-rows").innerHTML=cases.slice(pageIndex*15,pageIndex*15+15).map(c=>`<details class="detail"><summary>${esc(c.request_id)} ${c.customer_id?" · "+esc(c.customer_id):""} · ${c.matches?"Matched":"Exception"}</summary>
-        ${table(["Field","Requested","Actual","Result"],c.fields.map(f=>[esc(f.field),renderValues(f.expected),renderValues(f.actual),tag(f.status)]))}</details>`).join("")||empty("No requests in this view.");
+        const filter=$("batch-filter").value;
+        const cases=comparison.cases.filter(c=>filter==="all" || (!c.matches && (filter==="exceptions" || !saved.has(JSON.stringify([c.request_id,c.customer_id])))));
+        pageIndex=Math.min(pageIndex,Math.max(0,Math.ceil(cases.length/15)-1));
+        const renderValues=(values,missing)=>values.length?values.map(v=>`<div><span class="csv-value">${esc(v.value===""?"(empty cell)":v.value)}</span> <span class="mini">· row ${esc(v.row)}</span></div>`).join(""):missing;
+        const visible = cases.slice(pageIndex*15,pageIndex*15+15);
+        $("case-progress").textContent=current ? `${comparison.requests-saved.size} awaiting a decision · ${saved.size} of ${comparison.requests} cases reviewed` : "";
+        $("batch-rows").innerHTML=visible.map((c,i)=>{
+            const verdict=c.verdict || (c.matches?"PASS":"EXCEPTION");
+            const decision=saved.get(JSON.stringify([c.request_id,c.customer_id]));
+            const issues=[...new Set(c.fields.filter(f=>f.verdict==="EXCEPTION" || (!f.verdict&&f.status!=="Match"))
+                .map(f=>f.status==="Match"?"Evidence missing or invalid":f.status))];
+            const rows=c.fields.map(f=>{
+                const findings=f.findings || [];
+                const exceptions=findings.map(item=>{
+                    const location=[item.side, item.row ? "CSV row "+item.row : ""].filter(Boolean).join(" · ");
+                    return `<li><strong>${esc(item.reason)}</strong> · ${esc(item.detail)}
+                        <br><small>${esc([location,item.rule].filter(Boolean).join(" · "))}</small></li>`;
+                }).join("");
+                const evidence=(f.evidence || []).map(e=>{
+                    const documents=e.documents.map(doc=>`${esc(doc.document_ref)} · ${esc(doc.status)}`).join(", ");
+                    return `<div>${e.verdict==="PASS"?"Evidence verified · ":""}${esc(e.source)} · ${tag(e.verdict)} ${documents}</div>`;
+                }).join("");
+                const rules=[f.rule_applied,...new Set((f.evidence || []).map(e=>e.rule))];
+                return [esc(f.field),renderValues(f.expected,"No request row"),renderValues(f.actual,"No result row"),
+                    rules.map(esc).join("<br>"),tag(f.verdict || (f.status==="Match"?"PASS":"EXCEPTION")),
+                    (exceptions ? `<ol aria-label="Field exceptions">${exceptions}</ol>` : esc(f.reason))+evidence];
+            });
+            let action="";
+            if(decision) action=`<p>Decision · ${tag(decisionLabel(decision))} · ${esc(decision.checker)} · ${esc(date(decision.at))}</p><p>${esc(decision.note)}</p>`;
+            else if(pending && current && verdict==="EXCEPTION") action=`<form id="case-decision-${i}"><p>Approve to accept this exception. Choose Investigate if it needs follow-up.</p><label>Decision note <span class="mini">(required)</span><textarea name="note" maxlength="600" rows="2"></textarea></label>
+                <div class="row"><button class="primary" value="Approve">Approve</button><button value="Investigate">Investigate</button></div><p class="feedback" role="alert"></p></form>`;
+            return `<details class="detail"><summary>${esc(c.request_id)} · ${esc(c.customer_id || "No customer ID")} · ${tag(verdict)}${decision ? " · "+esc(decisionLabel(decision)) : ""}${issues.length?`<span class="case-issue">${esc(issues.join(" · "))}</span>`:""}</summary>
+                ${table(["Field","Expected value","Actual value","Rule applied","Result","Reason"],rows)}${action}</details>`;
+        }).join("") || empty("No requests in this view.");
+        visible.forEach((c,i)=>listen("case-decision-"+i,"submit",async(e,form)=>{
+            const choice=e.submitter.value,note=form.elements.note.value.trim();
+            if(!note && (choice==="Investigate" || c.verdict==="EXCEPTION"))throw new Error("Add a reason for this decision.");
+            const response=await api(batchPath(id)+"/case-decisions","POST",{request_id:c.request_id,customer_id:c.customer_id,comparison_id:d.comparison_id,choice,note});
+            if(generation!==batchGeneration || !box.isConnected)return;
+            if(response.status==="Waiting for review"){
+                const latest=await api(batchPath(id));
+                if(generation!==batchGeneration || !box.isConnected)return;
+                for(const item of latest.case_decisions)saved.set(JSON.stringify([item.request_id,item.customer_id]),item);
+                renderRows();
+            } else await batchReview(id);
+            notify("Case decision recorded.");
+        }));
         $("batch-pager").innerHTML=cases.length>15?`<button id="batch-prev" ${pageIndex===0?"disabled":""}>Previous</button><span>Page ${pageIndex+1} of ${Math.ceil(cases.length/15)}</span><button id="batch-next" ${(pageIndex+1)*15>=cases.length?"disabled":""}>Next</button>`:"";
         listen("batch-prev","click",()=>{pageIndex--;renderRows();});listen("batch-next","click",()=>{pageIndex++;renderRows();});
     }
+    const target = url.searchParams.get("case_index");
+    const index = target !== null && /^\d+$/.test(target) ? Number(target) : -1;
+    const openCase = url.searchParams.get("comparison") === d.comparison_id && index >= 0 && index < comparison.cases.length;
+    if (openCase){$("batch-filter").value="all";pageIndex=Math.floor(index/15);}
     listen("batch-filter","change",()=>{pageIndex=0;renderRows();});renderRows();
-    listen("batch-decision","submit",async(e,form)=>{
-        const status=e.submitter.value,note=form.elements.note.value.trim();
-        if(status==="Needs correction"&&!note)throw new Error("Tell the Maker what needs correcting.");
-        await api(batchPath(id)+"/decision","POST",{status,note});await batchReview(id);notify("Decision recorded.");
-    });
+    if (openCase) {
+        const detail = $("batch-rows").children[index % 15];
+        detail.open = true;
+        detail.querySelector("summary").focus();
+    }
 }
