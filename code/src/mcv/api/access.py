@@ -17,10 +17,14 @@ from mcv.app.keys import KeyRefused, data_dir, get_key
 TTL = 8 * 3600
 
 
+def workspace_data_directory(request):
+    service = getattr(request.app.state, "service", None)
+    return service.store.path.parent if service is not None else data_dir()
+
+
 @contextmanager
 def _sessions(request):
-    service = getattr(request.app.state, "service", None)
-    directory = service.store.path.parent if service is not None else data_dir()
+    directory = workspace_data_directory(request)
     try:
         directory.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(directory / "web-sessions.sqlite3", timeout=10)) as db, db:
