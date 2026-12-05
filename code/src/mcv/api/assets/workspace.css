@@ -50,3 +50,4 @@ html{scrollbar-color:var(--rule) transparent;scrollbar-width:thin}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--rule);border:3px solid var(--paper);border-radius:10px}::-webkit-scrollbar-track{background:transparent}
 a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{color:var(--teal-ink)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.button:focus-within{outline:2px solid var(--amber);outline-offset:3px;border-radius:2px}
