@@ -16,6 +16,7 @@ from mcv.app.analytics import checker_dashboard, current_cases, maker_dashboard
 from mcv.app.cases import case_view, current_run, unknown_audit_labels, verdict
 from mcv.app.decisions import record_decision
 from mcv.app.intake import capture, read_snapshot
+from mcv.app.views import masked_case, masked_diff, masked_result
 from mcv.rules.lifecycle import active_ruleset, diff_results, direction, possibly_looser, proposal_state
 from mcv.store import Store, digest, plain
 from mcv.suggest import propose_alias_change, suggest_alias as rank_alias
@@ -260,7 +261,7 @@ class Service:
         with self.store.transaction(write=True) as ledger:
             identity = self._actor(ledger, actor, "run_all")
             run_id, results = self._run(ledger, identity)
-            return {"run_id": run_id, "results": results}
+            return {"run_id": run_id, "results": [masked_result(result) for result in results]}
 
     def _submit(self, ledger, identity, request_id, submission_id):
         if not isinstance(submission_id, str) or not submission_id.strip() or len(submission_id) > 128:
@@ -278,7 +279,7 @@ class Service:
         with self.store.transaction(write=True) as ledger:
             identity = self._actor(ledger, actor, "submit", request_id)
             try:
-                return self._submit(ledger, identity, request_id, submission_id)
+                return masked_case(self._submit(ledger, identity, request_id, submission_id))
             except (IntakeRefused, UnknownRequest, ValidationIncomplete, Unavailable) as error:
                 refusal = error
             reasons = {UnknownRequest: "unknown_request", ValidationIncomplete: "validation_incomplete",
@@ -316,14 +317,24 @@ class Service:
             rows = [case_view(ledger, run, result) for _, (run, result) in sorted(current_cases(ledger).items())]
             if isinstance(actor, Agent):
                 return [{"verdict": verdict(row["result"]), "status": row["status"]} for row in rows]
-            return rows
+            return [masked_case(row) for row in rows]
 
     def get_case(self, actor, request_id):
-        with self.store.transaction() as ledger:
-            self._actor(ledger, actor, "get_case", request_id)
+        with self.store.transaction(write=True) as ledger:
+            identity = self._actor(ledger, actor, "get_case", request_id)
             run = current_run(ledger, request_id)
             result = next(row for row in run["body"]["results"] if row["request_id"] == request_id)
-            return case_view(ledger, run, result)
+            view = case_view(ledger, run, result)
+            try:
+                self._actor(ledger, actor, "decide", request_id)
+                self._check_duty(ledger, actor, request_id, run["body"])
+                eligible = True
+            except Refused:
+                eligible = False
+            ledger.append("result_opened", identity, {"request_id": request_id, "run_id": run["record_id"]})
+            return {**(view if eligible else masked_case(view)), "can_inspect_values": eligible,
+                    "can_decide": eligible and view["status"] == "Pending" and
+                    all(item["actor"] != identity for item in view["decisions"])}
 
     def decide(self, actor, request_id, run_id, result_hash, choice, note=""):
         rejected = None
@@ -383,7 +394,7 @@ class Service:
             matches = (digest(inputs) == body["input_hash"]
                        and {row["request_id"]: digest(row) for row in results} == body["result_hashes"])
             return {"run_id": run_id, "status": "matched" if matches else "different", "matches": matches,
-                    "diff": diff_results(body["results"], results)}
+                    "diff": masked_diff(diff_results(body["results"], results))}
 
     def _replay_rules(self, ledger, snapshot, current, proposed):
         before, _ = self._read(snapshot, current["raw"]) if current else ([], None)
@@ -561,7 +572,9 @@ class Service:
             self._actor(ledger, actor, "replay_proposal", proposal_id)
             entry, status = proposal_state(ledger, proposal_id)
             return {"proposal_id": proposal_id, "status": "UNAPPROVED RULESET" if status == "pending" else status,
-                    **{key: entry["body"][key] for key in ("hash", "base_hash", "baseline", "direction", "changes", "diff")},
+                    **{key: entry["body"][key] for key in ("hash", "base_hash", "baseline", "direction", "changes")},
+                    "diff": masked_diff(entry["body"]["diff"]), "author": entry["actor"],
+                    "reviewers": [r["actor"] for r in ledger.events("rule_reviewed") if r["body"]["proposal_id"] == proposal_id],
                     "alias_suggestion": entry["body"].get("alias_suggestion")}
 
     def list_proposals(self, actor):

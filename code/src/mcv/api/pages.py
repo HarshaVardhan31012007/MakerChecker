@@ -122,7 +122,7 @@ def _decorate_case(case: dict) -> dict:
     result = case.get("result", {})
     return {
         **case,
-        "customer_id_masked": mask(result.get("customer_id")),
+        "customer_id_masked": result.get("customer_id_masked") or mask(result.get("customer_id")),
     }
 
 

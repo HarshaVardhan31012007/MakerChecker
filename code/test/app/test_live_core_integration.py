@@ -228,9 +228,13 @@ def test_combined_workbench_bootstrap_and_live_actions(live_environment, monkeyp
         expected = run()
         assert expected == {"REQ-1001": "PASS", **{f"REQ-{i}": "EXCEPTION" for i in range(1002, 1006)}}
         case = post("/api/cases/REQ-1001/submit", {"submission_id": "http-smoke-1001"})
+        own_case = client.get("/api/cases/REQ-1001").json()
+        assert not own_case["can_decide"] and "expected" not in own_case["result"]["fields"][0]
         decision = {"run_id": case["run_id"], "result_hash": case["result_hash"], "choice": "Approve", "note": "Checked the approved request"}
         assert client.post("/api/cases/REQ-1001/decide", json=decision).status_code == 403
         login("checker1")
+        opened = client.get("/api/cases/REQ-1001").json()
+        assert opened["can_decide"] and opened["result"]["fields"][0]["expected"]["source"]
         assert post("/api/cases/REQ-1001/decide", decision)["status"] == "Approved"
 
         audit = Path(os.environ["MCV_INPUT_DIR"]) / "actual-changes-done.md"

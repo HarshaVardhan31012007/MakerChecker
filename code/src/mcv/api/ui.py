@@ -1369,7 +1369,7 @@ def render_workbench_html() -> str:
       renderCasesTable();
       if (state.selectedCaseId) {
         const found = state.cases.find(c => c.request_id === state.selectedCaseId);
-        if (found) renderCaseDetail(found);
+        if (found) await openCase(found.request_id);
         else closeCaseDetail();
       }
     }
@@ -1622,9 +1622,10 @@ def render_workbench_html() -> str:
       state.replayResult = null;
       let c = state.cases.find(x => x.request_id === requestId);
       if (!state.isPreview && state.app?.actor) {
-        try { c = await api('/api/cases/' + encodeURIComponent(requestId)); } catch (_) {}
+        try { c = await api('/api/cases/' + encodeURIComponent(requestId)); } catch (err) { closeCaseDetail(); showError(err.message); return; }
       }
-      if (!c) return;
+      if (!c || state.selectedCaseId !== requestId) return;
+      state.detail = c;
       renderCaseDetail(c);
       $('caseListView').classList.add('hidden');
       $('caseDetailView').classList.remove('hidden');
@@ -1634,6 +1635,7 @@ def render_workbench_html() -> str:
     window.closeCaseDetail = function() {
       state.selectedCaseId = null;
       state.replayResult = null;
+      state.detail = null;
       $('caseDetailView').classList.add('hidden');
       $('caseListView').classList.remove('hidden');
     };
@@ -1647,13 +1649,13 @@ def render_workbench_html() -> str:
 
     window.setDetailFieldFilter = function(f) {
       state.detailFieldFilter = f;
-      const c = state.cases.find(x => x.request_id === state.selectedCaseId);
+      const c = state.detail;
       if (c) renderCaseDetail(c);
     };
 
     window.toggleRawTrace = function() {
       state.showRawTrace = !state.showRawTrace;
-      const c = state.cases.find(x => x.request_id === state.selectedCaseId);
+      const c = state.detail;
       if (c) renderCaseDetail(c);
     };
 
@@ -1673,7 +1675,7 @@ def render_workbench_html() -> str:
       const isOperator = actor && actor.role === 'operator';
       const canLive = !state.isPreview && !!actor;
       const isException = r.verdict === 'EXCEPTION';
-      const canDecide = canLive && isOperator && c.status === 'Pending' && (r.verdict === 'PASS' || r.verdict === 'EXCEPTION');
+      const canDecide = canLive && c.can_decide && isOperator && c.status === 'Pending' && (r.verdict === 'PASS' || r.verdict === 'EXCEPTION');
       const idx = state.cases.findIndex(x => x.request_id === c.request_id);
       const hasPrev = idx > 0;
       const hasNext = idx >= 0 && idx < state.cases.length - 1;
@@ -1694,7 +1696,7 @@ def render_workbench_html() -> str:
             <strong>Deterministic Replay: ${esc(state.replayResult.status).toUpperCase()}</strong>
             <span class="mono" style="margin-left:8px;">Run ${esc((state.replayResult.run_id || '').slice(0, 12))} · matches=${state.replayResult.matches}</span>
           </div>
-          <button class="btn btn-sm" onclick="state.replayResult=null;renderCaseDetail(state.cases.find(x=>x.request_id==='${esc(c.request_id)}'))">Dismiss</button>
+          <button class="btn btn-sm" onclick="state.replayResult=null;renderCaseDetail(state.detail)">Dismiss</button>
         </div>` : '';
 
       const allFields = r.fields || [];
@@ -1892,7 +1894,7 @@ def render_workbench_html() -> str:
               </div>
               <div class="form-group">
                 <label for="decisionNote">Written Reason / Note ${isException ? '<span style="color:var(--exc-fg);">(Required to approve an EXCEPTION)</span>' : '(optional for PASS)'}</label>
-                <textarea id="decisionNote" class="textarea" style="min-height:76px;font-family:var(--sans);" placeholder="Enter review rationale…" oninput="updateNoteHint(${isException})"></textarea>
+                <textarea id="decisionNote" maxlength="2000" class="textarea" style="min-height:76px;font-family:var(--sans);" placeholder="Enter review rationale…" oninput="updateNoteHint(${isException})"></textarea>
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
                   <div id="noteHint" class="muted">0 / 2000 characters</div>
                 </div>
@@ -1911,6 +1913,8 @@ def render_workbench_html() -> str:
         </div>` : ''}
 
         ${explainCard}
+        ${(r.labels || []).map(label => '<span class="badge badge-warn">' + esc(label) + '</span>').join(' ')}
+        ${canLive && !c.can_inspect_values ? '<p class="muted">Field values are available to an independent Checker after submission.</p>' : ''}
         ${findingsHtml}
 
         <div class="card">
@@ -1945,11 +1949,13 @@ def render_workbench_html() -> str:
           ${decisionsHtml}
         </div>
       `;
+      if (canDecide) updateNoteHint(isException);
     }
 
     window.updateNoteHint = function(isException) {
       const val = ($('decisionNote')?.value || '');
       const hint = $('noteHint');
+      $('approveCaseBtn').disabled = isException && !val.trim();
       const pill = $('reasonCheckPill');
       if (hint) {
         if (isException && !val.trim()) {
@@ -2014,7 +2020,7 @@ def render_workbench_html() -> str:
           const res = await api(`/api/runs/${encodeURIComponent(runId)}/replay`, { method: 'POST' });
           state.replayResult = res;
           toast(`Replay status: ${res.status} (matches=${res.matches})`, res.matches ? 'ok' : 'err');
-          const c = state.cases.find(x => x.request_id === state.selectedCaseId);
+          const c = state.detail;
           if (c) renderCaseDetail(c);
         } catch (e) { showError(e.message); }
       });
