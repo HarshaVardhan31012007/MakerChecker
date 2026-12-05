@@ -1,0 +1,141 @@
+# Baseline Maker-Checker Validation Ruleset (Phase 1)
+# Aligned with Architecture-Maker-Checker-UC01-v2.pdf (pp. 18-19)
+# Read with yaml.BaseLoader so codes like 01, 03 and booleans stay text until schema conversion.
+
+schema_version: 1
+ruleset_version: 2026-12-06.evidence.2
+
+sources:
+  request:
+    # docs/Data and FAQs/source-request.md
+    file: source-request.md
+    format: markdown
+    layout: long
+    columns:
+      line_id: request_change_id
+      request_id: request_id
+      customer_id: customer_id
+      field:
+        - field_code
+        - field_label
+      action: change_action
+      old_value: current_value
+      new_value: requested_value
+      data_type: data_type
+      required: is_required
+      second_approval: secondary_approval_required
+      evidence_required: supporting_document_required
+      order: sequence_number
+    ignore:
+      - section_name
+
+  change_log:
+    # docs/Data and FAQs/actual-changes-done.md
+    file: actual-changes-done.md
+    format: markdown
+    layout: long
+    columns:
+      event_id: audit_event_id
+      request_id: request_id
+      request_ref: Request_id
+      customer_id: company_id
+      field: updated column
+      action: action_type
+      old_value: old_value
+      new_value: new_value
+      at: event_timestamp
+    ignore:
+      - report_process_date
+      - location_code
+      - company_name
+      - screen_code
+    actions:
+      CHANGE: UPDATE
+
+  request_header:
+    # docs/Data and FAQs/expected-results.md (customer_maintenance_request; app layer only, ID columns only)
+    file: expected-results.md
+    format: markdown
+    layout: long
+    columns:
+      request_id: request_id
+      customer_id: customer_id
+      requestor: requestor_id
+      approver: approver_id
+    ignore:
+      - requestor_name
+      - request_status
+      - scenario_key
+      - scenario_title
+      - scenario_description
+      - approved_at
+
+  evidence:
+    # SIMULATED evidence register (code/data/simulated/evidence_register.csv)
+    file: evidence_register.csv
+    status: simulated              # results carry "SIMULATED: evidence register"
+    format: csv
+    layout: long
+    columns:
+      request_id: request_id
+      line_id: request_change_id
+      document_ref: document_ref
+      document_sha256: sha256
+      file_format: file_format
+      uploaded_at: uploaded_at
+      document_type: document_type
+      document_status: document_status
+      signature_verified: signature_verified
+      expires_at: expires_at
+      doc_customer_id: doc_customer_id
+      extracted_value: extracted_value
+    ignore:
+      - expected_sha256
+      - hash_verified
+      - synthetic_flag
+
+match_key:
+  - request_id
+  - customer_id
+
+fields:
+  settlement_routing:
+    aliases:
+      - Settlement Rate
+      - Setl Rt
+    normalise:
+      - trim
+      - digits_only
+      - zero_pad: 9
+    compare: exact
+    format: aba_routing
+    evidence_required: true
+
+  delivery_method:
+    aliases:
+      - DELIVERY_METHOD
+      - Delivery Method
+    normalise:
+      - trim
+      - decode: delivery_codes
+    compare: exact
+
+  ach_hold:
+    aliases:
+      - ACH_HOLD
+      - ACH Hold
+    normalise:
+      - trim
+      - upper
+    compare: exact
+
+code_tables:
+  delivery_codes:
+    status: inferred
+    values:
+      01: Mail
+      03: Email
+
+policies:
+  old_value_must_match: true
+  min_checkers: 1

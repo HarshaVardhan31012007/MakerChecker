@@ -215,3 +215,58 @@ def test_evidence_stricter_wins_and_unverified_documents_label() -> None:
     assert ach_fld["result"] == "EXCEPTION"
     assert [f["code"] for f in ach_fld["findings"]] == ["EVIDENCE_MISSING"]
 
+
+@pytest.mark.parametrize(("request_id", "reason"), [
+    ("REQ-2011", "routing_value_mismatch"),
+    ("REQ-2012", "signature_unverified"),
+    ("REQ-2014", "document_expired"),
+    ("REQ-2015", "wrong_customer"),
+    ("REQ-2016", "wrong_document_type"),
+    ("REQ-2017", "late_upload"),
+])
+def test_document_policy_scenario(request_id, reason):
+    raw = load_strict_file(REPO_ROOT / "code/config/ruleset-evidence.yaml")
+    sources = {key: {**spec, "format": "csv"} for key, spec in raw["sources"].items()}
+    inputs = load_inputs({
+        "request": SCENARIOS / "source_request_extra.csv",
+        "change_log": SCENARIOS / "change_log_extra.csv",
+        "evidence": SCENARIOS / "evidence_register_extra.csv",
+    }, sources)
+    # Scenario files supply register metadata only. Hold file integrity constant
+    # so the failing metadata rule must independently account for the exception.
+    docs = tuple(DocumentFile(e.document_ref, e.document_sha256) for e in inputs.evidence)
+    cases = {c["request_id"]: c for c in validate(replace(inputs, documents=docs), parse_ruleset(raw))}
+    case = cases[request_id]
+    assert case["verdict"] == "EXCEPTION"
+    findings = [f for field in case["fields"] for f in field["findings"]]
+    assert any(f["code"] == "EVIDENCE_MISSING" and reason in f["detail"] for f in findings)
+    secondary = {"REQ-2011": "VALUE_MISMATCH", "REQ-2015": "KEY_CONFLICT"}
+    if request_id in secondary:
+        assert any(f["code"] == secondary[request_id] and f["rule"] == f"evidence.{reason}" for f in findings)
+
+
+def test_document_policy_accepts_known_good_routing_letter():
+    raw = load_strict_file(REPO_ROOT / "code/config/ruleset-evidence.yaml")
+    inputs = load_inputs({"default": DOCS_DATA, "evidence": SIMULATED / "evidence_register.csv"}, raw["sources"])
+    cases = {c["request_id"]: c for c in validate(inputs, parse_ruleset(raw))}
+    assert cases["REQ-1001"]["verdict"] == "PASS"
+
+
+def test_corrected_evidence_policy_replay():
+    paths = {key: SCENARIOS / file for key, file in (
+        ("request", "source_request_extra.csv"), ("change_log", "change_log_extra.csv"),
+        ("evidence", "evidence_register_extra.csv"))}
+    for name in ("ruleset.yaml", "ruleset-evidence.yaml"):
+        raw = load_strict_file(REPO_ROOT / "code/config" / name)
+        inputs = load_inputs(paths, {k: {**v, "format": "csv"} for k, v in raw["sources"].items()})
+        docs = tuple(DocumentFile(e.document_ref, e.document_sha256) for e in inputs.evidence)
+        cases = {c["request_id"]: c for c in validate(replace(inputs, documents=docs), parse_ruleset(raw))}
+        assert cases["REQ-2024"]["verdict"] == "PASS"
+        if name == "ruleset.yaml":
+            assert all(cases[k]["verdict"] == "PASS" for k in ("REQ-2018", "REQ-2023"))
+            continue
+        assert cases["REQ-2018"]["verdict"] == "INCOMPLETE"
+        assert _all_codes(cases["REQ-2018"]) == {"INPUT_REJECTED"}
+        assert cases["REQ-2023"]["verdict"] == "EXCEPTION"
+        assert any("sender_domain_unverified" in f.get("detail", "")
+                   for field in cases["REQ-2023"]["fields"] for f in field["findings"])
