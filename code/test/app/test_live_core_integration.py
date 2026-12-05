@@ -214,6 +214,7 @@ def test_combined_workbench_bootstrap_and_live_actions(live_environment, monkeyp
         assert client.get("/health").json() == {"status": "baseline_pending", "ready": False}
         assert client.get("/api/cases").status_code == 401
         assert client.get("/api/analytics/maker").status_code == 401
+        assert client.get("/api/cases/REQ-1001/aliases").status_code == 401
 
         login("admin1")
         baseline_id = post("/api/proposals/baseline", {"use_inbox": True})["proposal_id"]
@@ -245,10 +246,13 @@ def test_combined_workbench_bootstrap_and_live_actions(live_environment, monkeyp
         audit = Path(os.environ["MCV_INPUT_DIR"]) / "actual-changes-done.md"
         audit.write_text(audit.read_text(encoding="utf-8-sig").replace("| Setl Rt |", "| Settlement Rtg |", 1), encoding="utf-8")
         assert run()["REQ-1001"] == "EXCEPTION"
-        suggestion = post("/api/aliases/suggest", {"label": "Settlement Rtg", "source": "change_log"})
-        assert suggestion["mode"] == "live" and suggestion["recommended_field"] == "settlement_routing"
-        proposal = post("/api/aliases/propose", {"label": "Settlement Rtg", "source": "change_log",
-                                                 "field": suggestion["recommended_field"], "base_hash": suggestion["base_hash"]})
+        path = "/api/cases/REQ-1001/aliases"
+        selection = client.get(path).json()
+        suggestion, = selection["suggestions"]
+        payload = {"label": suggestion["finding_label"], "field": suggestion["recommended_field"],
+                   "run_id": selection["run_id"], "result_hash": selection["result_hash"]}
+        assert client.post(path, json={**payload, "result_hash": "stale"}).status_code == 400
+        proposal = post(path, payload)
         proposal_path = f"/api/proposals/{proposal['proposal_id']}"
         replay = client.get(proposal_path).json()
         assert [(row["request_id"], row["before"], row["after"]) for row in replay["diff"]] == [

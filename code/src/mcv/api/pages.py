@@ -176,6 +176,13 @@ class TokenBody(BaseModel):
     minutes: int = Field(default=60, ge=1, le=1440)
 
 
+class CaseAliasBody(BaseModel):
+    label: str = Field(min_length=1, max_length=128)
+    field: str = Field(min_length=1, max_length=128)
+    run_id: str = Field(min_length=1, max_length=128)
+    result_hash: str = Field(min_length=1, max_length=128)
+
+
 router = APIRouter()
 
 
@@ -285,6 +292,24 @@ def checker_analytics(request: Request):
     actor = require_actor(request)
     try:
         return require_service(request).checker_analytics(actor)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/cases/{request_id}/aliases")
+def case_aliases(request_id: str, request: Request):
+    actor = require_actor(request)
+    try:
+        return require_service(request).suggest_case_aliases(actor, request_id)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.post("/api/cases/{request_id}/aliases")
+def propose_case_alias(request_id: str, body: CaseAliasBody, request: Request):
+    actor = require_actor(request)
+    try:
+        return require_service(request).propose_case_alias(actor, request_id, **body.model_dump())
     except Exception as error:
         _raise_mapped(error)
 

@@ -1812,14 +1812,10 @@ def render_workbench_html() -> str:
             <span class="badge badge-neutral">${esc(e.status || 'checked')}</span>
             ${e.document_sha256 ? `<button class="copy-btn" onclick="copyText('${esc(e.document_sha256)}','SHA-256 copied')">SHA-256</button>` : ''}
           </div>`).join('');
-        const suggestBtn = f.result === 'EXCEPTION'
-          ? `<button class="btn btn-sm" style="margin-top:6px;" onclick="jumpToAlias('${esc(f.field)}')">Suggest Alias →</button>`
-          : '';
         return `<tr>
           <td>
             <strong class="mono">${esc(f.field)}</strong>
             ${labels ? `<div style="margin-top:5px;">${labels}</div>` : ''}
-            ${suggestBtn}
           </td>
           <td>${verdictBadge(f.result)}</td>
           <td class="mono">
@@ -1934,6 +1930,8 @@ def render_workbench_html() -> str:
         ${explainCard}
         ${(r.labels || []).map(label => '<span class="badge badge-warn">' + esc(label) + '</span>').join(' ')}
         ${canLive && !c.can_inspect_values ? '<p class="muted">Field values are available to an independent Checker after submission.</p>' : ''}
+        ${canLive && (r.fields || []).some(f => (f.findings || []).some(x => x.code === 'UNKNOWN_FIELD' && x.side === 'actual')) ?
+          '<div class="card"><h2>Unmapped audit fields</h2><button class="btn" id="rankCaseAliases">Review mapping suggestions</button><div id="caseAliasResults" aria-live="polite"></div></div>' : ''}
         ${findingsHtml}
 
         <div class="card">
@@ -1968,6 +1966,8 @@ def render_workbench_html() -> str:
           ${decisionsHtml}
         </div>
       `;
+      const rank = $('rankCaseAliases');
+      if (rank) rank.onclick = () => reviewCaseAliases(c, rank);
       if (canDecide) updateNoteHint(isException);
     }
 
@@ -2313,6 +2313,41 @@ def render_workbench_html() -> str:
       const button = event.target.closest('[data-case]');
       if (button) { switchTab('cases'); openCase(button.dataset.case); }
     };
+
+    async function reviewCaseAliases(c, button) {
+      const box = $('caseAliasResults');
+      const path = '/api/cases/' + encodeURIComponent(c.request_id) + '/aliases';
+      await withBusy(button, 'Ranking…', async () => {
+        try {
+          const result = await api(path);
+          if (result.run_id !== c.run_id || result.result_hash !== c.result_hash) throw new Error('Case changed. Refresh before reviewing suggestions.');
+          box.replaceChildren();
+          if (!result.suggestions.length) box.textContent = 'No unmapped audit fields in this run.';
+          for (const item of result.suggestions) {
+            const block = document.createElement('div');
+            block.innerHTML = '<h3>' + esc(item.finding_label) + '</h3><p>' + esc(item.reason) + '</p><p class="muted">' +
+              item.audit_sources.map(esc).join(', ') + '</p>' + reportTable(['Candidate', 'Similarity'],
+              item.candidates.map(x => [esc(x.field), esc(x.score)]), 'No ranked candidates.');
+            if (item.recommended_field) {
+              const propose = document.createElement('button');
+              propose.className = 'btn btn-primary';
+              propose.textContent = 'Propose ' + item.recommended_field;
+              propose.onclick = () => withBusy(propose, 'Submitting…', async () => {
+                try {
+                  const proposal = await api(path, {method: 'POST', body: JSON.stringify({
+                    label: item.finding_label, field: item.recommended_field, run_id: result.run_id, result_hash: result.result_hash
+                  })});
+                  switchTab('rules');
+                  await inspectProposal(proposal.proposal_id);
+                } catch (err) { showError(err.message); }
+              });
+              block.append(propose);
+            }
+            box.append(block);
+          }
+        } catch (err) { box.textContent = err.message; }
+      });
+    }
 
     // Event bindings
     document.querySelectorAll('.nav-btn').forEach(btn => {
