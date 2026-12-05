@@ -89,6 +89,8 @@ def test_workbench_html_is_self_contained_and_preview_works():
         page = client.get("/")
         assert page.status_code == 200
         assert "Maker–Checker" in page.text
+        assert "SIMULATED" in page.text
+        assert "Rule Applied" in page.text
         assert "https://" not in page.text
         assert "http://" not in page.text
 
@@ -123,7 +125,6 @@ def test_auth_cookie_and_tamper_rejection(monkeypatch, live_service):
         assert state["actor"]["user"] == "checker1"
 
         # Clear the host-scoped cookie before sending a modified signature.
-        # Adding a domainless cookie alone leaves both cookies in the jar.
         body, signature = client.cookies["mcv_session"].split(".", 1)
         replacement = "A" if signature[0] != "A" else "B"
         client.cookies.clear()
@@ -181,6 +182,14 @@ def test_live_maker_checker_and_alias_flow(monkeypatch, live_service):
         assert "REQ-1001,PASS,Approved,1,1" in csv_res.text
 
         assert client.get("/api/verify").status_code == 200
+
+        inbox = client.get("/api/rules/inbox")
+        assert inbox.status_code == 200
+        assert "schema_version" in inbox.json()["text"]
+
+        analytics = client.get("/api/analytics")
+        assert analytics.status_code == 200
+        assert set(analytics.json().keys()) == {"maker", "checker"}
 
         # Alias suggestion in preview/live
         sug = client.post("/api/aliases/suggest", json={"label": "Settlement Rtg"})

@@ -812,6 +812,7 @@ def render_workbench_html() -> str:
 
     <div class="sidebar-foot">
       <div class="mode-pill" id="sidebarFoot">Connecting…</div>
+      <div class="mode-pill" style="border-color:rgba(245,158,11,0.35);color:#fbbf24;font-size:11px;">SIMULATED DATA &amp; ACCOUNTS</div>
       <div class="kbd-hint"><span>Command Palette</span><kbd>Ctrl K</kbd></div>
       <div class="kbd-hint"><span>Quick Search</span><kbd>/</kbd></div>
     </div>
@@ -821,6 +822,7 @@ def render_workbench_html() -> str:
     <header class="topbar">
       <div class="topbar-left">
         <span id="healthBadge" class="badge badge-neutral">Checking health…</span>
+        <span class="badge badge-warn" title="All requests, change logs, accounts, and evidence in this prototype are synthetic/simulated">SIMULATED</span>
         <span id="rulesetBadge" class="badge badge-neutral mono hidden"></span>
       </div>
       <div class="topbar-right">
@@ -868,6 +870,8 @@ def render_workbench_html() -> str:
             </div>
           </div>
 
+          <div id="roleAnalyticsPanel" class="hidden"></div>
+
           <div class="card">
             <div class="card-title">
               <div class="card-title-left">
@@ -911,6 +915,7 @@ def render_workbench_html() -> str:
                   <tr>
                     <th class="sortable" data-sort="request_id">Request ID ↕</th>
                     <th>Customer</th>
+                    <th>Scenario</th>
                     <th class="sortable" data-sort="verdict">Verdict ↕</th>
                     <th>Field Health (Match / Req / Exc)</th>
                     <th>Docs</th>
@@ -934,7 +939,10 @@ def render_workbench_html() -> str:
           <div class="card">
             <div class="card-title">
               <span id="proposeCardTitle">Propose Ruleset Change</span>
-              <button id="proposeInboxBtn" class="btn btn-sm" type="button">Load ruleset.yaml Inbox</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button id="editInboxBtn" class="btn btn-sm" type="button" title="Load code/config/ruleset.yaml into the editor below to tweak rules">Edit ruleset.yaml</button>
+                <button id="proposeInboxBtn" class="btn btn-sm" type="button">Submit Inbox Directly</button>
+              </div>
             </div>
             <p class="muted" style="margin-top:0;">
               Stricter human proposals auto-publish when safe; looser or baseline proposals require independent Admin approval (baseline requires 2 Admins).
@@ -962,6 +970,8 @@ def render_workbench_html() -> str:
               <button id="revertRuleBtn" class="btn btn-danger hidden" type="button">Revert to Previous Human-Approved</button>
             </div>
           </div>
+
+          <div id="roleAnalyticsPanel" class="hidden"></div>
 
           <div class="card">
             <div class="card-title">
@@ -1073,8 +1083,8 @@ def render_workbench_html() -> str:
   <!-- SIGN IN MODAL -->
   <div id="loginModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
     <div class="modal">
-      <h2 id="loginTitle">Sign In to Workbench</h2>
-      <p class="muted" style="margin-top:0;">Authenticated sessions use Core's simulated accounts and salted scrypt verification.</p>
+      <h2 id="loginTitle">Sign In to Workbench <span class="badge badge-warn" style="vertical-align:2px;margin-left:6px;">SIMULATED</span></h2>
+      <p class="muted" style="margin-top:0;">Authenticated sessions use Core's SIMULATED demo accounts (<code>users.yaml</code>) and salted scrypt verification.</p>
       <div id="demoWarning" class="banner banner-warn hidden" style="margin-bottom:12px;padding:8px 12px;font-size:12px;">
         <code>DEMO_PASSWORD</code> is not set in the server environment. Sign-in will be refused until it is configured.
       </div>
@@ -1338,8 +1348,10 @@ def render_workbench_html() -> str:
         state.isPreview = false;
         const data = await api('/api/cases');
         state.cases = data.cases || [];
+        loadRoleAnalytics();
       } else {
         state.isPreview = true;
+        $('roleAnalyticsPanel').classList.add('hidden');
         const data = await api('/api/preview');
         state.cases = (data.results || []).map(r => ({
           request_id: r.request_id,
@@ -1359,6 +1371,70 @@ def render_workbench_html() -> str:
         const found = state.cases.find(c => c.request_id === state.selectedCaseId);
         if (found) renderCaseDetail(found);
         else closeCaseDetail();
+      }
+    }
+
+    function classifyScenario(r) {
+      if (!r) return ['Unknown'];
+      if (r.verdict === 'PASS') return ['Clean Match'];
+      const codes = new Set();
+      (r.case_findings || []).forEach(f => codes.add(String(f.code || '').toUpperCase()));
+      (r.fields || []).forEach(fl => (fl.findings || []).forEach(f => codes.add(String(f.code || '').toUpperCase())));
+      const tags = [];
+      for (const code of codes) {
+        if (code.includes('MISMATCH') || code.includes('FORMAT')) tags.push('Field Mismatch');
+        if (code.includes('MISSING') && !code.includes('EVIDENCE')) tags.push('Missing Field');
+        if (code.includes('UNREQUESTED') || code.includes('UNAUTHORIZED')) tags.push('Unauthorized Change');
+        if (code.includes('EVIDENCE')) tags.push('Missing Evidence');
+      }
+      if ((r.summary?.unrequested || 0) > 0) tags.push('Unauthorized Change');
+      const unique = [...new Set(tags)];
+      return unique.length ? unique : [r.verdict === 'INCOMPLETE' ? 'Incomplete Input' : 'Exception'];
+    }
+
+    async function loadRoleAnalytics() {
+      const panel = $('roleAnalyticsPanel');
+      try {
+        const data = await api('/api/analytics');
+        const m = data.maker;
+        const ch = data.checker;
+        if (!m && !ch) { panel.classList.add('hidden'); return; }
+        const blocks = [];
+        if (m) {
+          const failTags = Object.entries(m.intake_failures_by_reason || {}).map(([k, v]) => `<span class="badge badge-warn">${esc(k)}: ${v}</span>`).join(' ');
+          blocks.push(`
+            <div class="card" style="margin-bottom:0;">
+              <div class="card-title"><span>My Maker Analytics</span><span class="badge badge-info">Role-Scoped</span></div>
+              <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px;">
+                <div><div class="muted">Submitted</div><strong class="num" style="font-size:20px;">${m.submitted_count ?? 0}</strong></div>
+                <div><div class="muted">Unique Cases</div><strong class="num" style="font-size:20px;">${m.unique_case_count ?? 0}</strong></div>
+                <div><div class="muted">Intake Failures</div><strong class="num" style="font-size:20px;">${m.intake_failure_count ?? 0}</strong></div>
+              </div>
+              ${failTags ? `<div class="pipeline">${failTags}</div>` : '<span class="muted">No intake failures recorded.</span>'}
+            </div>`);
+        }
+        if (ch) {
+          const reasonTags = (ch.findings_by_reason || []).slice(0, 4).map(g => `<span class="badge badge-exc">${esc(g.reason)} (${g.finding_count})</span>`).join(' ');
+          const eligibleLinks = (ch.queue || []).slice(0, 5).map(q =>
+            `<button type="button" class="demo-chip mono" onclick="openCase('${esc(q.request_id)}')">${esc(q.request_id)} · ${q.approvals_remaining} left (${q.validation_age_hours}h)</button>`
+          ).join('');
+          blocks.push(`
+            <div class="card" style="margin-bottom:0;">
+              <div class="card-title"><span>My Eligible Checker Queue</span><span class="badge badge-pass">SoD Filtered</span></div>
+              <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px;">
+                <div><div class="muted">Eligible Pending</div><strong class="num" style="font-size:20px;">${ch.pending_case_count ?? 0}</strong></div>
+                <div><div class="muted">With Exceptions</div><strong class="num" style="font-size:20px;">${ch.exception_case_count ?? 0}</strong></div>
+                <div><div class="muted">Total Findings</div><strong class="num" style="font-size:20px;">${ch.finding_count ?? 0}</strong></div>
+              </div>
+              ${reasonTags ? `<div class="pipeline" style="margin-bottom:6px;">${reasonTags}</div>` : ''}
+              ${eligibleLinks ? `<div class="demo-chips">${eligibleLinks}</div>` : '<span class="muted">No eligible pending cases awaiting your sign-off.</span>'}
+            </div>`);
+        }
+        panel.className = blocks.length > 1 ? 'split' : '';
+        panel.style.marginBottom = '18px';
+        panel.innerHTML = blocks.join('');
+      } catch (_) {
+        panel.classList.add('hidden');
       }
     }
 
@@ -1482,7 +1558,7 @@ def render_workbench_html() -> str:
       $('visibleCountBadge').textContent = `${rows.length} shown`;
 
       if (!rows.length) {
-        $('casesTbody').innerHTML = '<tr><td colspan="8" class="muted" style="text-align:center;padding:30px;">No cases match the current filters. Run validations or clear filters.</td></tr>';
+        $('casesTbody').innerHTML = '<tr><td colspan="9" class="muted" style="text-align:center;padding:30px;">No cases match the current filters. Run validations or clear filters.</td></tr>';
         return;
       }
 
@@ -1497,12 +1573,14 @@ def render_workbench_html() -> str:
         const reqC = c.required_checkers || 1;
         const appC = c.approvals || 0;
         const dots = Array.from({ length: reqC }, (_, i) => `<span class="adot ${i < appC ? 'filled' : ''}"></span>`).join('');
+        const scenarioBadges = classifyScenario(r).map(t => `<span class="chip">${esc(t)}</span>`).join(' ');
         const quickSub = canQuickSubmit && c.status === 'Pending'
           ? `<button class="btn btn-sm btn-primary" onclick="event.stopPropagation();quickSubmit('${esc(c.request_id)}', this)">Submit</button>`
           : '';
         return `<tr class="row-click" onclick="openCase('${esc(c.request_id)}')">
           <td class="mono"><strong>${esc(c.request_id)}</strong></td>
           <td class="mono">${esc(c.customer_id_masked || '••••')}</td>
+          <td><div class="pipeline">${scenarioBadges}</div></td>
           <td>${verdictBadge(r.verdict)}</td>
           <td>
             <div class="mono num">${mat} / ${req} <span class="muted">(${exc} exc)</span></div>
@@ -1622,15 +1700,93 @@ def render_workbench_html() -> str:
       const allFields = r.fields || [];
       const shownFields = allFields.filter(f => state.detailFieldFilter === 'ALL' || f.result === state.detailFieldFilter);
 
+      // Build explicit 5-part Exception Explainability Summary (Expected, Actual, Rule Applied, Result, Reason)
+      const exceptionRows = [];
+      allFields.forEach(f => {
+        if (f.result === 'EXCEPTION' || (f.findings || []).length) {
+          const exp = f.expected || {};
+          const act = f.actual || {};
+          (f.findings || []).forEach(fn => {
+            exceptionRows.push({
+              field: f.field,
+              expected: exp.normalised ?? exp.raw ?? '— (not requested)',
+              actual: act.normalised ?? act.raw ?? '— (absent)',
+              rule: fn.rule || (f.checks_run || []).join(', ') || 'configured_rule',
+              result: f.result || 'EXCEPTION',
+              code: fn.code || 'EXCEPTION',
+              reason: fn.reason || '',
+              detail: fn.detail || ''
+            });
+          });
+        }
+      });
+      (r.case_findings || []).forEach(fn => {
+        exceptionRows.push({
+          field: fn.field || 'case-level',
+          expected: fn.expected || '—',
+          actual: fn.actual || '—',
+          rule: fn.rule || 'case_rule',
+          result: 'EXCEPTION',
+          code: fn.code || 'EXCEPTION',
+          reason: fn.reason || '',
+          detail: fn.detail || ''
+        });
+      });
+
+      const explainCard = exceptionRows.length ? `
+        <div class="card" style="border-color:var(--exc-bd);">
+          <div class="card-title">
+            <span style="color:var(--exc-fg);">Exception Explainability Summary (${exceptionRows.length})</span>
+            <span class="badge badge-exc">Expected · Actual · Rule Applied · Result · Reason</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Field</th>
+                  <th>Expected Value</th>
+                  <th>Actual Value</th>
+                  <th>Rule Applied</th>
+                  <th>Result</th>
+                  <th>Reason &amp; Detail</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${exceptionRows.map(ex => `<tr>
+                  <td class="mono"><strong>${esc(ex.field)}</strong></td>
+                  <td class="mono"><span class="diff-val diff-match">${esc(ex.expected)}</span></td>
+                  <td class="mono"><span class="diff-val diff-mismatch">${esc(ex.actual)}</span></td>
+                  <td class="mono"><span class="chip">${esc(ex.rule)}</span></td>
+                  <td>${verdictBadge(ex.result)}</td>
+                  <td>
+                    <div style="color:var(--exc-fg);font-weight:600;font-size:12.5px;">${esc(ex.code)}: ${esc(ex.reason)}</div>
+                    ${ex.detail ? `<div class="muted mono" style="margin-top:3px;">${esc(ex.detail)}</div>` : ''}
+                  </td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>` : '';
+
       const fieldsHtml = shownFields.map(f => {
         const exp = f.expected || {};
         const act = f.actual || {};
         const isMatch = f.result === 'PASS';
         const steps = (f.steps || []).map((st, i) => `${i > 0 ? '<span class="pipe-arrow">→</span>' : ''}<span class="chip">${esc(st)}</span>`).join('');
+        const rulesApplied = [...new Set([
+          ...(f.findings || []).map(fn => fn.rule).filter(Boolean),
+          ...(f.checks_run || []).map(chk => `${f.field}.${chk}`)
+        ])];
+        const rulesHtml = rulesApplied.map(rl => `<span class="chip">${esc(rl)}</span>`).join('');
         const labels = (f.labels || []).map(lb => `<span class="badge badge-warn">${esc(lb)}</span>`).join(' ');
-        const findings = (f.findings || []).map(fn => `<div style="color:var(--exc-fg);font-size:12px;margin-bottom:3px;"><strong>${esc(fn.code)}:</strong> ${esc(fn.reason)}</div>`).join('');
+        const findings = (f.findings || []).map(fn => `
+          <div style="color:var(--exc-fg);font-size:12px;margin-bottom:4px;">
+            <strong>${esc(fn.code)}</strong>${fn.rule ? ` <span class="chip">${esc(fn.rule)}</span>` : ''}: ${esc(fn.reason)}
+            ${fn.detail ? `<div class="muted mono" style="margin-top:2px;">${esc(fn.detail)}</div>` : ''}
+          </div>`).join('');
         const ev = (f.evidence || []).map(e => `
           <div class="mono" style="font-size:11.5px;margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="badge badge-warn">SIMULATED</span>
             <span>${esc(e.document_ref)}</span>
             <span class="badge badge-neutral">${esc(e.status || 'checked')}</span>
             ${e.document_sha256 ? `<button class="copy-btn" onclick="copyText('${esc(e.document_sha256)}','SHA-256 copied')">SHA-256</button>` : ''}
@@ -1647,16 +1803,19 @@ def render_workbench_html() -> str:
           <td>${verdictBadge(f.result)}</td>
           <td class="mono">
             <div><span class="diff-val ${isMatch ? 'diff-match' : 'diff-mismatch'}">${esc(exp.normalised ?? '—')}</span></div>
-            ${state.showRawTrace ? `<div class="muted" style="margin-top:4px;">raw: ${esc(exp.raw ?? '—')}</div>` : ''}
+            ${state.showRawTrace ? `<div class="muted" style="margin-top:4px;">raw: ${esc(exp.raw ?? '—')}${exp.source ? ` · ${esc(exp.source)}` : ''}</div>` : ''}
             ${state.showRawTrace && exp.old ? `<div class="muted">old: ${esc(exp.old.normalised ?? '')} (raw: ${esc(exp.old.raw ?? '')})</div>` : ''}
           </td>
           <td class="mono">
             <div><span class="diff-val ${isMatch ? 'diff-match' : 'diff-mismatch'}">${esc(act.normalised ?? '—')}</span></div>
-            ${state.showRawTrace ? `<div class="muted" style="margin-top:4px;">raw: ${esc(act.raw ?? '—')}</div>` : ''}
+            ${state.showRawTrace ? `<div class="muted" style="margin-top:4px;">raw: ${esc(act.raw ?? '—')}${act.source ? ` · ${esc(act.source)}` : ''}</div>` : ''}
             ${state.showRawTrace && act.old ? `<div class="muted">old: ${esc(act.old.normalised ?? '')} (raw: ${esc(act.old.raw ?? '')})</div>` : ''}
           </td>
-          <td><div class="pipeline">${steps || '<span class="muted">direct</span>'}</div></td>
-          <td>${findings || '<span class="muted">No findings</span>'}${ev}</td>
+          <td>
+            <div class="pipeline" style="margin-bottom:5px;">${rulesHtml || '<span class="muted">—</span>'}</div>
+            <div class="pipeline">${steps || '<span class="muted">direct</span>'}</div>
+          </td>
+          <td>${findings || '<span class="muted">Matched configured rules</span>'}${ev}</td>
         </tr>`;
       }).join('');
 
@@ -1689,7 +1848,10 @@ def render_workbench_html() -> str:
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
             <div>
-              <h2 style="margin:0;font-size:22px;letter-spacing:-0.02em;" class="mono">${esc(c.request_id)}</h2>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <h2 style="margin:0;font-size:22px;letter-spacing:-0.02em;" class="mono">${esc(c.request_id)}</h2>
+                ${classifyScenario(r).map(t => `<span class="badge badge-info">${esc(t)}</span>`).join('')}
+              </div>
               <div class="muted mono" style="margin-top:5px;">
                 Customer: ${esc(c.customer_id_masked || '••••')} · Approvals: ${c.approvals ?? 0} / ${c.required_checkers ?? 1}
                 ${c.run_id ? ` · Run: ${esc(c.run_id.slice(0, 12))}` : ''}
@@ -1748,13 +1910,14 @@ def render_workbench_html() -> str:
           </div>
         </div>` : ''}
 
+        ${explainCard}
         ${findingsHtml}
 
         <div class="card">
           <div class="card-title">
-            <span>Field-by-Field Diff &amp; Normalization Trace (${shownFields.length}/${allFields.length})</span>
+            <span>Field-by-Field Diff, Rule Applied &amp; Normalization Trace (${shownFields.length}/${allFields.length})</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <button class="btn btn-sm" onclick="toggleRawTrace()">${state.showRawTrace ? 'Hide Raw Values' : 'Show Raw Values'}</button>
+              <button class="btn btn-sm" onclick="toggleRawTrace()">${state.showRawTrace ? 'Hide Raw &amp; Sources' : 'Show Raw &amp; Sources'}</button>
               <button class="btn btn-sm btn-pill ${state.detailFieldFilter === 'ALL' ? 'active' : ''}" onclick="setDetailFieldFilter('ALL')">All</button>
               <button class="btn btn-sm btn-pill ${state.detailFieldFilter === 'EXCEPTION' ? 'active' : ''}" onclick="setDetailFieldFilter('EXCEPTION')">Exceptions</button>
               <button class="btn btn-sm btn-pill ${state.detailFieldFilter === 'PASS' ? 'active' : ''}" onclick="setDetailFieldFilter('PASS')">Passed</button>
@@ -1768,8 +1931,8 @@ def render_workbench_html() -> str:
                   <th>Result</th>
                   <th>Expected (Request)</th>
                   <th>Actual (Change Log)</th>
-                  <th>Normalization Pipeline</th>
-                  <th>Findings &amp; Evidence</th>
+                  <th>Rule Applied &amp; Pipeline</th>
+                  <th>Reason &amp; Evidence</th>
                 </tr>
               </thead>
               <tbody>${fieldsHtml || '<tr><td colspan="6" class="muted" style="text-align:center;padding:20px;">No matching fields.</td></tr>'}</tbody>
@@ -2185,6 +2348,20 @@ def render_workbench_html() -> str:
       updateRuleStats();
       toast(`Loaded ${file.name}`, 'ok');
     }
+
+    $('editInboxBtn').addEventListener('click', async (e) => {
+      showError('');
+      await withBusy(e.currentTarget, 'Loading…', async () => {
+        try {
+          const res = await api('/api/rules/inbox');
+          $('ruleText').value = res.text || '';
+          $('ruleFormat').value = res.kind || 'yaml';
+          updateRuleStats();
+          toast('Loaded code/config/ruleset.yaml into editor — edit any rule and click Submit Proposal', 'ok');
+          $('ruleText').focus();
+        } catch (err) { showError(err.message); }
+      });
+    });
 
     $('proposeInboxBtn').addEventListener('click', async (e) => {
       showError('');
