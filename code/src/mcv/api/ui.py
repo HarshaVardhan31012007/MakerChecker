@@ -9,404 +9,662 @@ def render_workbench_html() -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Maker–Checker Validation Workbench</title>
   <style>
+    /* ==========================================================================
+       Maker-Checker Validation Workbench — Institutional Ledger Design System
+       Aesthetic: Editorial precision, warm architectural neutrals, hairline grids,
+       purpose-built screen layouts, zero decorative AI dashboard cliches.
+       ========================================================================== */
+
     :root {
-      --bg: #f3f6fb;
-      --bg-mesh: radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.08) 0px, transparent 48%),
-                 radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.07) 0px, transparent 42%);
+      color-scheme: light;
+
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --sans: var(--font);
+      --mono: "SF Mono", ui-monospace, SFMono-Regular, "Cascadia Mono", Menlo, Consolas, monospace;
+
+      /* Warm architectural paper & ink palette */
+      --bg: #f6f6f3;
       --surface: #ffffff;
       --surface-elevated: #ffffff;
-      --surface-alt: #f1f5f9;
-      --surface-hover: #f8fafc;
-      --sidebar-bg: linear-gradient(180deg, #0b1120 0%, #101b33 100%);
-      --sidebar-text: #cbd5e1;
-      --sidebar-muted: #64748b;
-      --sidebar-hover: rgba(255, 255, 255, 0.07);
-      --sidebar-active: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
-      --text: #0f172a;
-      --text-secondary: #334155;
-      --text-muted: #64748b;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --primary: #2563eb;
-      --primary-2: #4f46e5;
-      --primary-hover: #1d4ed8;
-      --primary-soft: rgba(37, 99, 235, 0.1);
-      --pass: #10b981;
-      --pass-bg: #ecfdf5;
-      --pass-fg: #047857;
-      --pass-bd: #a7f3d0;
-      --exc: #f43f5e;
-      --exc-bg: #fff1f2;
-      --exc-fg: #be123c;
-      --exc-bd: #fecdd3;
-      --warn: #f59e0b;
-      --warn-bg: #fffbeb;
-      --warn-fg: #b45309;
-      --warn-bd: #fde68a;
-      --info-bg: #eff6ff;
-      --info-fg: #1d4ed8;
-      --info-bd: #bfdbfe;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --radius: 12px;
-      --radius-sm: 8px;
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-      --shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
-      --shadow-lg: 0 24px 48px -12px rgba(15, 23, 42, 0.25);
+      --surface-alt: #f0f0ec;
+      --surface-hover: #f8f8f5;
+      --code-bg: #fafaf8;
+      --border: #e3e3dd;
+      --border-strong: #cbc9c0;
+
+      --text: #141517;
+      --text-secondary: #3d4047;
+      --text-muted: #6c7078;
+
+      /* Institutional slate-navy accent (restrained, trustworthy, zero neon) */
+      --primary: #1d3b66;
+      --primary-hover: #152c4d;
+      --primary-ink: #1d3b66;
+      --primary-soft: rgba(29, 59, 102, 0.07);
+      --primary-ring: rgba(29, 59, 102, 0.24);
+      --on-primary: #ffffff;
+
+      /* Semantic ledger statuses */
+      --pass: #157347;
+      --pass-fg: #0f5836;
+      --pass-bg: #edf7f1;
+      --pass-bd: #c2e2cf;
+
+      --exc: #c02b2b;
+      --exc-fg: #9c1f1f;
+      --exc-bg: #fdf1f1;
+      --exc-bd: #f3c8c8;
+
+      --warn: #b26500;
+      --warn-fg: #824900;
+      --warn-bg: #fef7ea;
+      --warn-bd: #eed7ab;
+
+      --info-bg: #eef3f9;
+      --info-fg: #1d3b66;
+      --info-bd: #cddbef;
+
+      --success-solid: #156d44;
+      --danger-solid: #b82828;
+
+      --c-neutral: #8b909a;
+      --c-green: var(--pass);
+      --c-red: var(--exc);
+      --c-amber: var(--warn);
+      --c-indigo: var(--primary);
+      --c-teal: #156c78;
+
+      --sidebar-bg: #f1f1ed;
+      --sidebar-text: #464950;
+      --sidebar-hover: rgba(20, 21, 23, 0.05);
+
+      --radius: 6px;
+      --radius-sm: 5px;
+      --radius-xs: 4px;
+      --shadow-sm: 0 1px 1px rgba(20, 21, 23, 0.03);
+      --shadow: 0 2px 6px rgba(20, 21, 23, 0.06);
+      --shadow-lg: 0 16px 40px -8px rgba(20, 21, 23, 0.20), 0 0 0 1px rgba(20, 21, 23, 0.06);
+
+      --s-1: 4px;
+      --s-2: 8px;
+      --s-3: 12px;
+      --s-4: 16px;
+      --s-5: 20px;
+      --s-6: 24px;
+      --s-8: 32px;
+
+      --ease: cubic-bezier(0.2, 0, 0, 1);
+      --t-fast: 110ms;
+      --t-med: 160ms;
     }
 
     [data-theme="dark"] {
-      --bg: #080d18;
-      --bg-mesh: radial-gradient(at 0% 0%, rgba(37, 99, 235, 0.14) 0px, transparent 48%),
-                 radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.12) 0px, transparent 42%);
-      --surface: #111827;
-      --surface-elevated: #162033;
-      --surface-alt: #1e293b;
-      --surface-hover: #1a2438;
-      --sidebar-bg: linear-gradient(180deg, #060a12 0%, #0b1222 100%);
-      --text: #f1f5f9;
-      --text-secondary: #cbd5e1;
-      --text-muted: #94a3b8;
-      --border: #1f2d42;
-      --border-strong: #334155;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --primary-soft: rgba(59, 130, 246, 0.16);
-      --pass-bg: rgba(16, 185, 129, 0.13);
-      --pass-fg: #34d399;
-      --pass-bd: rgba(16, 185, 129, 0.32);
-      --exc-bg: rgba(244, 63, 94, 0.14);
-      --exc-fg: #fb7185;
-      --exc-bd: rgba(244, 63, 94, 0.34);
-      --warn-bg: rgba(245, 158, 11, 0.14);
-      --warn-fg: #fbbf24;
-      --warn-bd: rgba(245, 158, 11, 0.32);
-      --info-bg: rgba(59, 130, 246, 0.15);
-      --info-fg: #60a5fa;
-      --info-bd: rgba(59, 130, 246, 0.35);
-      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-      --shadow: 0 6px 20px -4px rgba(0, 0, 0, 0.45);
-      --shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+      color-scheme: dark;
+      --bg: #0e1013;
+      --surface: #14171c;
+      --surface-elevated: #1a1e24;
+      --surface-alt: #1c2026;
+      --surface-hover: #181c22;
+      --code-bg: #111418;
+      --border: #262b33;
+      --border-strong: #363d48;
+
+      --text: #ededeb;
+      --text-secondary: #c1c5cc;
+      --text-muted: #888e99;
+
+      --primary: #4c7cc0;
+      --primary-hover: #5e8dd0;
+      --primary-ink: #8cb4ec;
+      --primary-soft: rgba(124, 168, 230, 0.13);
+      --primary-ring: rgba(124, 168, 230, 0.34);
+      --on-primary: #ffffff;
+
+      --pass: #2ea972;
+      --pass-fg: #5dd39b;
+      --pass-bg: rgba(46, 169, 114, 0.12);
+      --pass-bd: rgba(46, 169, 114, 0.30);
+
+      --exc: #e25555;
+      --exc-fg: #ff8f8f;
+      --exc-bg: rgba(226, 85, 85, 0.12);
+      --exc-bd: rgba(226, 85, 85, 0.30);
+
+      --warn: #df9526;
+      --warn-fg: #f3b859;
+      --warn-bg: rgba(223, 149, 38, 0.12);
+      --warn-bd: rgba(223, 149, 38, 0.30);
+
+      --info-bg: rgba(124, 168, 230, 0.12);
+      --info-fg: #9cc0f2;
+      --info-bd: rgba(124, 168, 230, 0.28);
+
+      --success-solid: #1e7e53;
+      --danger-solid: #c23838;
+      --c-neutral: #6b7280;
+
+      --sidebar-bg: #111317;
+      --sidebar-text: #a5abb5;
+      --sidebar-hover: rgba(255, 255, 255, 0.04);
+
+      --shadow-sm: none;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 20px 48px -10px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.07);
     }
 
-    * { box-sizing: border-box; }
-    html, body { height: 100%; }
+    /* ---- Base ------------------------------------------------------------- */
+    * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+    html { -webkit-text-size-adjust: 100%; }
     body {
       margin: 0;
-      font-family: var(--sans);
-      background: var(--bg);
-      background-image: var(--bg-mesh);
-      background-attachment: fixed;
-      color: var(--text);
-      line-height: 1.5;
       display: flex;
       min-height: 100vh;
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text);
+      background: var(--bg);
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    h1, h2, h3, p { margin: 0; }
+    ::selection { background: var(--primary-soft); }
+    code {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+    hr.divider { border: 0; border-top: 1px solid var(--border); margin: var(--s-5) 0; }
 
     .num { font-variant-numeric: tabular-nums; }
     .mono { font-family: var(--mono); font-size: 12px; }
     .muted { color: var(--text-muted); font-size: 12.5px; }
     .hidden { display: none !important; }
-    .icon { width: 16px; height: 16px; display: inline-block; vertical-align: -3px; flex-shrink: 0; }
-    .icon-sm { width: 14px; height: 14px; vertical-align: -2px; }
-    .icon-lg { width: 20px; height: 20px; }
 
-    /* Sidebar */
+    .icon { width: 15px; height: 15px; display: inline-block; vertical-align: -2.5px; flex-shrink: 0; }
+    .icon-sm { width: 13.5px; height: 13.5px; vertical-align: -2px; flex-shrink: 0; }
+    .icon-lg { width: 16px; height: 16px; flex-shrink: 0; }
+
+    :focus { outline: none; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-xs); }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      z-index: 100;
+      padding: 7px 12px;
+      border-radius: var(--radius-xs);
+      background: var(--primary);
+      color: var(--on-primary);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+
+    /* ---- Sidebar Rail ----------------------------------------------------- */
     .sidebar {
-      width: 264px;
-      background: var(--sidebar-bg);
-      color: #f8fafc;
+      width: 224px;
+      flex-shrink: 0;
       display: flex;
       flex-direction: column;
-      flex-shrink: 0;
-      padding: 20px 14px;
-      border-right: 1px solid rgba(255, 255, 255, 0.06);
       position: sticky;
       top: 0;
       height: 100vh;
+      overflow-y: auto;
+      padding: 16px 12px;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 11px;
-      padding: 4px 10px 20px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      margin-bottom: 18px;
+      gap: 10px;
+      padding: 2px 8px 16px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
     }
     .brand-logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+      width: 26px;
+      height: 26px;
+      border-radius: 5px;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #fff;
-      box-shadow: 0 6px 16px rgba(59, 130, 246, 0.35);
       flex-shrink: 0;
+      background: var(--text);
+      color: var(--surface);
     }
-    .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; color: #fff; }
-    .brand-sub { font-size: 11px; color: #94a3b8; margin-top: 1px; }
+    .brand-title { font-size: 13.5px; font-weight: 650; letter-spacing: -0.015em; line-height: 1.2; color: var(--text); }
+    .brand-sub { font-size: 11px; color: var(--text-muted); line-height: 1.3; margin-top: 1px; }
 
     .nav-section {
+      padding: 6px 8px 6px;
       font-size: 10.5px;
-      font-weight: 700;
+      font-weight: 600;
+      letter-spacing: 0.07em;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #64748b;
-      padding: 0 12px 8px;
+      color: var(--text-muted);
     }
-    .nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav { display: flex; flex-direction: column; gap: 1px; flex: 1; }
     .nav-btn {
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       width: 100%;
-      padding: 10px 12px;
+      height: 31px;
+      padding: 0 9px;
       border: 0;
-      border-radius: 10px;
+      border-radius: var(--radius-sm);
       background: transparent;
       color: var(--sidebar-text);
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 500;
-      cursor: pointer;
       text-align: left;
-      transition: all 0.16s ease;
+      cursor: pointer;
+      transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
     }
-    .nav-btn-left { display: flex; align-items: center; gap: 10px; }
-    .nav-btn:hover { background: var(--sidebar-hover); color: #ffffff; transform: translateX(2px); }
+    .nav-btn-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .nav-btn .icon { color: var(--text-muted); }
+    .nav-btn:hover { background: var(--sidebar-hover); color: var(--text); }
     .nav-btn.active {
-      background: var(--sidebar-active);
-      color: #ffffff;
-      box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.5);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--border);
     }
+    .nav-btn.active .icon { color: var(--primary-ink); }
     .nav-count {
       font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.12);
-      color: #f8fafc;
+      font-weight: 600;
+      color: var(--text-muted);
       font-variant-numeric: tabular-nums;
     }
+
     .sidebar-foot {
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      padding-top: 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
     }
     .mode-pill {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 9px 11px;
-      border-radius: 9px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 12px;
-      color: #cbd5e1;
+      gap: 7px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      padding: 2px 4px;
     }
-    .kbd-hint {
+    .sim-note {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      font-size: 11.5px;
-      color: #94a3b8;
-      padding: 0 4px;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: var(--radius-xs);
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-bd);
+      color: var(--warn-fg);
+      font-size: 10.5px;
+      font-weight: 650;
+      letter-spacing: 0.04em;
     }
+    .kbd-hint { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 11.5px; color: var(--text-muted); }
     kbd {
       font-family: var(--mono);
       font-size: 10.5px;
-      padding: 2px 6px;
-      border-radius: 5px;
-      background: rgba(255, 255, 255, 0.09);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #e2e8f0;
+      padding: 1px 5px;
+      border-radius: 3px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-muted);
     }
 
-    /* Main Layout */
-    .main {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+      background: currentColor;
     }
+    .status-dot.is-live { color: var(--pass); }
+    .status-dot.is-preview { color: var(--warn); }
+
+    /* ---- Topbar & Main Shell ---------------------------------------------- */
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .topbar {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 26px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
       flex-wrap: wrap;
-      position: sticky;
-      top: 0;
-      z-index: 25;
-      backdrop-filter: blur(10px);
+      gap: 10px;
+      min-height: 48px;
+      padding: 8px 28px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
     }
-    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .topbar-left, .topbar-right { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
     .cmd-trigger {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
-      padding: 6px 12px;
-      border-radius: 9px;
+      justify-content: space-between;
+      gap: 14px;
+      min-width: 220px;
+      height: 28px;
+      padding: 0 7px 0 9px;
       border: 1px solid var(--border);
-      background: var(--surface-alt);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
       color: var(--text-muted);
       font-size: 12.5px;
       cursor: pointer;
-      transition: all 0.15s;
-      min-width: 210px;
+      transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+    }
+    .cmd-trigger:hover { border-color: var(--border-strong); color: var(--text-secondary); }
+
+    .content { width: 100%; max-width: 1360px; margin: 0 auto; padding: 24px 28px 56px; min-width: 0; }
+
+    /* ---- Page Headers ----------------------------------------------------- */
+    .page-header {
+      display: flex;
+      align-items: flex-end;
       justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
     }
-    .cmd-trigger:hover { border-color: var(--primary); color: var(--text); background: var(--surface); }
-    .cmd-trigger kbd { background: var(--surface); border-color: var(--border-strong); color: var(--text-muted); }
+    .page-eyebrow {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .page-title { font-size: 18px; line-height: 1.25; font-weight: 650; letter-spacing: -0.02em; color: var(--text); }
+    .page-desc { margin-top: 4px; max-width: 68ch; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
 
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      display: inline-block;
-      background: currentColor;
-      box-shadow: 0 0 0 3px currentColor;
-      opacity: 0.85;
-      animation: pulseDot 2.2s infinite;
+    section:not(.hidden), #caseListView:not(.hidden), #caseDetailView:not(.hidden) {
+      animation: viewIn var(--t-med) var(--ease);
     }
-    @keyframes pulseDot {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
-      50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0); }
-    }
+    @keyframes viewIn { from { opacity: 0; } to { opacity: 1; } }
 
-    .content {
-      padding: 24px 26px 44px;
-      max-width: 1380px;
-      width: 100%;
-      margin: 0 auto;
-    }
-
-    /* Cards & Grids */
-    .card {
+    /* ---- Screen 1: Unified Ledger Metric Strip (NO floating card grid) ---- */
+    .ledger-overview {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 20px 22px;
-      margin-bottom: 18px;
-      animation: riseIn 0.22s ease-out;
+      margin-bottom: 20px;
+      overflow: hidden;
     }
-    @keyframes riseIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .card-title {
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      margin: 0 0 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .card-title-left { display: flex; align-items: center; gap: 8px; }
-    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-    .dash-top { display: grid; grid-template-columns: 1.75fr 1fr; gap: 18px; margin-bottom: 18px; }
-
-    /* KPI Grid */
     .grid-kpi {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0;
     }
     .kpi {
       position: relative;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 15px 17px;
-      box-shadow: var(--shadow-sm);
-      cursor: pointer;
-      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      display: block;
+      width: 100%;
+      padding: 14px 16px;
       text-align: left;
-      overflow: hidden;
+      background: transparent;
+      border: 0;
+      border-right: 1px solid var(--border);
+      border-radius: 0;
+      cursor: pointer;
+      transition: background var(--t-fast) var(--ease);
     }
-    .kpi::before {
+    .kpi:last-child { border-right: 0; }
+    .kpi:hover { background: var(--surface-hover); }
+    .kpi.active { background: var(--primary-soft); }
+    .kpi.active::after {
       content: "";
       position: absolute;
       left: 0;
-      top: 0;
+      right: 0;
       bottom: 0;
-      width: 4px;
-      background: var(--kpi-accent, var(--primary));
-      opacity: 0.75;
+      height: 2px;
+      background: var(--primary);
     }
-    .kpi:hover { transform: translateY(-2px); border-color: var(--primary); box-shadow: var(--shadow); }
-    .kpi.active { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
-    .kpi-top { display: flex; align-items: center; justify-content: space-between; }
-    .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
-    .kpi-val { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; margin-top: 6px; color: var(--text); }
-    .kpi-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+    .kpi-top { display: block; }
+    .kpi-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+    .kpi-label::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 1px;
+      flex-shrink: 0;
+      background: var(--kpi-accent, var(--c-neutral));
+    }
+    .kpi-val {
+      margin-top: 6px;
+      font-size: 22px;
+      line-height: 1.15;
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+    .kpi-sub { margin-top: 3px; font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi-skel { pointer-events: none; cursor: default; }
 
-    /* Analytics Donut Card */
-    .analytics-card {
+    /* Compact inline distribution footer strip attached below KPIs */
+    .analytics-strip {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 24px;
+      align-items: center;
+      padding: 11px 16px;
+      background: var(--surface-alt);
+      border-top: 1px solid var(--border);
+    }
+    .strip-group { display: flex; align-items: center; gap: 14px; min-width: 0; flex-wrap: wrap; }
+    .strip-label { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+    .donut-wrap { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 180px; }
+    .donut-svg { width: 28px; height: 28px; flex-shrink: 0; }
+    .donut-seg { cursor: pointer; }
+    .legend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: var(--radius-xs);
+    }
+    .legend-item:hover { background: var(--surface); }
+    .legend-dot { display: inline-block; width: 7px; height: 7px; border-radius: 1px; }
+    .health-bar { display: flex; gap: 1px; height: 6px; flex: 1; min-width: 100px; overflow: hidden; border-radius: 2px; background: var(--border); }
+
+    /* ---- Panels & Structural Sheets --------------------------------------- */
+    .sheet {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      padding: 18px 20px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .donut-wrap {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-      margin: 6px 0 12px;
-    }
-    .donut-svg { width: 116px; height: 116px; flex-shrink: 0; }
-    .donut-seg { cursor: pointer; transition: opacity 0.15s, stroke-width 0.15s; }
-    .donut-seg:hover { opacity: 0.85; stroke-width: 15; }
-    .legend { display: flex; flex-direction: column; gap: 7px; flex: 1; }
-    .legend-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12.5px;
-      padding: 4px 8px;
-      border-radius: 7px;
-      cursor: pointer;
-      transition: background 0.12s;
-    }
-    .legend-item:hover { background: var(--surface-alt); }
-    .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 7px; }
-    .health-bar {
-      height: 8px;
-      border-radius: 999px;
-      background: var(--surface-alt);
+      margin-bottom: 20px;
       overflow: hidden;
+    }
+    .sheet-head {
       display: flex;
-      gap: 2px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .sheet-title { font-size: 13.5px; font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+    .sheet-toolbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 16px;
+      background: var(--code-bg);
+      border-bottom: 1px solid var(--border);
     }
 
-    /* Badges */
+    .card {
+      min-width: 0;
+      margin-bottom: 16px;
+      padding: 18px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .card-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 0 0 12px;
+      font-size: 13.5px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+    .card-title-left { display: flex; align-items: center; gap: 8px; }
+
+    /* Purpose-built screen layouts (distinct per page) */
+    .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; margin-bottom: 16px; }
+    .split > .card { margin-bottom: 0; }
+
+    /* Screen 2: Ruleset Asymmetric Studio (Code Workbench + Review Rail) */
+    .studio-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.95fr);
+      gap: 20px;
+      align-items: start;
+      margin-bottom: 20px;
+    }
+    .editor-frame {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .editor-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+    .editor-frame .textarea {
+      border: 0;
+      border-radius: 0;
+      background: var(--code-bg);
+      min-height: 240px;
+      box-shadow: none;
+    }
+    .editor-frame .textarea:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); }
+    .editor-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    /* Screen 3: Alias Query Bar + Full-Width Result Sheet */
+    .query-workbench {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 18px;
+    }
+    .query-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(200px, 0.8fr) auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    /* Screen 4: Governance / Settings Spec Rows (Label col | Control col) */
+    .settings-section {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      gap: 28px;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      align-items: start;
+    }
+    .settings-section:first-of-type { padding-top: 4px; }
+    .settings-section:last-of-type { border-bottom: 0; }
+    .settings-meta h2 { font-size: 14px; font-weight: 650; margin-bottom: 4px; }
+    .settings-meta p { font-size: 12.5px; color: var(--text-muted); line-height: 1.55; }
+
+    /* Case Detail Dossier Spec Strip */
+    .dossier-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      border-top: 1px solid var(--border);
+      margin-top: 14px;
+      padding-top: 12px;
+      gap: 12px;
+    }
+    .dossier-cell { border-right: 1px solid var(--border); padding-right: 12px; }
+    .dossier-cell:last-child { border-right: 0; padding-right: 0; }
+    .dossier-k { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+    .dossier-v { font-size: 18px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .form-group { margin-bottom: 12px; }
+    .form-group label, .form-label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* ---- Badges & Status Indicators (Refined rectangular tags, not bubbles) */
     .badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 700;
+      gap: 5px;
+      height: 20px;
+      padding: 0 7px;
       border: 1px solid transparent;
+      border-radius: var(--radius-xs);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      line-height: 1;
       white-space: nowrap;
-      letter-spacing: 0.01em;
     }
     .badge-pass { background: var(--pass-bg); color: var(--pass-fg); border-color: var(--pass-bd); }
     .badge-exc { background: var(--exc-bg); color: var(--exc-fg); border-color: var(--exc-bd); }
@@ -414,443 +672,430 @@ def render_workbench_html() -> str:
     .badge-info { background: var(--info-bg); color: var(--info-fg); border-color: var(--info-bd); }
     .badge-neutral { background: var(--surface-alt); color: var(--text-secondary); border-color: var(--border); }
 
-    /* Buttons */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      padding: 8px 14px;
-      border-radius: 9px;
-      font-size: 13px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .btn:hover:not(:disabled) { background: var(--surface-alt); border-color: var(--border-strong); }
-    .btn:active:not(:disabled) { transform: scale(0.97); }
-    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
-    .btn-primary {
-      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
-      color: #fff;
-      border-color: transparent;
-      box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.35);
-    }
-    .btn-primary:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 6px 16px -2px rgba(37, 99, 235, 0.45); }
-    .btn-success {
-      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-      color: #fff;
-      border-color: transparent;
-      box-shadow: 0 4px 12px -2px rgba(16, 185, 129, 0.35);
-    }
-    .btn-success:hover:not(:disabled) { filter: brightness(1.06); }
-    .btn-danger {
-      background: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
-      color: #fff;
-      border-color: transparent;
-      box-shadow: 0 4px 12px -2px rgba(244, 63, 94, 0.35);
-    }
-    .btn-danger:hover:not(:disabled) { filter: brightness(1.06); }
-    .btn-ghost { background: transparent; border-color: transparent; }
-    .btn-ghost:hover:not(:disabled) { background: var(--surface-alt); }
-    .btn-sm { padding: 5px 11px; font-size: 12px; border-radius: 8px; }
-    .btn-icon { padding: 7px 9px; }
-    .btn-pill { border-radius: 999px; }
-    .btn-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-
-    /* Inputs */
-    .input, .select, .textarea {
-      width: 100%;
-      padding: 9px 12px;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      font-size: 13px;
-      font-family: inherit;
-      background: var(--surface);
-      color: var(--text);
-      transition: border-color 0.15s, box-shadow 0.15s;
-    }
-    .textarea { font-family: var(--mono); font-size: 12.5px; min-height: 148px; resize: vertical; line-height: 1.55; }
-    .input:focus, .select:focus, .textarea:focus {
-      outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px var(--primary-soft);
-    }
-
-    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
-    .search-box { position: relative; flex: 1; min-width: 220px; max-width: 340px; }
-    .search-box .icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
-    .search-box .input { padding-left: 34px; }
-    .toolbar .select { max-width: 175px; }
-
-    /* Tables */
-    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    tbody tr:last-child td { border-bottom: 0; }
-    th {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-muted);
-      font-weight: 700;
-      background: var(--surface-alt);
-      white-space: nowrap;
-    }
-    th.sortable { cursor: pointer; user-select: none; }
-    th.sortable:hover { color: var(--text); }
-    tr.row-click { cursor: pointer; transition: background 0.12s ease; }
-    tr.row-click:hover td { background: var(--surface-hover); }
-
-    .mini-bar {
-      width: 86px;
-      height: 6px;
-      border-radius: 999px;
-      background: var(--surface-alt);
-      overflow: hidden;
-      display: flex;
-      margin-top: 5px;
-    }
-    .approval-dots { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
-    .adot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); display: inline-block; }
-    .adot.filled { background: var(--pass); box-shadow: 0 0 0 2px var(--pass-bg); }
-
-    /* Banners */
-    .banner {
-      padding: 13px 16px;
-      border-radius: var(--radius);
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      font-size: 13px;
-      border: 1px solid;
-    }
-    .banner-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
-    .banner-info { background: var(--info-bg); color: var(--info-fg); border-color: var(--info-bd); }
-    .banner-exc { background: var(--exc-bg); color: var(--exc-fg); border-color: var(--exc-bd); }
-    .banner-pass { background: var(--pass-bg); color: var(--pass-fg); border-color: var(--pass-bd); }
-
-    /* Pipeline & Diff Chips */
     .pipeline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
     .chip {
       display: inline-flex;
       align-items: center;
-      padding: 2px 8px;
-      border-radius: 6px;
-      background: var(--surface-alt);
+      padding: 1px 6px;
+      border-radius: 3px;
       border: 1px solid var(--border);
-      font-size: 11px;
-      font-family: var(--mono);
+      background: var(--surface-alt);
       color: var(--text-secondary);
+      font-family: var(--mono);
+      font-size: 11px;
     }
     .pipe-arrow { color: var(--text-muted); font-size: 11px; }
-    .diff-val {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 6px;
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 600;
-    }
+    .diff-val { display: inline-block; padding: 1px 6px; border-radius: 3px; font-family: var(--mono); font-size: 12px; font-weight: 600; }
     .diff-match { background: var(--pass-bg); color: var(--pass-fg); }
     .diff-mismatch { background: var(--exc-bg); color: var(--exc-fg); }
 
-    /* Quick Chips & Dropzone */
-    .demo-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .demo-chip {
-      padding: 5px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-      color: var(--text-secondary);
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.14s;
-    }
-    .demo-chip:hover { border-color: var(--primary); color: var(--primary); background: var(--info-bg); transform: translateY(-1px); }
+    .mini-bar { display: flex; width: 76px; height: 4px; margin-top: 5px; overflow: hidden; border-radius: 2px; background: var(--surface-alt); }
+    .approval-dots { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
+    .adot { display: inline-block; width: 7px; height: 7px; border-radius: 1px; background: var(--border-strong); }
+    .adot.filled { background: var(--pass); }
 
-    .dropzone {
-      border: 1.5px dashed var(--border-strong);
-      border-radius: 10px;
-      padding: 14px;
-      text-align: center;
-      font-size: 12.5px;
-      color: var(--text-muted);
-      margin-bottom: 12px;
-      cursor: pointer;
-      background: var(--surface-alt);
-      transition: all 0.15s;
-    }
-    .dropzone:hover, .dropzone.dragover {
-      border-color: var(--primary);
-      background: var(--info-bg);
-      color: var(--primary);
-    }
+    .bar-track { height: 5px; margin-top: 6px; overflow: hidden; border-radius: 2px; background: var(--surface-alt); }
+    .bar-fill { height: 100%; background: var(--primary); transition: width 0.3s var(--ease); }
 
-    /* Readiness Checklist */
-    .checklist { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .checklist { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
     .check-item {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 999px;
+      height: 21px;
+      padding: 0 7px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xs);
       background: var(--surface-alt);
       color: var(--text-muted);
-      border: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 600;
     }
     .check-item.ok { background: var(--pass-bg); color: var(--pass-fg); border-color: var(--pass-bd); }
     .check-item.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
 
-    /* Chain Visualizer */
-    .chain-viz {
-      display: flex;
+    /* ---- Buttons (Crisp architectural proportions, no pill overload) ------ */
+    .btn {
+      display: inline-flex;
       align-items: center;
-      gap: 8px;
-      overflow-x: auto;
-      padding: 12px 4px;
+      justify-content: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 550;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
     }
-    .chain-block {
-      padding: 10px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--pass-bd);
-      background: var(--pass-bg);
-      color: var(--pass-fg);
-      min-width: 128px;
-      flex-shrink: 0;
+    .btn:hover:not(:disabled) { background: var(--surface-alt); }
+    .btn:active:not(:disabled) { transform: translateY(0.5px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--on-primary);
     }
-    .chain-link { color: var(--pass); font-weight: 700; font-size: 16px; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-success { background: var(--success-solid); border-color: var(--success-solid); color: #fff; }
+    .btn-success:hover:not(:disabled) { filter: brightness(1.07); background: var(--success-solid); }
+    .btn-danger { background: var(--danger-solid); border-color: var(--danger-solid); color: #fff; }
+    .btn-danger:hover:not(:disabled) { filter: brightness(1.07); background: var(--danger-solid); }
+    .btn-sm { height: 26px; padding: 0 9px; font-size: 12px; border-radius: var(--radius-xs); }
+    .btn-icon { width: 28px; padding: 0; }
+    .btn-pill { border-radius: var(--radius-xs); }
+    .btn-pill.active, button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 600; }
+    .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .card .mono, .sheet .mono { overflow-wrap: anywhere; }
 
-    /* Progress Bars */
-    .bar-track { height: 9px; background: var(--surface-alt); border-radius: 999px; overflow: hidden; margin-top: 6px; }
-    .bar-fill {
-      height: 100%;
-      background: linear-gradient(90deg, var(--primary) 0%, var(--primary-2) 100%);
-      border-radius: 999px;
-      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    .demo-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .demo-chip {
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xs);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
     }
+    .demo-chip:hover { border-color: var(--primary); color: var(--primary-ink); background: var(--primary-soft); }
 
     .copy-btn {
+      height: 20px;
+      padding: 0 6px;
       border: 1px solid var(--border);
-      background: var(--surface-alt);
+      border-radius: 3px;
+      background: var(--surface);
       color: var(--text-muted);
-      border-radius: 6px;
-      padding: 2px 7px;
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.12s;
     }
-    .copy-btn:hover { color: var(--primary); border-color: var(--primary); background: var(--info-bg); }
+    .copy-btn:hover { color: var(--primary-ink); border-color: var(--primary); }
 
-    /* Modals & Command Palette */
+    .spinner {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border: 1.8px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---- Inputs & Controls ------------------------------------------------ */
+    .input, .select, .textarea {
+      width: 100%;
+      height: 32px;
+      padding: 0 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+    }
+    .input::placeholder, .textarea::placeholder { color: var(--text-muted); opacity: 1; }
+    .input:focus-visible, .select:focus-visible, .textarea:focus-visible {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-ring);
+    }
+    .textarea {
+      height: auto;
+      min-height: 160px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      resize: vertical;
+    }
+    .select {
+      padding-right: 28px;
+      -webkit-appearance: none;
+      appearance: none;
+      cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+      background-position: calc(100% - 14px) 13px, calc(100% - 9px) 13px;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+    .search-box { position: relative; flex: 1 1 240px; max-width: 340px; min-width: 190px; }
+    .search-box .icon-sm { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+    .search-box .input { padding-left: 30px; height: 28px; font-size: 12.5px; }
+    .sheet-toolbar .select { width: auto; min-width: 140px; height: 28px; font-size: 12.5px; background-position: calc(100% - 14px) 11px, calc(100% - 9px) 11px; }
+
+    .dropzone {
+      padding: 10px 14px;
+      border-bottom: 1px dashed var(--border-strong);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+    }
+    .dropzone:hover, .dropzone.dragover { background: var(--primary-soft); color: var(--primary-ink); }
+
+    /* ---- Data Tables (Ledger Density & Precision) ------------------------- */
+    .table-wrap { overflow-x: auto; background: var(--surface); }
+    .card .table-wrap { border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    .table-wrap table { min-width: 580px; }
+    #caseListView .table-wrap table { min-width: 960px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 9px 14px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }
+    tbody tr:last-child td { border-bottom: 0; }
+    th {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { color: var(--text); }
+    tr.row-click { cursor: pointer; }
+    tr.row-click:hover td { background: var(--surface-hover); }
+    tr.row-click:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+    /* ---- Banners, Empty States, Toasts, Modals ---------------------------- */
+    .banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 9px 14px;
+      border: 1px solid;
+      border-left-width: 3px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+    }
+    .banner-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); border-left-color: var(--warn); }
+    .banner-info { background: var(--info-bg); color: var(--info-fg); border-color: var(--info-bd); border-left-color: var(--primary); }
+    .banner-exc { background: var(--exc-bg); color: var(--exc-fg); border-color: var(--exc-bd); border-left-color: var(--exc); }
+    .banner-pass { background: var(--pass-bg); color: var(--pass-fg); border-color: var(--pass-bd); border-left-color: var(--pass); }
+
+    .empty-state { padding: 36px 16px; text-align: center; color: var(--text-muted); font-size: 12.5px; }
+    .empty-state strong { display: block; margin-bottom: 3px; color: var(--text); font-size: 13.5px; font-weight: 600; }
+
+    .skeleton {
+      display: block;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--surface-alt) 25%, var(--border) 37%, var(--surface-alt) 63%);
+      background-size: 400% 100%;
+      animation: shimmer 1.4s ease infinite;
+    }
+    @keyframes shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+    .toast-stack { position: fixed; right: 20px; bottom: 20px; z-index: 80; display: flex; flex-direction: column; gap: 8px; max-width: 380px; }
+    .toast-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--text-muted);
+      border-radius: var(--radius-sm);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      animation: toastIn var(--t-med) var(--ease);
+    }
+    .toast-item.toast-ok { border-left-color: var(--pass); }
+    .toast-item.toast-err { border-left-color: var(--exc); }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .toast-close { padding: 0 4px; border: 0; background: transparent; color: var(--text-muted); font-size: 16px; line-height: 1; cursor: pointer; }
+    .toast-close:hover { color: var(--text); }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(8, 13, 24, 0.6);
-      backdrop-filter: blur(4px);
+      z-index: 60;
       display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 60;
+      background: rgba(15, 17, 21, 0.48);
     }
-    .modal-backdrop.open { display: flex; animation: fadeBg 0.14s ease-out; }
-    @keyframes fadeBg { from { opacity: 0; } to { opacity: 1; } }
+    .modal-backdrop.open { display: flex; }
     .modal {
-      background: var(--surface);
+      width: 100%;
+      max-width: 420px;
+      padding: 22px 24px;
+      background: var(--surface-elevated);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      max-width: 460px;
-      width: 100%;
-      padding: 24px 26px;
+      border-radius: 8px;
       box-shadow: var(--shadow-lg);
-      animation: riseIn 0.18s ease-out;
     }
-    .modal h2 { margin: 0 0 6px; font-size: 18px; letter-spacing: -0.02em; }
-    .form-group { margin-bottom: 13px; }
-    .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: var(--text-secondary); }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+    .modal h2 { font-size: 16px; font-weight: 650; letter-spacing: -0.015em; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
-    .cmd-modal { max-width: 560px; padding: 0; overflow: hidden; align-self: flex-start; margin-top: 9vh; }
-    .cmd-input-wrap {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--border);
-    }
-    .cmd-input {
-      border: 0;
-      background: transparent;
-      color: var(--text);
-      font-size: 15px;
-      width: 100%;
-      outline: none;
-    }
-    .cmd-list { max-height: 340px; overflow-y: auto; padding: 8px; }
+    .cmd-modal { align-self: flex-start; max-width: 540px; margin-top: 11vh; padding: 0; overflow: hidden; }
+    .cmd-input-wrap { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--border); color: var(--text-muted); }
+    .cmd-input { width: 100%; border: 0; outline: none; background: transparent; color: var(--text); font-size: 14px; }
+    .cmd-list { max-height: 320px; overflow-y: auto; padding: 6px; }
     .cmd-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 12px;
-      border-radius: 9px;
-      cursor: pointer;
-      font-size: 13.5px;
+      min-height: 34px;
+      padding: 6px 10px;
+      border-radius: var(--radius-xs);
       color: var(--text);
-      transition: background 0.1s;
-    }
-    .cmd-item:hover, .cmd-item.selected { background: var(--primary-soft); color: var(--primary); }
-    .cmd-cat { font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; }
-
-    /* Toast Stack */
-    .toast-stack {
-      position: fixed;
-      bottom: 22px;
-      right: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      z-index: 80;
-      max-width: 400px;
-    }
-    .toast-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 16px;
-      border-radius: 10px;
-      background: #0f172a;
-      color: #f8fafc;
       font-size: 13px;
-      font-weight: 500;
-      box-shadow: var(--shadow-lg);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      animation: riseIn 0.18s ease-out;
+      cursor: pointer;
     }
-    .toast-item.toast-ok { background: #065f46; border-color: #10b981; }
-    .toast-item.toast-err { background: #9f1239; border-color: #fb7185; }
-    .toast-close { background: transparent; border: 0; color: inherit; opacity: 0.7; cursor: pointer; font-size: 16px; line-height: 1; }
-    .toast-close:hover { opacity: 1; }
+    .cmd-item:hover, .cmd-item.selected { background: var(--primary-soft); color: var(--primary-ink); }
+    .cmd-cat { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; color: var(--text-muted); }
 
-    @media (max-width: 1080px) {
-      .dash-top { grid-template-columns: 1fr; }
-      .grid-kpi { grid-template-columns: repeat(3, 1fr); }
+    .chain-viz { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 10px 0; }
+    .chain-block {
+      flex-shrink: 0;
+      min-width: 124px;
+      padding: 8px 12px;
+      border: 1px solid var(--pass-bd);
+      border-radius: var(--radius-sm);
+      background: var(--pass-bg);
+      color: var(--pass-fg);
     }
-    @media (max-width: 860px) {
+    .chain-link { color: var(--text-muted); font-family: var(--mono); font-size: 12px; }
+
+    /* ---- Responsive Breakpoints ------------------------------------------- */
+    @media (max-width: 1120px) {
+      .grid-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .kpi:nth-child(-n+3) { border-bottom: 1px solid var(--border); }
+      .kpi:nth-child(3) { border-right: 0; }
+      .studio-layout { grid-template-columns: minmax(0, 1fr); }
+      .analytics-strip { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    }
+    @media (max-width: 920px) {
+      .split, .query-grid, .settings-section { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .dossier-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .topbar { padding-left: 18px; padding-right: 18px; }
+      .content { padding: 20px 18px 44px; }
+    }
+    @media (max-width: 820px) {
       body { flex-direction: column; }
       .sidebar {
-        width: 100%;
-        height: auto;
-        position: static;
+        position: sticky;
+        top: 0;
+        z-index: 40;
         flex-direction: row;
         align-items: center;
-        justify-content: space-between;
-        padding: 12px 14px;
         gap: 10px;
+        width: 100%;
+        height: auto;
+        padding: 8px 14px;
         overflow-x: auto;
+        overflow-y: hidden;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
       }
-      .brand { border-bottom: 0; margin-bottom: 0; padding: 0; }
-      .nav-section, .sidebar-foot { display: none; }
-      .nav { flex-direction: row; flex: 0; }
-      .split { grid-template-columns: 1fr; }
-      .grid-kpi { grid-template-columns: repeat(2, 1fr); }
-      .cmd-trigger { min-width: auto; }
+      .brand { padding: 0; margin: 0; border: 0; flex-shrink: 0; }
+      .brand-sub, .nav-section, .sidebar-foot { display: none; }
+      .nav { flex: 0 0 auto; flex-direction: row; gap: 4px; }
+      .nav-btn { width: auto; white-space: nowrap; }
+      .topbar { position: static; }
+      .cmd-trigger { min-width: 0; }
+      .cmd-trigger > span > span { display: none; }
     }
-    h1 {font-family: Georgia, serif; font-weight: 500; font-size: clamp(30px, 4vw, 44px); letter-spacing: -.035em; margin: 6px 0 18px;}
-    h2 {font-size: 18px;}
-    :focus-visible {outline: 3px solid #16857d; outline-offset: 3px;}
-    .card, .split > *, .toolbar > * {min-width: 0;}
-    .card .mono {overflow-wrap: anywhere;}
-    button[aria-pressed=true] {background: var(--primary); color: white;}
-    @media (max-width:860px) {
-      .sidebar {display:block;} .nav {display:flex;overflow-x:auto;gap:4px;margin-top:8px;}
-      .nav-btn {width:auto;flex:none;white-space:nowrap;} .brand-sub {display:none;}
-      .content {padding:14px;} .topbar {position:static;padding:10px 14px;}
-      .grid-kpi {grid-template-columns:repeat(2,minmax(0,1fr));}
-      .card {padding:14px;} .split {grid-template-columns:minmax(0,1fr);}
-      .banner {flex-wrap:wrap;} .toolbar {flex-wrap:wrap;}
+    @media (max-width: 600px) {
+      .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi { border-bottom: 1px solid var(--border); }
+      .kpi:nth-child(2n) { border-right: 0; }
+      .dossier-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .content { padding: 16px 14px 36px; }
+      .topbar { padding: 8px 14px; }
+      .search-box { max-width: none; flex-basis: 100%; }
+      .toast-stack { left: 12px; right: 12px; bottom: 12px; max-width: none; }
     }
-    @media (prefers-reduced-motion: reduce) {*,*::before,*::after {animation:none!important;transition:none!important;}}
-    .skip-link {
-      position: absolute;
-      left: -9999px;
-      top: 8px;
-      z-index: 100;
-      padding: 8px 14px;
-      border-radius: 8px;
-      background: var(--primary);
-      color: #fff;
-      font-weight: 700;
-      text-decoration: none;
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
-    .skip-link:focus { left: 12px; }
+
     @media print {
-      .sidebar, .topbar, .no-print, .modal-backdrop, .toast-stack { display: none !important; }
-      body { background: #fff !important; color: #000 !important; display: block !important; }
-      .content { padding: 0 !important; max-width: 100% !important; }
-      .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+      .sidebar, .topbar, .no-print, .modal-backdrop, .toast-stack, .skip-link { display: none !important; }
+      body { display: block !important; background: #fff !important; color: #000 !important; }
+      .content { max-width: 100% !important; padding: 0 !important; }
+      .card, .sheet { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
     }
-  </style>
+    </style>
 </head>
 <body>
   <a href="#mainWorkspace" class="skip-link">Skip to main workspace</a>
-  <aside class="sidebar">
+  <aside class="sidebar" aria-label="Application sidebar">
     <div class="brand">
       <div class="brand-logo" aria-hidden="true">
-        <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
       </div>
       <div>
         <div class="brand-title">Maker–Checker</div>
-        <div class="brand-sub">Validation Workbench</div>
+        <div class="brand-sub">Validation Ledger</div>
       </div>
     </div>
 
-    <div class="nav-section">Workspace</div>
+    <div class="nav-section">Operations</div>
     <nav class="nav" aria-label="Primary">
-      <button class="nav-btn active" data-tab="cases">
+      <button class="nav-btn active" data-tab="cases" aria-current="page">
         <span class="nav-btn-left">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
           <span>Cases &amp; Queue</span>
         </span>
         <span id="navCasesCount" class="nav-count">0</span>
       </button>
-      <button class="nav-btn hidden" id="analyticsNav" data-tab="analytics">My analytics</button>
+      <button class="nav-btn hidden" id="analyticsNav" data-tab="analytics">
+        <span class="nav-btn-left">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>My Analytics</span>
+        </span>
+      </button>
       <button class="nav-btn" data-tab="rules">
         <span class="nav-btn-left">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           <span>Ruleset Lifecycle</span>
         </span>
         <span id="navRulesCount" class="nav-count hidden"></span>
       </button>
       <button class="nav-btn" data-tab="aliases">
         <span class="nav-btn-left">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3z"/></svg>
-          <span>Alias Intelligence</span>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+          <span>Alias Dictionary</span>
         </span>
       </button>
       <button class="nav-btn" data-tab="admin">
         <span class="nav-btn-left">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <span>Audit &amp; Admin</span>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Audit &amp; Governance</span>
         </span>
       </button>
     </nav>
 
     <div class="sidebar-foot">
       <div class="mode-pill" id="sidebarFoot">Connecting…</div>
-      <div class="mode-pill" style="border-color:rgba(245,158,11,0.35);color:#fbbf24;font-size:11px;">SIMULATED DATA &amp; ACCOUNTS</div>
-      <div class="kbd-hint"><span>Command Palette</span><kbd>Ctrl K</kbd></div>
-      <div class="kbd-hint"><span>Quick Search</span><kbd>/</kbd></div>
+      <div class="sim-note">
+        <span>SIMULATED DATA &amp; ACCOUNTS</span>
+      </div>
+      <div class="kbd-hint"><span>Command bar</span><kbd>Ctrl K</kbd></div>
+      <div class="kbd-hint"><span>Filter queue</span><kbd>/</kbd></div>
     </div>
   </aside>
 
@@ -862,18 +1107,18 @@ def render_workbench_html() -> str:
         <span id="rulesetBadge" class="badge badge-neutral mono hidden"></span>
       </div>
       <div class="topbar-right">
-        <button id="cmdTriggerBtn" class="cmd-trigger" type="button" title="Open Command Palette (Ctrl+K)">
+        <button id="cmdTriggerBtn" class="cmd-trigger" type="button" title="Open Command Palette (Ctrl+K)" aria-label="Open command palette">
           <span style="display:flex;align-items:center;gap:7px;">
             <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <span>Jump or run command…</span>
+            <span>Jump to case or action…</span>
           </span>
           <kbd>Ctrl K</kbd>
         </button>
-        <button id="themeToggleBtn" class="btn btn-sm btn-icon" type="button" title="Toggle Dark/Light Theme" aria-label="Toggle theme">
-          <svg id="themeIcon" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <button id="themeToggleBtn" class="btn btn-sm btn-icon" type="button" title="Toggle light/dark appearance" aria-label="Toggle theme">
+          <svg id="themeIcon" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         </button>
         <button id="refreshTopBtn" class="btn btn-sm" type="button" title="Refresh workspace">
-          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
           <span>Refresh</span>
         </button>
         <span id="actorBadge" class="badge badge-neutral">Not signed in</span>
@@ -883,69 +1128,78 @@ def render_workbench_html() -> str:
 
     <main id="mainWorkspace" class="content" role="main">
       <div id="globalBanner"></div>
-      <div role="alert" id="errorBanner" class="banner banner-exc hidden"></div>
+      <div id="errorBanner" class="banner banner-exc hidden" role="alert"></div>
 
-      <!-- TAB: CASES -->
-      <section id="tab-cases">
+      <!-- SCREEN 1: CASES & VALIDATION LEDGER -->
+      <section id="tab-cases" aria-labelledby="title-cases">
         <div id="caseListView">
-          <h1>Case workbench</h1>
-          <div class="dash-top">
-            <div class="grid-kpi" id="kpiGrid"></div>
-            <div class="analytics-card" id="analyticsCard">
-              <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-size:13.5px;font-weight:700;">Verdict Distribution</span>
-                <span class="muted" id="matchRateLabel">—</span>
+          <header class="page-header">
+            <div>
+              <div class="page-eyebrow">Operational Control · First-Pass Verification</div>
+              <h1 class="page-title" id="title-cases">Validation Queue</h1>
+              <p class="page-desc">Deterministic field-level reconciliation between approved maintenance requests and executed audit logs. Final disposition remains exclusively with an independent human Checker.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="runAllBtn" class="btn btn-primary hidden" type="button">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                <span>Run All Validations</span>
+              </button>
+              <a id="exportResults" class="btn hidden" href="/api/results.json" style="text-decoration:none;" download>Results JSON</a>
+              <button id="exportCsvBtn" class="btn hidden" type="button">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Unified Hairline Metric Ledger + Inline Proportional Strip -->
+          <div class="ledger-overview" id="analyticsCard">
+            <div class="grid-kpi" id="kpiGrid" aria-busy="true">
+              <div class="kpi kpi-skel"><span class="skeleton" style="width:64px;height:10px;"></span><span class="skeleton" style="width:36px;height:22px;margin-top:8px;"></span><span class="skeleton" style="width:88px;height:10px;margin-top:6px;"></span></div>
+              <div class="kpi kpi-skel"><span class="skeleton" style="width:64px;height:10px;"></span><span class="skeleton" style="width:36px;height:22px;margin-top:8px;"></span><span class="skeleton" style="width:88px;height:10px;margin-top:6px;"></span></div>
+              <div class="kpi kpi-skel"><span class="skeleton" style="width:64px;height:10px;"></span><span class="skeleton" style="width:36px;height:22px;margin-top:8px;"></span><span class="skeleton" style="width:88px;height:10px;margin-top:6px;"></span></div>
+              <div class="kpi kpi-skel"><span class="skeleton" style="width:64px;height:10px;"></span><span class="skeleton" style="width:36px;height:22px;margin-top:8px;"></span><span class="skeleton" style="width:88px;height:10px;margin-top:6px;"></span></div>
+              <div class="kpi kpi-skel"><span class="skeleton" style="width:64px;height:10px;"></span><span class="skeleton" style="width:36px;height:22px;margin-top:8px;"></span><span class="skeleton" style="width:88px;height:10px;margin-top:6px;"></span></div>
+              <div class="kpi kpi-skel"><span class="skeleton" style="width:64px;height:10px;"></span><span class="skeleton" style="width:36px;height:22px;margin-top:8px;"></span><span class="skeleton" style="width:88px;height:10px;margin-top:6px;"></span></div>
+            </div>
+            <div class="analytics-strip">
+              <div class="strip-group">
+                <span class="strip-label">Verdict ratio</span>
+                <div class="donut-wrap" id="donutWrap"></div>
+                <span class="muted mono" id="matchRateLabel">—</span>
               </div>
-              <div class="donut-wrap" id="donutWrap"></div>
-              <div>
-                <div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:5px;">
-                  <span class="muted">Field Match Accuracy</span>
-                  <strong class="num" id="fieldAccPct">—</strong>
-                </div>
+              <div class="strip-group">
+                <span class="strip-label">Field accuracy</span>
                 <div class="health-bar" id="fieldHealthBar"></div>
+                <strong class="mono num" style="font-size:12px;" id="fieldAccPct">—</strong>
               </div>
             </div>
           </div>
 
           <div id="roleAnalyticsPanel" class="hidden"></div>
 
-          <div class="card">
-            <div class="card-title">
-              <div class="card-title-left">
-                <span>Validation Queue</span>
-                <span class="badge badge-neutral num" id="visibleCountBadge">0 shown</span>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button id="runAllBtn" class="btn btn-primary btn-sm hidden" type="button">
-                  <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                  <span>Run All Validations</span>
-                </button>
-                <a id="exportResults" class="btn btn-sm hidden" href="/api/results.json" download>Results JSON</a>
-                <button id="exportCsvBtn" class="btn btn-sm hidden" type="button">
-                  <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  <span>Export CSV</span>
-                </button>
-              </div>
-            </div>
-            <div class="toolbar">
+          <!-- Integrated Ledger Table Sheet -->
+          <div class="sheet">
+            <div class="sheet-toolbar">
               <div class="search-box">
                 <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input aria-label="Search cases" id="searchInput" class="input" type="search" placeholder="Filter request ID or masked customer… (/)" />
+                <input id="searchInput" class="input" type="search" placeholder="Search request ID or masked customer… (/)" aria-label="Filter cases" />
               </div>
-              <select aria-label="Filter by verdict" id="verdictFilter" class="select">
-                <option value="ALL">All Verdicts</option>
+              <select id="verdictFilter" class="select" aria-label="Filter by verdict">
+                <option value="ALL">Verdict: All</option>
                 <option value="PASS">PASS</option>
                 <option value="EXCEPTION">EXCEPTION</option>
                 <option value="INCOMPLETE">INCOMPLETE</option>
               </select>
-              <select id="statusFilter" aria-label="Filter by status" class="select">
-                <option value="ALL">All Statuses</option>
+              <select id="statusFilter" class="select" aria-label="Filter by status">
+                <option value="ALL">Status: All</option>
                 <option value="Pending">Pending</option>
                 <option value="Approved">Approved</option>
                 <option value="Investigate">Investigate</option>
                 <option value="Validation incomplete">Validation incomplete</option>
               </select>
-              <button id="clearFiltersBtn" class="btn btn-sm hidden" type="button">Clear Filters</button>
+              <button id="clearFiltersBtn" class="btn btn-sm hidden" type="button">Reset</button>
+              <span class="muted mono num" style="margin-left:auto;" id="visibleCountBadge">0 shown</span>
             </div>
             <div class="table-wrap">
               <table>
@@ -953,16 +1207,20 @@ def render_workbench_html() -> str:
                   <tr>
                     <th class="sortable" data-sort="request_id">Request ID ↕</th>
                     <th>Customer</th>
-                    <th>Scenario</th>
+                    <th>Classification</th>
                     <th class="sortable" data-sort="verdict">Verdict ↕</th>
-                    <th>Field Health (Match / Req / Exc)</th>
-                    <th>Docs</th>
-                    <th>Checker Progress</th>
+                    <th>Fields (Match / Req / Exc)</th>
+                    <th>Evidence</th>
+                    <th>Sign-Offs</th>
                     <th class="sortable" data-sort="status">Status ↕</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
-                <tbody id="casesTbody"></tbody>
+                <tbody id="casesTbody">
+                  <tr><td colspan="9"><span class="skeleton" style="height:14px;"></span></td></tr>
+                  <tr><td colspan="9"><span class="skeleton" style="height:14px;"></span></td></tr>
+                  <tr><td colspan="9"><span class="skeleton" style="height:14px;"></span></td></tr>
+                </tbody>
               </table>
             </div>
           </div>
@@ -971,74 +1229,80 @@ def render_workbench_html() -> str:
         <div id="caseDetailView" class="hidden"></div>
       </section>
 
-      <section id="tab-analytics" class="hidden">
-        <h1>My analytics</h1>
-        <div class="toolbar" aria-label="Analytics views">
-          <button class="btn" id="makerMetrics">Maker submissions</button>
-          <button class="btn" id="checkerMetrics">Checker queue</button>
-        </div>
+      <!-- SCREEN 1B: ROLE-SCOPED PERSONAL ANALYTICS -->
+      <section id="tab-analytics" class="hidden" aria-labelledby="title-analytics">
+        <header class="page-header">
+          <div>
+            <div class="page-eyebrow">Operational Telemetry · Role-Scoped</div>
+            <h1 class="page-title" id="title-analytics">My Analytics</h1>
+            <p class="page-desc">Inspect personal Maker intake submissions or Separation-of-Duty filtered pending Checker obligations.</p>
+          </div>
+          <div class="toolbar" style="margin-bottom:0;" aria-label="Analytics views">
+            <button class="btn" id="makerMetrics" type="button">Maker submissions</button>
+            <button class="btn" id="checkerMetrics" type="button">Checker queue</button>
+          </div>
+        </header>
         <div class="card" id="analyticsReport" aria-live="polite"></div>
       </section>
-      <!-- TAB: RULES -->
-      <section id="tab-rules" class="hidden">
-        <div class="split">
-          <div class="card">
-            <div class="card-title">
-              <span id="proposeCardTitle">Propose Ruleset Change</span>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button id="editInboxBtn" class="btn btn-sm" type="button" title="Load code/config/ruleset.yaml into the editor below to tweak rules">Edit ruleset.yaml</button>
-                <button id="proposeInboxBtn" class="btn btn-sm" type="button">Submit Inbox Directly</button>
-              </div>
-            </div>
-            <p class="muted" style="margin-top:0;">
-              Stricter human proposals auto-publish when safe; looser or baseline proposals require independent Admin approval (baseline requires 2 Admins).
-            </p>
-            <div id="ruleDropzone" class="dropzone">
-              <strong>Drop a <code>.yaml</code>, <code>.yml</code>, or <code>.json</code> ruleset file here</strong>, or click to browse
-              <input id="ruleFileInput" type="file" accept=".yaml,.yml,.json" class="hidden" />
-            </div>
-            <div class="form-group">
-              <label>One-Click Configurability Demo Presets</label>
-              <div class="demo-chips" style="margin-top:4px;">
-                <button type="button" class="demo-chip rule-preset" data-preset="dual_checker">Require 2 Checkers (min_checkers: 2)</button>
-                <button type="button" class="demo-chip rule-preset" data-preset="optional_evidence">Relax Evidence Rule (What-If Demo)</button>
-              </div>
-            </div>
-            <div class="form-group" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-              <div style="flex:1;">
-                <label for="ruleFormat">Format</label>
-                <select id="ruleFormat" class="select">
+
+      <!-- SCREEN 2: RULESET LIFECYCLE STUDIO (Asymmetric Code Workbench + Review Rail) -->
+      <section id="tab-rules" class="hidden" aria-labelledby="title-rules">
+        <header class="page-header">
+          <div>
+            <div class="page-eyebrow">Policy Governance · Rule Replay</div>
+            <h1 class="page-title" id="title-rules">Ruleset Lifecycle</h1>
+            <p class="page-desc">Author external YAML/JSON validation policies, deterministically replay every stored snapshot before publication, and enforce independent Admin sign-off on loosening changes.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="editInboxBtn" class="btn btn-sm" type="button" title="Load code/config/ruleset.yaml into the editor">Load ruleset.yaml into Editor</button>
+            <button id="proposeInboxBtn" class="btn btn-sm" type="button">Submit Inbox File</button>
+            <button id="revertRuleBtn" class="btn btn-danger btn-sm hidden" type="button">Revert Active Ruleset</button>
+          </div>
+        </header>
+
+        <div class="studio-layout">
+          <div class="editor-frame">
+            <div class="editor-bar">
+              <strong style="font-size:12.5px;" id="proposeCardTitle">Propose Ruleset Change</strong>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="muted mono" id="ruleStats">0 lines · 0 B</span>
+                <label for="ruleFormat" class="hidden">Format</label>
+                <select id="ruleFormat" class="select" style="width:auto;height:26px;font-size:12px;padding:0 24px 0 8px;">
                   <option value="yaml">YAML</option>
                   <option value="json">JSON</option>
                 </select>
               </div>
-              <div class="muted mono" id="ruleStats" style="padding-top:18px;">0 lines · 0 B</div>
             </div>
-            <div class="form-group">
-              <label for="ruleText">Ruleset Definition</label>
-              <textarea id="ruleText" class="textarea" placeholder="Paste YAML or JSON ruleset here…"></textarea>
+            <div id="ruleDropzone" class="dropzone">
+              Drop a <code>.yaml</code>, <code>.yml</code>, or <code>.json</code> policy file here, or click to upload
+              <input id="ruleFileInput" type="file" accept=".yaml,.yml,.json" class="hidden" />
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <label for="ruleText" class="hidden">Ruleset definition</label>
+            <textarea id="ruleText" class="textarea" placeholder="# Paste or load YAML / JSON ruleset specification…"></textarea>
+            <div class="editor-foot">
+              <div class="demo-chips" style="margin-top:0;">
+                <span class="muted" style="font-size:11.5px;margin-right:4px;align-self:center;">Presets:</span>
+                <button type="button" class="demo-chip rule-preset" data-preset="dual_checker">min_checkers: 2</button>
+                <button type="button" class="demo-chip rule-preset" data-preset="optional_evidence">evidence_required: false</button>
+              </div>
               <button id="submitRuleBtn" class="btn btn-primary" type="button">Submit Proposal</button>
-              <button id="revertRuleBtn" class="btn btn-danger hidden" type="button">Revert to Previous Human-Approved</button>
             </div>
           </div>
 
-
-          <div class="card">
-            <div class="card-title">
-              <span>Proposals Queue</span>
+          <div class="sheet" style="margin-bottom:0;">
+            <div class="sheet-head">
+              <span class="sheet-title">Proposals Ledger</span>
               <button id="refreshProposalsBtn" class="btn btn-sm" type="button">Refresh</button>
             </div>
             <div class="table-wrap">
-              <table>
+              <table style="min-width:0;">
                 <thead>
                   <tr>
-                    <th>Proposal</th>
+                    <th>ID</th>
                     <th>Author</th>
-                    <th>Type</th>
+                    <th>Scope</th>
                     <th>Status</th>
-                    <th>Action</th>
+                    <th>Review</th>
                   </tr>
                 </thead>
                 <tbody id="proposalsTbody"></tbody>
@@ -1046,86 +1310,106 @@ def render_workbench_html() -> str:
             </div>
           </div>
         </div>
-        <div id="ruleDraftsCard" class="card"></div>
+
         <div id="proposalDetailCard" class="card hidden"></div>
+        <div id="ruleDraftsCard" class="sheet"></div>
       </section>
 
-      <!-- TAB: ALIASES -->
-      <section id="tab-aliases" class="hidden">
-        <div class="split">
-          <div class="card">
-            <div class="card-title">Alias Similarity Intelligence</div>
-            <p class="muted" style="margin-top:0;">
-              Offline character n-gram TF-IDF ranker over configured field dictionaries. Type any unmapped label for instant candidate scoring; abstains on weak or ambiguous matches.
-            </p>
-            <div class="form-group">
-              <label for="aliasLabel">Unmapped Source Label</label>
-              <input id="aliasLabel" class="input" placeholder="Start typing e.g. Settlement Rtg or Settlement Method…" />
-              <div class="demo-chips">
-                <button type="button" class="demo-chip alias-try" data-label="Settlement Rtg">Settlement Rtg</button>
-                <button type="button" class="demo-chip alias-try" data-label="Settlement Method">Settlement Method</button>
-                <button type="button" class="demo-chip alias-try" data-label="ACH Hold Flag">ACH Hold Flag</button>
-                <button type="button" class="demo-chip alias-try" data-label="Delivery Pref">Delivery Pref</button>
-              </div>
+      <!-- SCREEN 3: ALIAS DICTIONARY LOOKUP WORKBENCH -->
+      <section id="tab-aliases" class="hidden" aria-labelledby="title-aliases">
+        <header class="page-header">
+          <div>
+            <div class="page-eyebrow">Schema Reconciliation · Offline TF-IDF</div>
+            <h1 class="page-title" id="title-aliases">Alias Dictionary &amp; Ranker</h1>
+            <p class="page-desc">Evaluate unmapped source column headers against canonical field definitions using local character n-gram similarity. Ambiguous matches automatically abstain; confirmed mappings enter Rule Replay as human-reviewed proposals.</p>
+          </div>
+        </header>
+
+        <div class="query-workbench">
+          <div class="query-grid">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="aliasLabel">Unmapped source header or label</label>
+              <input id="aliasLabel" class="input" placeholder="Enter column header, e.g. Settlement Rtg…" />
             </div>
-            <div class="form-group">
-              <label for="aliasSource">Source Scope (optional for global, required for source-aware rulesets)</label>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="aliasSource">Source namespace</label>
               <select id="aliasSource" class="select">
-                <option value="">(None / Global)</option>
+                <option value="">Global / Unscoped</option>
                 <option value="request">request</option>
                 <option value="change_log">change_log</option>
                 <option value="request_header">request_header</option>
                 <option value="evidence">evidence</option>
               </select>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <button id="suggestAliasBtn" class="btn btn-primary" type="button">Rank Candidates</button>
-              <span class="muted" style="font-size:11.5px;">Live ranking updates automatically as you type</span>
-            </div>
+            <button id="suggestAliasBtn" class="btn btn-primary" style="height:32px;" type="button">Rank Candidates</button>
           </div>
+          <div class="demo-chips" style="margin-top:10px;">
+            <span class="muted" style="font-size:11.5px;align-self:center;margin-right:4px;">Test inputs:</span>
+            <button type="button" class="demo-chip alias-try" data-label="Settlement Rtg">Settlement Rtg</button>
+            <button type="button" class="demo-chip alias-try" data-label="Settlement Method">Settlement Method</button>
+            <button type="button" class="demo-chip alias-try" data-label="ACH Hold Flag">ACH Hold Flag</button>
+            <button type="button" class="demo-chip alias-try" data-label="Delivery Pref">Delivery Pref</button>
+          </div>
+        </div>
 
-          <div class="card" id="aliasResultCard">
-            <div class="card-title">Ranked Candidates</div>
-            <p class="muted">Click any sample chip or type a label on the left to inspect cosine similarity scores and shared terms.</p>
-          </div>
+        <div class="card" id="aliasResultCard">
+          <div class="card-title">Dictionary Match Analysis</div>
+          <p class="muted">Enter a source label above or select a test input to inspect cosine similarity scores, lead margins, and lexical overlap.</p>
         </div>
       </section>
 
-      <!-- TAB: ADMIN -->
-      <section id="tab-admin" class="hidden">
-        <div class="split">
-          <div class="card">
+      <!-- SCREEN 4: AUDIT & GOVERNANCE SETTINGS ROWS -->
+      <section id="tab-admin" class="hidden" aria-labelledby="title-admin">
+        <header class="page-header">
+          <div>
+            <div class="page-eyebrow">Cryptographic Assurance · Access Control</div>
+            <h1 class="page-title" id="title-admin">Audit &amp; Governance</h1>
+            <p class="page-desc">Verify tamper-evident ledger seals across the append-only SQLite store and administer time-bounded credentials for read-only / proposal-scoped automation agents.</p>
+          </div>
+        </header>
+
+        <div class="settings-section">
+          <div class="settings-meta">
+            <h2>01 · Append-Only Audit Chain</h2>
+            <p>Recomputes every sequential HMAC-SHA256 seal from genesis through the latest ledger head. Any modified or deleted record triggers an immediate integrity failure.</p>
+          </div>
+          <div class="card" style="margin-bottom:0;">
             <div class="card-title">
-              <span>Tamper-Evident Audit Chain</span>
+              <span>Ledger Integrity Verification</span>
               <button id="verifyBtn" class="btn btn-primary btn-sm" type="button">Verify Ledger</button>
             </div>
-            <p class="muted" style="margin-top:0;">Validates every HMAC-SHA256 seal across the append-only SQLite audit ledger.</p>
-            <div id="verifyResult" class="muted">Click <strong>Verify Ledger</strong> while signed in to verify cryptographic integrity.</div>
-            <div id="auditActivity"></div>
+            <div id="verifyResult" class="muted">Sign in and run verification to inspect the live chain head digest and entry count.</div>
+            <div id="auditActivity" style="margin-top:12px;"></div>
           </div>
+        </div>
 
-          <div class="card">
-            <div class="card-title">Scoped Agent Tokens (Admin Only)</div>
-            <p class="muted" style="margin-top:0;">Agent tokens allow preview runs and rule proposals, never case approvals or rule publication.</p>
+        <div class="settings-section">
+          <div class="settings-meta">
+            <h2>02 · Scoped Agent Credentials</h2>
+            <p>Administrators may issue short-lived bearer tokens (<code>1–1440</code> minutes) for external tooling. Agents are restricted by RBAC to verdict-only previews and unapproved rule proposals—never case approvals.</p>
+          </div>
+          <div class="card" style="margin-bottom:0;">
             <div class="form-group">
-              <label for="tokenMinutes">Validity Duration (1–1440 minutes)</label>
-              <input id="tokenMinutes" class="input num" type="number" min="1" max="1440" value="60" />
-              <div class="demo-chips">
-                <button type="button" class="demo-chip token-preset" data-min="15">15 min</button>
-                <button type="button" class="demo-chip token-preset" data-min="60">1 hour</button>
-                <button type="button" class="demo-chip token-preset" data-min="240">4 hours</button>
-                <button type="button" class="demo-chip token-preset" data-min="1440">24 hours</button>
+              <label for="tokenMinutes">Token TTL (minutes)</label>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <input id="tokenMinutes" class="input num" style="max-width:140px;" type="number" min="1" max="1440" value="60" />
+                <button id="issueTokenBtn" class="btn btn-primary" style="height:32px;" type="button">Issue Agent Token</button>
+                <div class="demo-chips" style="margin-top:0;">
+                  <button type="button" class="demo-chip token-preset" data-min="15">15m</button>
+                  <button type="button" class="demo-chip token-preset" data-min="60">1h</button>
+                  <button type="button" class="demo-chip token-preset" data-min="240">4h</button>
+                  <button type="button" class="demo-chip token-preset" data-min="1440">24h</button>
+                </div>
               </div>
             </div>
-            <button id="issueTokenBtn" class="btn btn-primary btn-sm" type="button">Issue Agent Token</button>
             <div id="issuedTokenBox" style="margin-top:12px;"></div>
             <div id="sessionTokensList" style="margin-top:12px;"></div>
-            <hr style="border:0;border-top:1px solid var(--border);margin:16px 0;" />
+            <hr class="divider" />
             <div class="form-group" style="margin-bottom:0;">
-              <label for="revokeTokenId">Revoke Any Token ID</label>
+              <label for="revokeTokenId">Revoke Credential by ID</label>
               <div style="display:flex;gap:8px;">
                 <input id="revokeTokenId" class="input mono" placeholder="Enter token_id…" />
-                <button id="revokeTokenBtn" class="btn btn-danger btn-sm" type="button">Revoke</button>
+                <button id="revokeTokenBtn" class="btn btn-danger" style="height:32px;" type="button">Revoke</button>
               </div>
             </div>
           </div>
@@ -1137,12 +1421,15 @@ def render_workbench_html() -> str:
   <!-- SIGN IN MODAL -->
   <div id="loginModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
     <div class="modal">
-      <h2 id="loginTitle">Sign In to Workbench <span class="badge badge-warn" style="vertical-align:2px;margin-left:6px;">SIMULATED</span></h2>
-      <p class="muted" style="margin-top:0;">Authenticated sessions use Core's SIMULATED demo accounts (<code>users.yaml</code>) and salted scrypt verification.</p>
-      <div id="demoWarning" class="banner banner-warn hidden" style="margin-bottom:12px;padding:8px 12px;font-size:12px;">
-        <code>DEMO_PASSWORD</code> is not set in the server environment. Sign-in will be refused until it is configured.
+      <div class="modal-head">
+        <h2 id="loginTitle">Sign in to Workbench</h2>
+        <span class="badge badge-warn">SIMULATED</span>
       </div>
-      <div id="loginError" class="banner banner-exc hidden" style="margin-bottom:12px;padding:8px 12px;font-size:12px;"></div>
+      <p class="muted" style="margin-bottom:14px;">Sessions authenticate against Core's SIMULATED roster (<code>users.yaml</code>) using salted scrypt verification.</p>
+      <div id="demoWarning" class="banner banner-warn hidden" style="padding:8px 12px;font-size:12px;">
+        <span><code>DEMO_PASSWORD</code> is not set in the server environment. Sign-in is refused until configured.</span>
+      </div>
+      <div id="loginError" class="banner banner-exc hidden" style="padding:8px 12px;font-size:12px;" role="alert"></div>
       <form id="loginForm">
         <div class="form-group">
           <label for="loginUser">Username</label>
@@ -1153,7 +1440,7 @@ def render_workbench_html() -> str:
           <label for="loginPass">Password</label>
           <input id="loginPass" class="input" type="password" autocomplete="current-password" required />
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+        <div class="modal-actions">
           <button type="button" id="cancelLoginBtn" class="btn">Cancel</button>
           <button id="loginSubmitBtn" type="submit" class="btn btn-primary">Sign In</button>
         </div>
@@ -1166,8 +1453,8 @@ def render_workbench_html() -> str:
     <div class="modal cmd-modal">
       <div class="cmd-input-wrap">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input id="cmdInput" class="cmd-input" placeholder="Type a command, tab, or request ID…" autocomplete="off" />
-        <kbd style="background:var(--surface-alt);color:var(--text-muted);border-color:var(--border);">Esc</kbd>
+        <input id="cmdInput" class="cmd-input" placeholder="Search cases, views, or actions…" autocomplete="off" aria-label="Command search" />
+        <kbd>Esc</kbd>
       </div>
       <div id="cmdList" class="cmd-list"></div>
     </div>
@@ -1535,13 +1822,14 @@ def render_workbench_html() -> str:
       const approved = state.cases.filter(c => c.status === 'Approved').length;
 
       const cards = [
-        ['ALL', 'Total Cases', total, 'All queued requests', '#3b82f6'],
-        ['PASS', 'PASS', pass, total ? Math.round((pass / total) * 100) + '% clean' : '0%', '#10b981'],
-        ['EXCEPTION', 'EXCEPTION', exc, 'Needs attention', '#f43f5e'],
-        ['INCOMPLETE', 'INCOMPLETE', inc, 'Data/input gaps', '#f59e0b'],
-        ['Pending', 'Pending Review', pending, 'Awaiting Checker', '#6366f1'],
-        ['Approved', 'Approved', approved, 'Signed & sealed', '#059669']
+        ['ALL', 'Total Cases', total, 'All queued requests', 'var(--c-neutral)'],
+        ['PASS', 'Passed', pass, total ? Math.round((pass / total) * 100) + '% clean' : '0%', 'var(--c-green)'],
+        ['EXCEPTION', 'Exceptions', exc, 'Needs attention', 'var(--c-red)'],
+        ['INCOMPLETE', 'Incomplete', inc, 'Data/input gaps', 'var(--c-amber)'],
+        ['Pending', 'Pending Review', pending, 'Awaiting Checker', 'var(--c-indigo)'],
+        ['Approved', 'Approved', approved, 'Signed & sealed', 'var(--c-teal)']
       ];
+      $('kpiGrid').setAttribute('aria-busy', 'false');
       $('kpiGrid').innerHTML = cards.map(([k, l, v, sub, col]) =>
         `<button type="button" class="kpi ${state.kpiFilter === k ? 'active' : ''}" style="--kpi-accent:${col};" onclick="applyKpiFilter('${k}')">
           <div class="kpi-top"><span class="kpi-label">${l}</span></div>
@@ -1550,35 +1838,24 @@ def render_workbench_html() -> str:
         </button>`
       ).join('');
 
-      // SVG Donut Chart
-      const r = 42, circ = 2 * Math.PI * r;
+      // Inline proportional verdict bar + interactive legend
       const segs = [
-        { key: 'PASS', label: 'PASS', val: pass, color: '#10b981' },
-        { key: 'EXCEPTION', label: 'EXCEPTION', val: exc, color: '#f43f5e' },
-        { key: 'INCOMPLETE', label: 'INCOMPLETE', val: inc, color: '#f59e0b' }
+        { key: 'PASS', label: 'Pass', val: pass, color: 'var(--c-green)' },
+        { key: 'EXCEPTION', label: 'Exception', val: exc, color: 'var(--c-red)' },
+        { key: 'INCOMPLETE', label: 'Incomplete', val: inc, color: 'var(--c-amber)' }
       ];
-      let offset = 0;
-      const circles = total ? segs.filter(s => s.val > 0).map(s => {
-        const len = (s.val / total) * circ;
-        const el = `<circle class="donut-seg" cx="58" cy="58" r="${r}" fill="none" stroke="${s.color}" stroke-width="12" stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 58 58)" onclick="applyKpiFilter('${s.key}')"><title>${s.label}: ${s.val}</title></circle>`;
-        offset += len;
-        return el;
-      }).join('') : `<circle cx="58" cy="58" r="${r}" fill="none" stroke="var(--border)" stroke-width="12" />`;
-
       const passPct = total ? Math.round((pass / total) * 100) : 0;
       $('matchRateLabel').textContent = `${passPct}% pass rate`;
       $('donutWrap').innerHTML = `
-        <svg class="donut-svg" viewBox="0 0 116 116">
-          <circle cx="58" cy="58" r="${r}" fill="none" stroke="var(--surface-alt)" stroke-width="12" />
-          ${circles}
-          <text x="58" y="55" text-anchor="middle" fill="var(--text)" font-size="20" font-weight="800" class="num">${total}</text>
-          <text x="58" y="70" text-anchor="middle" fill="var(--text-muted)" font-size="10" font-weight="600">CASES</text>
-        </svg>
+        <div class="health-bar" role="img" aria-label="Verdict distribution: ${pass} pass, ${exc} exception, ${inc} incomplete">
+          ${total ? segs.filter(s => s.val > 0).map(s => `<div style="width:${(s.val / total) * 100}%;background:${s.color};cursor:pointer;" title="${s.label}: ${s.val}" onclick="applyKpiFilter('${s.key}')"></div>`).join('') : ''}
+        </div>
         <div class="legend">
           ${segs.map(s => `
-            <div class="legend-item" onclick="applyKpiFilter('${s.key}')">
-              <span><span class="legend-dot" style="background:${s.color};"></span>${s.label}</span>
-              <strong class="num">${s.val}</strong>
+            <div class="legend-item" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="applyKpiFilter('${s.key}')">
+              <span class="legend-dot" style="background:${s.color};"></span>
+              <span>${s.label}</span>
+              <strong class="num mono">${s.val}</strong>
             </div>`).join('')}
         </div>
       `;
@@ -1595,9 +1872,9 @@ def render_workbench_html() -> str:
       const fAcc = fTotal ? Math.round((fMatched / fTotal) * 100) : 0;
       $('fieldAccPct').textContent = fTotal ? `${fMatched}/${fTotal} (${fAcc}%)` : '—';
       $('fieldHealthBar').innerHTML = fTotal ? `
-        <div style="width:${(fMatched / fTotal) * 100}%;background:#10b981;" title="Matched: ${fMatched}"></div>
-        <div style="width:${(fExc / fTotal) * 100}%;background:#f43f5e;" title="Exceptions: ${fExc}"></div>
-        <div style="width:${(fUnreq / fTotal) * 100}%;background:#f59e0b;" title="Unrequested: ${fUnreq}"></div>
+        <div style="width:${(fMatched / fTotal) * 100}%;background:var(--c-green);" title="Matched: ${fMatched}"></div>
+        <div style="width:${(fExc / fTotal) * 100}%;background:var(--c-red);" title="Exceptions: ${fExc}"></div>
+        <div style="width:${(fUnreq / fTotal) * 100}%;background:var(--c-amber);" title="Unrequested: ${fUnreq}"></div>
       ` : '';
     }
 
@@ -1944,12 +2221,12 @@ def render_workbench_html() -> str:
               ${statusBadge(c.status)}
             </div>
           </div>
-          <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-top:16px;">
-            <div class="kpi" style="cursor:default;--kpi-accent:#3b82f6;"><div class="kpi-label">Requested</div><div class="kpi-val num">${s.requested ?? 0}</div></div>
-            <div class="kpi" style="cursor:default;--kpi-accent:#10b981;"><div class="kpi-label">Matched</div><div class="kpi-val num">${s.matched ?? 0}</div></div>
-            <div class="kpi" style="cursor:default;--kpi-accent:#f43f5e;"><div class="kpi-label">Exceptions</div><div class="kpi-val num">${s.exceptions ?? 0}</div></div>
-            <div class="kpi" style="cursor:default;--kpi-accent:#f59e0b;"><div class="kpi-label">Unrequested</div><div class="kpi-val num">${s.unrequested ?? 0}</div></div>
-            <div class="kpi" style="cursor:default;--kpi-accent:#6366f1;"><div class="kpi-label">Documents</div><div class="kpi-val num">${s.documents ?? 0}</div></div>
+          <div class="dossier-grid">
+            <div class="dossier-cell"><div class="dossier-k">Requested</div><div class="dossier-v">${s.requested ?? 0}</div></div>
+            <div class="dossier-cell"><div class="dossier-k">Matched</div><div class="dossier-v" style="color:var(--pass-fg);">${s.matched ?? 0}</div></div>
+            <div class="dossier-cell"><div class="dossier-k">Exceptions</div><div class="dossier-v" style="color:${(s.exceptions ?? 0) > 0 ? 'var(--exc-fg)' : 'var(--text)'};">${s.exceptions ?? 0}</div></div>
+            <div class="dossier-cell"><div class="dossier-k">Unrequested</div><div class="dossier-v">${s.unrequested ?? 0}</div></div>
+            <div class="dossier-cell"><div class="dossier-k">Evidence Docs</div><div class="dossier-v">${s.documents ?? 0}</div></div>
           </div>
         </div>
 
