@@ -229,3 +229,4 @@ nav a[aria-current]{box-shadow:none}
 @media(max-width:700px){.env-row{grid-template-columns:1fr;gap:8px}.env-actions{justify-self:start}.stat{padding:12px}}
 @media print{body{background:white}.panel{border-top-color:#000}}
 td.mono,td>div{white-space:nowrap}
+.env-list~table td,.env-list~div table td{font-family:var(--mono);font-size:.8rem}
