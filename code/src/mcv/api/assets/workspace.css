@@ -72,3 +72,5 @@ input[type=file]::file-selector-button{font:500 .85rem var(--sans);background:tr
 .panel{background:transparent;border:0;border-top:1px solid var(--ink);border-radius:0;padding:20px 0 30px}
 .panel>h2{margin-bottom:14px}
 .stack{gap:6px}
+.panel .panel{border-top-color:var(--rule);padding:16px 0 18px}
+.panel .panel>h2{font-size:1.12rem}
