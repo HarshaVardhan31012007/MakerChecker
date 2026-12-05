@@ -163,3 +163,4 @@ button.mini:hover{border-color:var(--ink);color:var(--ink);background:transparen
 .stat:first-child{border-left:0;padding-left:0}
 .stat strong{font:400 2.1rem/1.1 var(--serif);letter-spacing:-.02em;color:var(--ink)}
 .stat small{font:500 .68rem var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.empty{padding:22px 0;color:var(--muted);font-style:italic;font-family:var(--serif);font-size:1.05rem}
