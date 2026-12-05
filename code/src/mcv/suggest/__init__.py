@@ -44,17 +44,12 @@ def _field_labels(rules, source):
         yield field, sorted({*aliases, *scoped.get(source, [])}, key=lambda value: (value.casefold(), value))
 
 
-def suggest_alias(rules, label, source=None):
+def suggest_alias(rules, label, source=None, comparison=None):
     """Rank the nearest fields and abstain when the lead is weak or ambiguous."""
     label = _checked_label(label)
     fields = list(_field_labels(rules, source))
     known = [field for field, aliases in fields if any(alias.strip().casefold() == label.casefold()
                                                       for alias in (aliases if rules.get("sources") else [field, *aliases]))]
-    if known:
-        return {"model": MODEL, "label": label, "source": source, "status": "already_mapped" if len(known) == 1 else "abstain",
-                "reason": "The selected dictionary already contains this label." if len(known) == 1 else "The label already has conflicting mappings.",
-                "mapped_fields": known, "recommended_field": None, "candidates": []}
-
     references = [(field, alias) for field, aliases in fields for alias in dict.fromkeys([field, *aliases])]
     samples = [(field, alias, _grams(alias)) for field, alias in references]
     document_frequency = Counter(gram for _, _, grams in samples for gram in grams.keys())
@@ -66,6 +61,17 @@ def suggest_alias(rules, label, source=None):
         return {gram: weight / magnitude for gram, weight in weights.items()} if magnitude else {}
 
     query = vector(_grams(label))
+    pair = {}
+    if comparison is not None:
+        comparison = _checked_label(comparison)
+        target = vector(_grams(comparison))
+        pair = {"comparison": comparison, "pair_score": round(min(1.0, sum(
+            weight * target.get(gram, 0) for gram, weight in query.items())), 4)}
+    if known:
+        return {**pair, "model": MODEL, "label": label, "source": source, "status": "already_mapped" if len(known) == 1 else "abstain",
+                "reason": "The selected dictionary already contains this label." if len(known) == 1 else "The label already has conflicting mappings.",
+                "mapped_fields": known, "recommended_field": None, "candidates": []}
+
     best_by_field = {}
     for field, alias, grams in samples:
         target = vector(grams)
@@ -90,15 +96,19 @@ def suggest_alias(rules, label, source=None):
         recommendation, reason = None, "The label has competing similarities across fields."
     else:
         recommendation, reason = ranked[0]["field"], "One field has a clear similarity lead; confirm it before proposing an alias."
-    return {"model": MODEL, "label": label, "source": source, "status": "suggested" if recommendation else "abstain",
+    return {**pair, "model": MODEL, "label": label, "source": source, "status": "suggested" if recommendation else "abstain",
             "reason": reason, "recommended_field": recommendation, "score_margin": round(lead, 4),
             "candidates": [{**candidate, "score": round(candidate["score"], 4)} for candidate in ranked[:3]]}
 
 
-def propose_alias_change(rules, *, label, source, field):
+def propose_alias_change(rules, *, label, source, field, comparison=None):
     """Create a ruleset candidate. A source-aware change may never fall back to a global alias."""
-    suggestion = suggest_alias(rules, label, source)
-    if not field or suggestion["recommended_field"] != field:
+    suggestion = suggest_alias(rules, label, source, comparison)
+    if comparison is not None:
+        if field not in {item["field"] for item in suggestion["candidates"]}:
+            raise ValueError("Choose one of the ranked fields from the current dictionary")
+        suggestion["selected_field"] = field
+    elif not field or suggestion["recommended_field"] != field:
         raise ValueError("Choose the recommended field, or use manual rule review if the model abstained")
     candidate = deepcopy(rules)
     rule = candidate["fields"][field]
