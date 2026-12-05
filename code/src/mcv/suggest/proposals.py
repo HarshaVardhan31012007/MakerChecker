@@ -12,7 +12,7 @@ approval after Rule Replay; nothing is ever published automatically.
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -64,8 +64,10 @@ def draft_zero_pad_proposals(
         unique_cases = tuple(sorted({rid for rid, _ in entries}))
         if len(unique_cases) < min_cases:
             continue
-        widths = Counter(width for _, width in entries)
-        top_width, _ = widths.most_common(1)[0]
+        widths = {width for _, width in entries}
+        if len(widths) != 1:
+            continue
+        top_width = widths.pop()
         proposals.append(
             RuleProposalDraft(
                 kind="zero_pad",
@@ -95,10 +97,11 @@ def draft_code_table_proposals(
         for fld in case.get("fields", ()):
             field_name = str(fld.get("field", ""))
             findings = fld.get("findings", ())
-            codes = {f.get("code") for f in findings}
-            if "UNKNOWN_VALUE" not in codes:
+            if not any(f.get("code") == "UNKNOWN_VALUE" and f.get("side", "actual") == "actual"
+                       for f in findings):
                 continue
-            exp_val = str((fld.get("expected") or {}).get("raw", "")).strip()
+            expected = fld.get("expected") or {}
+            exp_val = str(expected.get("normalised") or expected.get("raw") or "").strip()
             act_val = str((fld.get("actual") or {}).get("raw", "")).strip()
             if exp_val and act_val and exp_val != act_val:
                 observations[(field_name, act_val)].append((rid, exp_val))
