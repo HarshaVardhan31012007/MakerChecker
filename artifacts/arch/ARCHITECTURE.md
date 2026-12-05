@@ -14,4 +14,4 @@ Drawn from the code on `main` at commit `732b6ae`.
   2. the request and rule-change flows, the five scenarios, and invariants I1–I12.
 - [`nfrs-source.html`](nfrs-source.html): the editable source of that PDF. To re-render it, print to PDF on A3 landscape in any Chromium browser.
 
-The full rules behind the design are in `AGENTS.md`.
+The invariants and NFRs behind the design are in `nfrs-and-invariants.pdf` in this folder.
