@@ -66,3 +66,4 @@ input:focus,select:focus{outline:none;border-bottom-color:var(--teal);box-shadow
 input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
 textarea{background:var(--sheet);border:1px solid var(--rule);border-radius:3px;padding:10px 12px;font-family:var(--sans)}
 textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+label{font-family:var(--sans);font-weight:500;font-size:.82rem;color:var(--ink-soft);letter-spacing:.01em}
