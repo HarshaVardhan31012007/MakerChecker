@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
+from starlette.concurrency import run_in_threadpool
 import sqlite3
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -21,6 +22,7 @@ from mcv.app.views import masked_case
 from mcv.app.service import CONFIG, Refused, Unavailable, ValidationIncomplete, optional_module, preview_alias
 from mcv.store import IntegrityError
 from mcv.api.access import TTL as SESSION_TTL_SECONDS, end_session, session_actor, start_session
+from mcv.api.uploads import read_documents
 
 
 SESSION_COOKIE = "mcv_session"
@@ -172,6 +174,38 @@ def updates(request: Request):
     actor = require_workspace(request, "maker", "checker", "admin")
     try:
         return {"updates": require_service(request).updates(actor, workspace_for(actor))}
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.post("/api/cases/{request_id}/upload")
+async def upload_submission(request: Request, request_id: str):
+    actor = require_workspace(request, "maker")
+    service = require_service(request)
+    submission_id, documents = await read_documents(request)
+    try:
+        case = await run_in_threadpool(service.submit, actor, request_id, submission_id, documents=documents)
+        return _decorate_case(case)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/cases/{request_id}/runs/{run_id}/documents")
+def documents(request: Request, request_id: str, run_id: str):
+    actor = require_workspace(request, "checker")
+    try:
+        return require_service(request).submission_documents(actor, request_id, run_id)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/cases/{request_id}/runs/{run_id}/documents/{index}")
+def download_document(request: Request, request_id: str, run_id: str, index: int):
+    actor = require_workspace(request, "checker")
+    try:
+        doc = require_service(request).submission_documents(actor, request_id, run_id, index)
+        return Response(base64.b64decode(doc["content"]), media_type="application/octet-stream",
+                        headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(doc["name"], safe="")})
     except Exception as error:
         _raise_mapped(error)
 
