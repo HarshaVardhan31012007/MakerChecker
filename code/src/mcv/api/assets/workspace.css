@@ -182,3 +182,5 @@ details[open]>summary::before{transform:rotate(45deg)}
 .env-list{border:0;border-top:1px solid var(--ink);border-radius:0;overflow:visible}
 .env-row{background:transparent;border-top:0;border-bottom:1px solid var(--rule);padding:16px 4px;transition:background-color .2s var(--ease-out)}
 .env-row:hover{background:color-mix(in srgb,var(--sheet) 70%,transparent)}
+.env-row.changed{background:var(--amber-wash);box-shadow:none;border-bottom-color:color-mix(in srgb,var(--amber) 35%,var(--rule))}
+.env-row.changed .env-key::after{content:"Modified";margin-left:10px;font:500 .66rem var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}
