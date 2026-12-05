@@ -167,3 +167,5 @@ button.mini:hover{border-color:var(--ink);color:var(--ink);background:transparen
 .feed li{padding:12px 0;border-bottom:1px solid var(--rule-soft)}
 .feed time{font:400 .74rem var(--mono);color:var(--faint);margin-bottom:2px}
 .track{background:var(--paper-deep);border-radius:0;height:6px}.track i{background:var(--teal)}
+details>summary{cursor:pointer}
+.panel>details>summary{font:500 1.05rem var(--serif);color:var(--teal);padding:4px 0}
