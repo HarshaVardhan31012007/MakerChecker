@@ -5,7 +5,7 @@ const enc = encodeURIComponent;
 const esc = v => String(v ?? "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date = v => new Date(v).toLocaleString();
 const human = s => String(s ?? "").replaceAll("_"," ");
-const tag = v => `<span class="tag ${["PASS","Approved","ruleset_published","published","valid"].includes(v)?"good":["EXCEPTION","Investigate","rule_rejected","rejected"].includes(v)?"warn":""}">${esc(human(v))}</span>`;
+const tag = v => `<span class="tag ${["PASS","Approved","ruleset_published","published","valid","Match","Matched"].includes(v)?"good":["EXCEPTION","Investigate","rule_rejected","rejected","Value differs","Invalid value","Needs correction"].includes(v)?"warn":""}">${esc(human(v))}</span>`;
 const meta = v => `<span class="mono">${esc(v)}</span>`;
 const empty = message => `<p class="empty">${esc(message)}</p>`;
 const panel = (title, content) => `<section class="panel"><h2>${esc(title)}</h2>${content}</section>`;

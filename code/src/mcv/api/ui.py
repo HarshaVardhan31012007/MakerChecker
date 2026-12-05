@@ -30,6 +30,8 @@ ICONS = {
     "analytics": "M4 20h16 M6 16v-4 M12 16V5 M18 16V9",
     "audit": "M4 6h16 M4 12h16 M4 18h16",
     "replay": "M4 10a8 8 0 1 1 1 8 M4 4v6h6",
+    "arrow": "M5 12h14 M13 6l6 6-6 6",
+    "refresh": "M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7",
 }
 PAGE_ICONS = {"intake": "maker", "review": "checker", "source-review": "checker", "approvals": "admin", "ruleset": "rules"}
 
@@ -49,7 +51,9 @@ def brand():
 
 def shell(title, body, role="", page="", staff=""):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} · Counterpart</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f2e9"><title>{escape(title)} · Counterpart</title>
+<link rel="preload" href="/assets/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/workspace.css"><script src="/assets/batch.js" defer></script><script src="/assets/workspace.js" defer></script></head>
 <body data-role="{role}" data-page="{page}" data-staff="{escape(staff, quote=True)}">
 <a class="skip" href="#mainWorkspace">Skip to content</a>{body}
@@ -57,25 +61,25 @@ def shell(title, body, role="", page="", staff=""):
 
 
 def landing(role=None):
-    header = f'<header class="mast">{brand()}<span class="environment"><i></i> SIMULATED environment</span></header>'
+    header = f'<header class="mast">{brand()}<span class="environment"><i></i> SIMULATED data</span></header>'
     if role:
         content = f"""<main id="mainWorkspace" class="signin" role="main">
-<a class="subtle" href="/">← All workspaces</a><div class="panel login"><span class="role-icon {role}">{icon(role)}</span>
+<a class="subtle back" href="/">{icon("arrow")}All workspaces</a><div class="panel login"><span class="role-icon {role}">{icon(role)}</span>
 <h1>{role.title()} sign in</h1><p>{DESCRIPTIONS[role]}</p>
 <form id="login"><label>Username<input name="username" autocomplete="username" required maxlength="64" autofocus></label>
 <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
-<button class="primary">Sign in to {role.title()} <span>→</span></button><p class="feedback" role="alert"></p></form></div></main>"""
+<button class="primary">Sign in to {role.title()} {icon("arrow")}</button><p class="feedback" role="alert"></p></form></div></main>"""
         return shell(role.title() + " sign in", header + content, role, "signin")
-    cards = "".join(f"""<a class="role-card {r}" href="/signin/{r}"><span class="role-icon {r}">{icon(r)}</span>
-<h2>{r.title()}</h2><p>{DESCRIPTIONS[r]}</p><span class="card-link">Sign in as {r.title()} <b>↗</b></span></a>""" for r in PAGES)
+    cards = "".join(f"""<a class="role-row {r}" href="/signin/{r}"><span class="role-icon {r}">{icon(r)}</span>
+<h2>{r.title()}</h2><p>{DESCRIPTIONS[r]}</p><span class="card-link">Sign in as {r.title()} {icon("arrow")}</span></a>""" for r in PAGES)
     body = f"""{header}<main class="landing" id="mainWorkspace" role="main">
-<section class="hero"><div><div class="eyebrow"><span class="line"></span> Maker–Checker validation</div>
-<h1>Choose your<br><em>workspace.</em></h1><p>Sign in to prepare a submission, check a case or approve a rule change.</p></div>
+<section class="hero"><div>
+<h1>Choose your <br><em>workspace.</em></h1><p>Sign in to prepare a submission, check a case or approve a rule change.</p></div>
 <div class="diagram" aria-label="Customer requests and Maker results feed an independent review">
 <div class="paper back"><small>SOURCE REQUESTS</small><i></i><i></i></div>
 <div class="paper front"><small>ACTUAL RESULTS</small><i></i><i></i><i></i></div>
 <div class="seal">{icon("checker")} Independent review</div></div></section>
-<section class="roles" aria-label="Workspace sign in">{cards}</section></main>"""
+<section class="roles" aria-label="Workspace sign in"><p class="roles-note">Each person signs in to one workspace. Nobody checks their own work.</p>{cards}</section></main>"""
     return shell("Maker–Checker validation", body)
 
 
@@ -98,6 +102,6 @@ def workspace(actor, role, page):
 <div class="account"><strong>{escape(actor.user)}</strong><small>{escape(actor.staff_id)}</small><button id="logout">Sign out</button></div>
 </aside><main id="mainWorkspace" role="main"><header class="bar"><span>{role.title()} workspace &nbsp; / &nbsp; {escape(title)}</span>
 <span class="environment"><i></i> SIMULATED</span></header><div class="content">
-<div class="page-heading"><div><h1>{escape(title)}</h1><p>{sub}</p></div><button id="refresh">Refresh ↻</button></div>
+<div class="page-heading"><div><h1>{escape(title)}</h1><p>{sub}</p></div><button id="refresh">{icon("refresh")}Refresh</button></div>
 <div id="page-content" aria-live="polite"><p>Loading records…</p></div></div></main></div>"""
     return shell(title, body, role, page, actor.staff_id)

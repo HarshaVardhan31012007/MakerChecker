@@ -182,14 +182,19 @@ def workspace_page(request: Request, role: str, page: str):
     return ui.workspace(actor, role, page)
 
 
+FONTS = ("newsreader.woff2", "newsreader-italic.woff2", "plex-sans.woff2", "plex-mono-400.woff2", "plex-mono-500.woff2")
+
+
 @router.get("/assets/{name}", include_in_schema=False)
 def workspace_asset(name: str):
     types = {"workspace.css": "text/css", "workspace.js": "text/javascript", "batch.js": "text/javascript",
              "source_request.csv": "text/csv", "actual_results.csv": "text/csv",
-             "rules-set-1.json": "application/json", "rules-set-2.yaml": "application/yaml"}
+             "rules-set-1.json": "application/json", "rules-set-2.yaml": "application/yaml",
+             **{font: "font/woff2" for font in FONTS}}
     if name not in types:
         raise HTTPException(404)
-    return Response((Path(__file__).parent / "assets" / name).read_bytes(), media_type=types[name])
+    headers = {"Cache-Control": "public, max-age=604800, immutable"} if name in FONTS else None
+    return Response((Path(__file__).parent / "assets" / name).read_bytes(), media_type=types[name], headers=headers)
 
 
 class ReviewDecision(BaseModel):
