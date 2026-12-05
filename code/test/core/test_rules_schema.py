@@ -143,6 +143,15 @@ def test_alias_used_by_two_fields_is_refused():
     refused(doc, "Setl Rt")
 
 
+@pytest.mark.parametrize("variant", [" Setl Rt", "Setl Rt ", "\u200bSetl Rt", "Setl\u00a0Rt"])
+def test_alias_that_engine_reads_as_another_fields_alias_is_refused(variant):
+    # The engine strips outer spaces and invisible characters, and reads a non-breaking space as a
+    # space, before resolving a name. Two aliases that resolve alike would silently pick one field.
+    doc = raw()
+    doc["fields"]["ach_hold"]["aliases"].append(variant)
+    refused(doc, "already an alias")
+
+
 def test_field_needs_an_alias():
     doc = raw()
     doc["fields"]["ach_hold"]["aliases"] = []

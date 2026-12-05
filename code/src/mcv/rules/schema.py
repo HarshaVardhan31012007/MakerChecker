@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from mcv.core.blocks import field_alias_key
+from mcv.core.blocks import name_key
 from mcv.core.model import CodeTable, FieldRule, Policies, Ruleset, Step
 from mcv.core.registry import FINDING_CODES
 from mcv.rules.loader import RulesetRefused
@@ -192,9 +192,9 @@ def _fields(value: Any, tables: set[str]) -> tuple[FieldRule, ...]:
     seen_aliases: dict[tuple[str, str], str] = {}
 
     def register(source, alias, field, where):
-        key = (source, field_alias_key(alias))
+        key = (source, name_key(alias))
         if not key[1]:
-            _refuse(f"{where}: an alias must contain a visible field name")
+            _refuse(f"{where}: {alias!r} has no visible characters")
         if key in seen_aliases:
             _refuse(f"{where}: {alias!r} is already an alias of {seen_aliases[key]} in {source}")
         seen_aliases[key] = field

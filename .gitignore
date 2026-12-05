@@ -29,4 +29,6 @@ handoff-local/
 .idea/
 *.swp
 *.swo
+*.log
+*.tmp
 Architecture-Maker-Checker-UC01-v2.pdf

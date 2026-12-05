@@ -2,12 +2,14 @@
 
 from dataclasses import replace
 import os
+from pathlib import Path
 import secrets
 from shutil import copyfile
 
 import pytest
+from fastapi.testclient import TestClient
 
-from mcv.api.main import readiness
+from mcv.api.main import create_app, readiness
 from mcv.app.accounts import sign_in
 from mcv.app.cases import unknown_audit_labels
 from mcv.app.intake import read_snapshot
@@ -185,6 +187,65 @@ def test_role_scoped_analytics_with_real_core(live_environment):
     service.decide(checker, "REQ-1002", second["run_id"], second["result_hash"], "Investigate")
     assert [row["request_id"] for row in service.checker_analytics(checker)["queue"]] == ["REQ-1001"]
     assert service.maker_analytics(requestor)["cases_by_status"] == {"Investigate": 1}
+
+
+def test_combined_workbench_bootstrap_and_live_actions(live_environment, monkeypatch):
+    monkeypatch.setenv("SESSION_SECRET", secrets.token_hex(32))
+    password = os.environ["DEMO_PASSWORD"]
+
+    with TestClient(create_app()) as client:
+        def post(path, payload=None):
+            response = client.post(path, json=payload) if payload is not None else client.post(path)
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        def login(username):
+            assert post("/api/auth/login", {"username": username, "password": password})["actor"]["user"] == username
+
+        def run():
+            return {result["request_id"]: result["verdict"] for result in post("/api/cases/run-all")["results"]}
+
+        root = client.get("/")
+        assert root.status_code == 200 and "Maker–Checker" in root.text
+        assert client.get("/health").json() == {"status": "baseline_pending", "ready": False}
+        assert client.get("/api/cases").status_code == 401
+
+        login("admin1")
+        baseline_id = post("/api/proposals/baseline", {"use_inbox": True})["proposal_id"]
+        baseline_approval = f"/api/proposals/{baseline_id}/approve"
+        assert client.post(baseline_approval).status_code == 403
+        login("admin2")
+        assert post(baseline_approval)["status"] == "awaiting_second_reviewer"
+        login("admin3")
+        assert post(baseline_approval)["status"] == "published"
+        assert client.get("/health").json() == {"status": "ok", "ready": True}
+
+        login("maker1")
+        expected = run()
+        assert expected == {"REQ-1001": "PASS", **{f"REQ-{i}": "EXCEPTION" for i in range(1002, 1006)}}
+        case = post("/api/cases/REQ-1001/submit", {"submission_id": "http-smoke-1001"})
+        decision = {"run_id": case["run_id"], "result_hash": case["result_hash"], "choice": "Approve", "note": "Checked the approved request"}
+        assert client.post("/api/cases/REQ-1001/decide", json=decision).status_code == 403
+        login("checker1")
+        assert post("/api/cases/REQ-1001/decide", decision)["status"] == "Approved"
+
+        audit = Path(os.environ["MCV_INPUT_DIR"]) / "actual-changes-done.md"
+        audit.write_text(audit.read_text(encoding="utf-8-sig").replace("| Setl Rt |", "| Settlement Rtg |", 1), encoding="utf-8")
+        assert run()["REQ-1001"] == "EXCEPTION"
+        suggestion = post("/api/aliases/suggest", {"label": "Settlement Rtg", "source": "change_log"})
+        assert suggestion["mode"] == "live" and suggestion["recommended_field"] == "settlement_routing"
+        proposal = post("/api/aliases/propose", {"label": "Settlement Rtg", "source": "change_log",
+                                                 "field": suggestion["recommended_field"], "base_hash": suggestion["base_hash"]})
+        proposal_path = f"/api/proposals/{proposal['proposal_id']}"
+        replay = client.get(proposal_path).json()
+        assert [(row["request_id"], row["before"], row["after"]) for row in replay["diff"]] == [
+            ("REQ-1001", "EXCEPTION", "PASS"),
+        ]
+        assert run()["REQ-1001"] == "EXCEPTION"
+        login("admin2")
+        assert post(f"{proposal_path}/approve")["status"] == "published"
+        assert run() == expected
+        assert client.get("/api/verify").json()["ok"]
 
 
 def test_schema_refuses_collisions_in_the_same_source():

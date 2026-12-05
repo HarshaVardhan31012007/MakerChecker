@@ -14,14 +14,15 @@ from mcv.core.registry import INVALID_FORMAT, UNKNOWN_VALUE
 
 # Characters `trim` removes at the ends besides ordinary whitespace: zero-width and BOM.
 INVISIBLE = "​‌‍⁠﻿᠎"
-_INVISIBLE_TABLE = dict.fromkeys(map(ord, INVISIBLE))
 _ASCII_DIGITS = frozenset("0123456789")
+_INVISIBLE_TABLE = dict.fromkeys(map(ord, INVISIBLE))
 _NUMBER_SEPARATORS = frozenset(" -.")
 
 
-def field_alias_key(name: str) -> str:
-    """Apply the same field-name normalization to rules and to input records."""
-    return name.translate(_INVISIBLE_TABLE).replace("\u00a0", " ").strip()
+def name_key(text: str) -> str:
+    """How field names and identifiers compare: invisible characters removed, a non-breaking space
+    read as a space, outer spaces stripped. Nothing else is folded (never case, never look-alikes)."""
+    return text.translate(_INVISIBLE_TABLE).replace("\xa0", " ").strip()
 
 
 def normalise(value: str, steps: tuple[Step, ...], tables: Mapping[str, CodeTable]) -> tuple[str | None, str | None]:

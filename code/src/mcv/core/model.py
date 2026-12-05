@@ -88,7 +88,9 @@ class Inputs:
     change_events: tuple[ChangeEvent, ...]
     evidence: tuple[EvidenceRow, ...]
     input_fingerprint: str = ""
-    # None means files were not checked. An empty tuple means none of the referenced files were found.
+    # Optional: fingerprints of the evidence documents actually read. None means the files were not
+    # checked (the register is trusted and labelled UNVERIFIED). A tuple, even an empty one, means
+    # they were: a register entry whose document is absent or differs is EVIDENCE_MISSING.
     documents: tuple[DocumentFile, ...] | None = None
 
 

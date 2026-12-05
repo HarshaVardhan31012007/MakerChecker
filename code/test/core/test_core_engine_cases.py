@@ -50,8 +50,8 @@ def doc(line=1, rid="REQ-1", ref=None, sha=SHA):
 
 
 def run(requests=(), events=(), evidence=(), documents=None, ruleset=RULESET):
-    checked = None if documents is None else tuple(documents)
-    return validate(Inputs(tuple(requests), tuple(events), tuple(evidence), "", checked), ruleset)
+    docs = None if documents is None else tuple(documents)
+    return validate(Inputs(tuple(requests), tuple(events), tuple(evidence), "", docs), ruleset)
 
 
 def one(**kw):
@@ -194,6 +194,20 @@ def test_add_and_delete_semantics():
     assert one(requests=[req(1, action="DELETE", new="")], events=[ev(1, action="DELETE", new="")])["verdict"] == "PASS"
     bad_delete = one(requests=[req(1, action="DELETE", new="")], events=[ev(1, action="DELETE", new="Y")])
     assert "UNSUPPORTED_ACTION" in codes(field(bad_delete, "ach_hold"))
+
+
+def test_delete_checks_the_old_value():
+    # A DELETE removes a value; if the system's starting value is not the one the request named,
+    # something else was deleted. Never PASS.
+    case = one(requests=[req(1, action="DELETE", old="N", new="")], events=[ev(1, action="DELETE", old="Y", new="")])
+    f = field(case, "ach_hold")
+    assert codes(f) == ["OLD_VALUE_MISMATCH"] and "old_value" in f["checks_run"]
+    assert case["verdict"] == "EXCEPTION"
+
+
+def test_clean_delete_counts_as_matched():
+    case = one(requests=[req(1, action="DELETE", new="")], events=[ev(1, action="DELETE", new="")])
+    assert case["verdict"] == "PASS" and case["summary"]["matched"] == 1
 
 
 def test_key_conflict_wrong_customer_is_not_paired():
@@ -343,6 +357,20 @@ def test_document_file_missing_when_files_are_checked():
                documents=[DocumentFile("OTHER", SHA)])
     f = field(case, "settlement_routing")
     assert codes(f) == ["EVIDENCE_MISSING"] and "not found" in f["findings"][0]["detail"]
+
+
+def test_documents_checked_and_none_found_is_evidence_missing():
+    # An empty list of fingerprints means the files were checked and none was found:
+    # the register is not trusted then. Only "not checked" (None) falls back to the register.
+    case = one(requests=[routing_req()], events=[routing_ev()], evidence=[doc()], documents=[])
+    f = field(case, "settlement_routing")
+    assert codes(f) == ["EVIDENCE_MISSING"] and "not found" in f["findings"][0]["detail"]
+    assert "UNVERIFIED: document files not checked" not in f["labels"]
+
+
+def test_documents_not_checked_trusts_the_register_and_says_so():
+    f = field(one(requests=[routing_req()], events=[routing_ev()], evidence=[doc()]), "settlement_routing")
+    assert codes(f) == [] and "UNVERIFIED: document files not checked" in f["labels"]
 
 
 def test_request_can_ask_for_evidence_the_ruleset_does_not():

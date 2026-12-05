@@ -110,6 +110,10 @@ DEFAULT_ROOTS = (
     "code/src/mcv/rules/direction.py",
     "code/src/mcv/selftest",
     "code/contracts",
+    "code/src/mcv/app/authz.py",
+    "code/src/mcv/app/accounts.py",
+    "code/src/mcv/app/keys.py",
+    "code/src/mcv/app/masking.py",
 )
 
 if __name__ == "__main__":
