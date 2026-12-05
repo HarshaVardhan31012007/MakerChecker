@@ -4,6 +4,8 @@ import base64
 import hashlib
 import hmac
 import json
+from dataclasses import asdict, is_dataclass
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import sqlite3
@@ -11,13 +13,14 @@ import time
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 
 from mcv.app.accounts import ROLES, current_actor, load_users, sign_in
 from mcv.app.authz import Actor, Refused as AuthzRefused
 from mcv.app.keys import KeyRefused, get_key
 from mcv.app.masking import mask
-from mcv.app.service import CONFIG, Refused, Unavailable, ValidationIncomplete, preview_alias
+from mcv.app.service import CONFIG, Refused, Unavailable, ValidationIncomplete, optional_module, preview_alias
 from mcv.store import IntegrityError
 
 
@@ -172,18 +175,33 @@ class ProposeAliasBody(BaseModel):
     source: str | None = Field(default=None)
 
 
+class ProposeCaseAliasBody(BaseModel):
+    label: str = Field(..., min_length=1, max_length=128)
+    field: str = Field(..., min_length=1, max_length=128)
+    run_id: str = Field(..., min_length=1, max_length=128)
+    result_hash: str = Field(..., min_length=1, max_length=128)
+
+
 class TokenBody(BaseModel):
     minutes: int = Field(default=60, ge=1, le=1440)
 
 
-class CaseAliasBody(BaseModel):
-    label: str = Field(min_length=1, max_length=128)
-    field: str = Field(min_length=1, max_length=128)
-    run_id: str = Field(min_length=1, max_length=128)
-    result_hash: str = Field(min_length=1, max_length=128)
+class _SecurityHeadersRoute(APIRoute):
+    def get_route_handler(self):
+        original = super().get_route_handler()
+
+        async def secured(request: Request) -> Response:
+            response = await original(request)
+            response.headers.setdefault("X-Content-Type-Options", "nosniff")
+            response.headers.setdefault("X-Frame-Options", "DENY")
+            response.headers.setdefault("Referrer-Policy", "no-referrer")
+            response.headers.setdefault("Cache-Control", "no-store")
+            return response
+
+        return secured
 
 
-router = APIRouter()
+router = APIRouter(route_class=_SecurityHeadersRoute)
 
 
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -296,24 +314,6 @@ def checker_analytics(request: Request):
         _raise_mapped(error)
 
 
-@router.get("/api/cases/{request_id}/aliases")
-def case_aliases(request_id: str, request: Request):
-    actor = require_actor(request)
-    try:
-        return require_service(request).suggest_case_aliases(actor, request_id)
-    except Exception as error:
-        _raise_mapped(error)
-
-
-@router.post("/api/cases/{request_id}/aliases")
-def propose_case_alias(request_id: str, body: CaseAliasBody, request: Request):
-    actor = require_actor(request)
-    try:
-        return require_service(request).propose_case_alias(actor, request_id, **body.model_dump())
-    except Exception as error:
-        _raise_mapped(error)
-
-
 @router.post("/api/cases/run-all")
 def run_all_cases(request: Request):
     actor = require_actor(request)
@@ -352,6 +352,65 @@ def decide_case(request_id: str, body: DecideBody, request: Request):
         return _decorate_case(
             service.decide(actor, request_id, body.run_id, body.result_hash, body.choice, body.note)
         )
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/cases/{request_id}/packet")
+def export_case_packet(request_id: str, request: Request):
+    actor = require_actor(request)
+    service = require_service(request)
+    try:
+        case = service.get_case(actor, request_id)
+        raw_result = dict(case.get("result") or {})
+        masked_customer = raw_result.get("customer_id_masked") or mask(raw_result.pop("customer_id", None))
+        return {
+            "packet_version": 1,
+            "label": "SIMULATED",
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "generated_by": {"user": actor.user, "staff_id": actor.staff_id, "role": actor.role},
+            "request_id": case["request_id"],
+            "customer_id_masked": masked_customer,
+            "status": case["status"],
+            "approvals": case["approvals"],
+            "required_checkers": case["required_checkers"],
+            "seals": {
+                "run_id": case["run_id"],
+                "result_hash": case["result_hash"],
+                "ruleset_hash": case["ruleset_hash"],
+                "engine_hash": case["engine_hash"],
+                "input_hash": case["input_hash"],
+            },
+            "result": raw_result,
+            "decisions": case.get("decisions", []),
+        }
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/cases/{request_id}/aliases")
+def get_case_aliases(request_id: str, request: Request):
+    actor = require_actor(request)
+    service = require_service(request)
+    suggest_fn = getattr(service, "suggest_case_aliases", None)
+    if not callable(suggest_fn):
+        return {"request_id": request_id, "suggestions": [], "supported": False}
+    try:
+        return {"supported": True, **suggest_fn(actor, request_id)}
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.post("/api/cases/{request_id}/aliases")
+@router.post("/api/cases/{request_id}/aliases/propose")
+def propose_case_alias_route(request_id: str, body: ProposeCaseAliasBody, request: Request):
+    actor = require_actor(request)
+    service = require_service(request)
+    propose_fn = getattr(service, "propose_case_alias", None)
+    if not callable(propose_fn):
+        raise HTTPException(status_code=501, detail="Case-scoped alias proposals are unavailable")
+    try:
+        return propose_fn(actor, request_id, body.label.strip(), body.field.strip(), body.run_id, body.result_hash)
     except Exception as error:
         _raise_mapped(error)
 
@@ -421,6 +480,32 @@ def audit_activity(request: Request):
     actor = require_actor(request)
     try:
         return {"events": require_service(request).audit_activity(actor)}
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/rules/drafts")
+def get_rule_drafts(request: Request):
+    actor = resolve_actor(request)
+    service = getattr(request.app.state, "service", None)
+    proposals_mod = optional_module("mcv.suggest.proposals")
+    draft_fn = getattr(proposals_mod, "draft_proposals_from_results", None)
+    if not callable(draft_fn):
+        return {"supported": False, "drafts": [], "evidence_missing_excluded": True}
+    try:
+        if service is not None and actor is not None and service.startup().get("active_ruleset"):
+            results = [row["result"] for row in service.list_cases(actor)]
+            mode = "live"
+        else:
+            results = request.app.state.preview_results().get("results", [])
+            mode = "preview"
+        drafts = [asdict(item) if is_dataclass(item) else dict(item) for item in draft_fn(results)]
+        return {
+            "supported": True,
+            "mode": mode,
+            "evidence_missing_excluded": True,
+            "drafts": drafts,
+        }
     except Exception as error:
         _raise_mapped(error)
 

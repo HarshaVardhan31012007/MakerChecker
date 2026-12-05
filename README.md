@@ -105,7 +105,7 @@ Exit codes: `0` OK · `1` completed with exceptions · `2` usage error · `3` re
 - **Frontend:** server-rendered pages from FastAPI (autoescaped), with a small JSON API behind them
 - **Backend:** Python 3.12, FastAPI, uvicorn; a pure validation core using only the standard library
 - **Database:** SQLite (WAL); append-only tables protected by triggers; HMAC-SHA256 audit chain
-- **Other:** PyYAML (`BaseLoader` plus duplicate-key, tag and anchor checks), `hashlib` scrypt, `cryptography` (AES-256-GCM for new ledger records and portable handoff files), pytest and Hypothesis. **No external or LLM APIs.** The alias assistant is an offline character n-gram TF-IDF ranker whose output is only a proposal, never part of a verdict.
+- **Other:** PyYAML (`BaseLoader` plus duplicate-key, tag and anchor checks), `hashlib` scrypt (passwords), HMAC-SHA256 (audit chain, session cookies), AES-256-GCM (new ledger records), pytest and Hypothesis. **No external or LLM APIs.** The alias assistant is an offline character n-gram TF-IDF ranker whose output is only a proposal, never part of a verdict.
 
 ## Security
 - **Stored records:** new ledger bodies, including snapshots and decision notes, use AES-256-GCM with a fresh nonce and a domain-separated key derived from the audit secret. The reader supports earlier plaintext records. Keep the original keys with the data volume when backing up or restoring.
