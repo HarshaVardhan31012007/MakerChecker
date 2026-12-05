@@ -264,3 +264,86 @@ def test_legacy_address_upload_is_closed(workbench_service):
     with TestClient(create_app(service_factory=lambda: workbench_service)) as client:
         assert client.post("/api/address-updates", json={}).status_code == 405
 
+def test_two_csv_batch_handoff(monkeypatch, workbench_service):
+    from mcv.app.service import CONFIG
+    from mcv.rules.loader import load_strict
+    from mcv.app.batches import BatchReviews
+
+    raw = load_strict((CONFIG / "ruleset.yaml").read_text(encoding="utf-8-sig"), "yaml")
+    author, admin = Actor("checker1", "NAC905", "operator"), Actor("admin1", "NAC950", "admin")
+    proposal = workbench_service.propose(author, json.dumps(raw), "json")
+    workbench_service.approve_proposal(admin, proposal["proposal_id"])
+    monkeypatch.setenv("SESSION_SECRET", "s" * 40)
+    monkeypatch.setenv("DEMO_PASSWORD", "batch-demo")
+    base = "/api/batches"
+
+    def upload(role, content):
+        return {"purpose": role, "name": role + ".csv", "content": base64.b64encode(content.encode()).decode()}
+
+    source = upload("source_request", "request_id,customer_id,field,requested_value\nR1,C1,delivery_method,Mail\nR1,C1,email,a@b\nR2,C2,phone,0012\nR3,C3,name,Amy")
+    actual = upload("actual_results", "request_id,company_id,updated column,new_value\nR2,C2,phone,12\nR1,C1,email,a@b\nR1,C1,DELIVERY_METHOD,01\nR4,C4,name,Tom")
+    payload = {"submission_id": "mixed", "files": [actual, source]}
+    with TestClient(create_app(service_factory=lambda: workbench_service)) as client:
+        def login(user, role):
+            assert client.post("/api/auth/login", json={"workspace": role,"username": user, "password": "batch-demo"}).is_success
+
+        assert client.get(base).status_code == 401
+        login("maker1", "maker")
+        for files in ([source], [source, source], [source, actual, actual], [source, {**actual, "name": "other.txt"}]):
+            assert client.post(base, json={**payload, "files": files}).status_code == 422
+        r = client.post(base, json=payload)
+        assert r.status_code == 200, r.text
+        key = r.json()["id"]
+        assert "exceptions" not in r.json()
+        assert client.post(f"{base}/{key}/compare").status_code == 403
+        for header in ("match", "exception", "verdict", "comparison_status"):
+            labeled = upload("source_request", f"request_id,field,requested_value,{header}\nR1,email,a@b,Match")
+            assert client.post(base, json={**payload, "files": [labeled, actual]}).status_code == 400
+        preview = client.post(base + "/preview", json=payload).json()
+        assert preview[0]["rows"][2][-1] == "0012"
+        sample_files = [upload(role, client.get("/assets/" + role + ".csv").text) for role in ("source_request", "actual_results")]
+        source_table, audit_table = client.post(base + "/preview", json={**payload, "files": sample_files}).json()
+        assert source_table["headers"][:3] == ["request_change_id", "request_id", "customer_id"]
+        assert audit_table["headers"][:6] == ["audit_event_id", "request_id", "report_process_date", "location_code", "Request_id", "company_id"]
+        assert audit_table["rows"][0][3] == "0001"
+        assert source_table["count"] == audit_table["count"] == 14
+        assert client.post(base, json=payload).json()["id"] == key
+        assert "comparison" not in client.get(f"{base}/{key}").json()
+        with workbench_service.store.transaction() as ledger:
+            assert "cases" not in ledger.record("batch_submitted", key)["body"]
+            assert not ledger.events("batch_compared")
+        assert client.post(f"{base}/{key}/decision", json={"status": "Approved"}).status_code == 403
+        with pytest.raises(PermissionError):
+            BatchReviews(workbench_service).review("NAC800", "checker", key)
+
+        def wide(id_, result):
+            return {"submission_id": id_, "files": [
+                upload("source_request",'request_id,city,code\nR1,"Pune, IN",001'),
+                upload("actual_results",result)]}
+        clean = wide("ok", 'request_id,code,city\nR1,001,"Pune, IN"')
+        clean_key = client.post(base, json=clean).json()["id"]
+        duplicate = wide("duplicate", 'request_id,code,city\nR1,001,"Pune, IN"\nR1,001,"Pune, IN"')
+        duplicate_key = client.post(base, json=duplicate).json()["id"]
+        assert client.post(base, json={**duplicate,"submission_id":"ok"}).status_code == 400
+        bad = wide("bad", "request_id,code,city\nR1,001")
+        assert client.post(base, json=bad).status_code == 400
+        assert len(client.get(base).json()) == 3
+        login("checker1", "checker")
+        assert "comparison" not in client.get(f"{base}/{key}").json()
+        assert client.post(f"{base}/{clean_key}/decision", json={"status":"Approved"}).status_code == 400
+        result = client.post(f"{base}/{key}/compare").json()
+        assert (result["requests"], result["exceptions"]) == (4, 3)
+        assert [row["fields"][0]["status"] for row in result["cases"]] == ["Match", "Value differs", "Missing result", "Unrequested result"]
+        assert client.post(f"{base}/{key}/compare").json() == result
+        assert client.get(f"{base}/{key}").json()["compared_by"] == "NAC905"
+        assert client.post(f"{base}/{duplicate_key}/compare").json()["exceptions"] == 1
+        assert client.post(f"{base}/{clean_key}/compare").json()["exceptions"] == 0
+        assert client.post(base, json=clean).status_code == 403
+        assert client.post(f"{base}/{key}/decision", json={"status":"Approved"}).status_code == 400
+        assert client.post(f"{base}/{key}/decision", json={"status":"Needs correction","note":"Review R2–R4"}).is_success
+        assert client.post(f"{base}/{clean_key}/decision", json={"status":"Approved"}).is_success
+        login("maker1", "maker")
+        assert client.get(f"{base}/{key}").json()["status"] == "Needs correction"
+        assert client.get(f"{base}/{clean_key}").json()["status"] == "Approved"
+        assert "comparison" not in client.get(f"{base}/{key}").json()
+        assert all("exceptions" not in batch for batch in client.get(base).json())
