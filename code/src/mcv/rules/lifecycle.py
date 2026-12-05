@@ -12,7 +12,7 @@ def active_ruleset(ledger):
 def proposal_state(ledger, proposal_id):
     proposal = ledger.record("rule_proposed", proposal_id)
     transitions = [entry for entry in ledger.entries
-                   if entry["action"] in {"ruleset_published", "rule_rejected"}
+                   if entry["action"] in {"ruleset_published", "rule_rejected", "rule_superseded"}
                    and entry["body"].get("proposal_id") == proposal_id]
     return proposal, transitions[-1]["action"] if transitions else "pending"
 

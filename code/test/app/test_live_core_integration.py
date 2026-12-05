@@ -82,7 +82,9 @@ def exercise_live_alias():
         propose(suggestions)
     current = service.suggest_case_aliases(author, "REQ-1001")
 
+    generated, = [p for p in service.list_proposals(reviewer) if p["status"] == "pending"]
     proposal = propose(current)
+    assert proposal["proposal_id"] == generated["proposal_id"]
     assert proposal["status"] == "UNAPPROVED RULESET"
     replay = service.replay_proposal(reviewer, proposal["proposal_id"])
     assert replay["alias_suggestion"]["case_origin"] == {
@@ -142,6 +144,52 @@ def live_environment(tmp_path, monkeypatch):
 
 def test_live_core_and_approved_scoped_alias(live_environment):
     assert exercise_live_alias()["after"] == "PASS"
+
+
+@pytest.mark.parametrize("kind", ["zero_pad", "code_table_entry"])
+def test_validation_drafts_numeric_and_code_rules_and_respects_rejection(live_environment, kind):
+    service = from_checkout()
+    admins = [sign_in(name, os.environ["DEMO_PASSWORD"]) for name in ("admin1", "admin2", "admin3")]
+    rules = (CONFIG / "ruleset.yaml").read_text("utf-8-sig")
+    if kind == "zero_pad":
+        rules = rules.replace("      - zero_pad: 9", "")
+    else:
+        audit = service.input_dir / "actual-changes-done.md"
+        audit.write_text(audit.read_text("utf-8-sig").replace("| 03 | 01 |", "| 03 | 77 |", 2), encoding="utf-8")
+        requests = service.input_dir / "source-request.md"
+        requests.write_text(requests.read_text("utf-8-sig").replace("| Email | Mail |", "| Email | Courier |", 2),
+                            encoding="utf-8")
+    baseline = service.import_baseline(admins[0], rules)
+    for admin in admins[1:]:
+        service.approve_proposal(admin, baseline)
+    service.refresh_sources()
+    proposal, = [p for p in service.list_proposals(admins[0]) if p["status"] == "pending"]
+    replay = service.replay_proposal(admins[0], proposal["proposal_id"])
+    assert replay["generation"]["kind"] == kind
+    assert "REQ-1001" in replay["generation"]["case_ids"]
+    assert any(d["request_id"] == "REQ-1001" and d["after"] == "PASS" for d in replay["diff"])
+    service.reject_proposal(admins[0], proposal["proposal_id"], "Keep the existing rule")
+    service.run_all(admins[0])
+    assert len(service.list_proposals(admins[0])) == 2
+
+
+def test_conflicting_archived_code_meaning_blocks_automatic_proposal(live_environment):
+    service = from_checkout()
+    admins = [sign_in(name, os.environ["DEMO_PASSWORD"]) for name in ("admin1", "admin2", "admin3")]
+    baseline = service.import_baseline(admins[0], (CONFIG / "ruleset.yaml").read_text("utf-8-sig"))
+    for admin in admins[1:]:
+        service.approve_proposal(admin, baseline)
+    audit = service.input_dir / "actual-changes-done.md"
+    audit.write_text(audit.read_text("utf-8-sig").replace("| 03 | 01 |", "| 03 | 77 |", 1), encoding="utf-8")
+    requests = service.input_dir / "source-request.md"
+    original = requests.read_text("utf-8-sig")
+    requests.write_text(original.replace("| Email | Mail |", "| Email | Courier |", 1), encoding="utf-8")
+    service.run_all(admins[0])
+    old, = [p for p in service.list_proposals(admins[0]) if p["status"] == "pending"]
+    requests.write_text(original.replace("| Email | Mail |", "| Email | Pickup |", 1), encoding="utf-8")
+    service.run_all(admins[0])
+    assert service.replay_proposal(admins[0], old["proposal_id"])["status"] == "rule_superseded"
+    assert not any(p["status"] == "pending" for p in service.list_proposals(admins[0]))
 
 
 def test_role_scoped_analytics_with_real_core(live_environment):
