@@ -115,6 +115,7 @@ class FieldRule:
     compare: Step
     format: Step | None = None
     evidence_required: bool = False
+    source_aliases: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)

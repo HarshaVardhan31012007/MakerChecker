@@ -413,7 +413,14 @@ def _map_change_events(table: RawTable, source_spec: Mapping[str, Any]) -> tuple
     events: list[ChangeEvent] = []
     for idx, row in enumerate(table.rows, start=1):
         raw_action = row[action_col]  # type: ignore[index]
-        mapped_action = str(actions_map.get(raw_action, raw_action))
+        if not actions_map:
+            mapped_action = raw_action
+        elif raw_action in actions_map:
+            mapped_action = str(actions_map[raw_action])
+        else:
+            # Not in the source's action mapping: never let it pass as a standard word, even when it
+            # happens to spell one (a raw "UPDATE"). The engine reports UNSUPPORTED_ACTION.
+            mapped_action = f"UNMAPPED:{raw_action}"
         events.append(
             ChangeEvent(
                 event_id=row[event_id_col],  # type: ignore[index]
