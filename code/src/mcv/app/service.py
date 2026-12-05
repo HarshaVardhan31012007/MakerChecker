@@ -114,16 +114,23 @@ def from_checkout():
                   hashlib.sha256(lock_file.read_bytes()).hexdigest(), getattr(classifier, "classify", None),
                   exception_type(loaded["adapters"], "InputRejected"), exception_type(loaded["authz"], "Refused"))
     db_path = Path(os.environ.get("MCV_DATA_DIR", ROOT / "handoff-local")) / "mcv.sqlite3"
-    data_dir = Path(os.environ.get("MCV_INPUT_DIR", ROOT / "docs" / "Data and FAQs"))
-    service = Service(Store(db_path, loaded["keys"].get_key("audit")), ports, data_dir)
+    configured_input = os.environ.get("MCV_INPUT_DIR")
+    data_dir = Path(configured_input or ROOT / "docs" / "Data and FAQs")
+    evidence_dir = os.environ.get("MCV_EVIDENCE_DIR") or (None if configured_input else ROOT / "code" / "data" / "simulated")
+    service = Service(Store(db_path, loaded["keys"].get_key("audit")), ports, data_dir, evidence_dir=evidence_dir)
     service.startup()
     return service
 
 
 class Service:
-    def __init__(self, store, ports, input_dir, *, automatic_stricter=True):
+    def __init__(self, store, ports, input_dir, *, evidence_dir=None, automatic_stricter=True):
         self.store, self.ports, self.input_dir = store, ports, input_dir
+        self.evidence_dir = evidence_dir
         self.automatic_stricter = automatic_stricter
+
+    def _capture(self):
+        supplements = (self.evidence_dir,) if self.evidence_dir else ()
+        return capture(self.input_dir, *supplements)
 
     def startup(self):
         with self.store.transaction() as ledger:
@@ -175,7 +182,7 @@ class Service:
     def _run(self, ledger, actor_id, request_id=None, submission_id=None):
         rules = self._ruleset(ledger)
         try:
-            snapshot = capture(self.input_dir)
+            snapshot = self._capture()
         except (ValueError, OSError) as error:
             raise ValidationIncomplete("Validation incomplete: configured source data could not be captured") from error
         results, normalized_inputs = self._read(snapshot, rules["raw"])
@@ -232,7 +239,7 @@ class Service:
             with self.store.transaction() as ledger:
                 self._actor(ledger, actor, "run_all")
                 rules = self._ruleset(ledger)
-                results, _ = self._read(capture(self.input_dir), rules["raw"])
+                results, _ = self._read(self._capture(), rules["raw"])
                 return {"mode": "agent-preview", "decisions_enabled": False,
                         "results": [{"verdict": verdict(row)} for row in results]}
         with self.store.transaction(write=True) as ledger:
@@ -373,7 +380,7 @@ class Service:
             raise ValueError("Baseline import is only allowed before the first publication")
         if active and candidate_hash == active["hash"]:
             raise ValueError("Ruleset is already active")
-        snapshot = capture(self.input_dir)
+        snapshot = self._capture()
         change_set = self._replay_rules(ledger, snapshot, active, raw)
         classification, changes = direction(self.ports.classify, self.ports.parse(active["raw"]), candidate) if active else ("LOOSER", [])
         body = {"hash": candidate_hash, "raw": raw, "base_hash": active["hash"] if active else None,
@@ -428,7 +435,7 @@ class Service:
             active = active_ruleset(ledger)
             if ((active["hash"] if active else None) != proposal["base_hash"]
                     or proposal["engine_hash"] != self.ports.engine_hash
-                    or digest(capture(self.input_dir)) != digest(proposal["snapshot"])):
+                    or digest(self._capture()) != digest(proposal["snapshot"])):
                 raise ValueError("Proposal preview is stale. Create a fresh proposal for review.")
             if self._replay_rules(ledger, proposal["snapshot"], active, proposal["raw"]) != proposal["diff"]:
                 raise ValueError("Saved cases changed the replay. Create a fresh proposal for review.")

@@ -1,0 +1,18 @@
+file,expected,note,synthetic_flag
+csv_header_only.csv,VALIDATION_INCOMPLETE,"Header with no rows = failed feed, not 'nothing changed'",Y
+csv_invalid_utf8.csv,VALIDATION_INCOMPLETE,"Invalid bytes: refuse, never replace characters",Y
+csv_wrong_cell_count.csv,VALIDATION_INCOMPLETE,"Row with wrong number of cells: refuse, never realign",Y
+csv_duplicate_column.csv,VALIDATION_INCOMPLETE,Duplicate column header (INPUT_REJECTED),Y
+csv_unmapped_column.csv,VALIDATION_INCOMPLETE,Column neither mapped nor ignored (INPUT_REJECTED),Y
+csv_missing_mapped_column.csv,VALIDATION_INCOMPLETE,Mapped column missing (INPUT_REJECTED),Y
+csv_bom_crlf_quoted.csv,NORMAL,"BOM + CRLF + quoted comma: stripped while parsing, raw values kept",Y
+csv_excel_scientific.csv,INVALID_FORMAT,Excel scientific notation cannot be trusted,Y
+csv_excel_lost_leading_zero.csv,INVALID_FORMAT,Leading zero lost by Excel (8 digits),Y
+csv_case_differing_columns.csv,NORMAL,"Names differing only by case are matched exactly, never merged",Y
+md_wrong_cell_count.md,VALIDATION_INCOMPLETE,Markdown row with wrong cell count,Y
+md_unescaped_pipe.md,VALIDATION_INCOMPLETE,Unescaped pipe in a markdown cell,Y
+md_empty_table.md,VALIDATION_INCOMPLETE,Markdown header with no rows,Y
+ruleset_anchor_alias.yaml,RULESET_REFUSED,YAML anchors/aliases refused,Y
+ruleset_duplicate_keys.yaml,RULESET_REFUSED,Duplicate keys refused,Y
+ruleset_type_tag.yaml,RULESET_REFUSED,Type tags refused,Y
+ruleset_strings_stay_text.yaml,NORMAL,BaseLoader keeps 01 and true as text,Y

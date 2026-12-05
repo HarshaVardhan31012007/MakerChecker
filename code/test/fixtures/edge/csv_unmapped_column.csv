@@ -1,0 +1,2 @@
+request_change_id,request_id,customer_id,field_code,field_label,change_action,current_value,requested_value,surprise_col
+1,REQ-1001,CUST-9001,Settlement Rate,Setl Rt,UPDATE,011000015,121000248,x

@@ -2,13 +2,17 @@ from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import json
+from pathlib import Path
 import sqlite3
 
 import pytest
 
 from mcv.api.main import create_app, initialize
+from mcv.adapters import load_header, load_inputs
+from mcv.app.intake import capture, read_snapshot
 from mcv.app.service import Agent, Ports, Refused, Service, Unavailable, ValidationIncomplete
 from mcv.cli import main
+from mcv.rules.loader import load_strict_file
 from mcv.store import IntegrityError, Store, digest
 
 
@@ -57,6 +61,27 @@ OTHER_ADMIN = Person("other-admin", "admin")
 MAKER = Person("maker")
 CHECKER = Person("checker")
 SECOND = Person("checker-2")
+
+
+def test_snapshot_replays_with_the_data_lane_baseline():
+    root = Path(__file__).resolve().parents[3]
+    rules = load_strict_file(root / "code" / "config" / "ruleset.yaml")
+    original = root / "docs" / "Data and FAQs"
+    simulated = root / "code" / "data" / "simulated"
+    archived = capture(original, simulated)
+    inputs, headers = read_snapshot(archived, rules["sources"], load_inputs, load_header)
+    direct = load_inputs({"default": original, "evidence": simulated / "evidence_register.csv"}, rules["sources"])
+    assert inputs == direct
+    assert len(headers) == 5
+
+
+@pytest.mark.parametrize("source_path", ["../outside.csv", "/outside.csv", "C:/outside.csv"])
+def test_replay_refuses_source_paths_outside_the_snapshot(source_path):
+    def unexpected_read(*_):
+        pytest.fail("An invalid source path must be rejected before calling an adapter")
+
+    with pytest.raises(ValueError, match="relative to the saved snapshot"):
+        read_snapshot({}, {"request": {"file": source_path}}, unexpected_read)
 
 
 def baseline(service):
