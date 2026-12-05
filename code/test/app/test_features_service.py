@@ -1,6 +1,6 @@
 from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 import json
 from pathlib import Path
 import sqlite3
@@ -71,7 +71,8 @@ def test_snapshot_replays_with_the_data_lane_baseline():
     archived = capture(original, simulated)
     inputs, headers = read_snapshot(archived, rules["sources"], load_inputs, load_header)
     direct = load_inputs({"default": original, "evidence": simulated / "evidence_register.csv"}, rules["sources"])
-    assert replace(inputs, documents=None) == direct
+    # The adapters now fingerprint documents too; both paths must agree exactly.
+    assert inputs == direct
     assert {doc.document_ref: doc.sha256 for doc in inputs.documents} == {
         row.document_ref: row.document_sha256 for row in direct.evidence
     }

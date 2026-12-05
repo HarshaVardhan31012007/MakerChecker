@@ -51,6 +51,12 @@ def test_paired_layout_demaps_and_validates_through_core_engine(tmp_path: Path) 
         "c1902881778c7251c70bc20774b8d68b68a9cf2b8a3b2da5fb516c17089cf384\n",
         encoding="utf-8",
     )
+    # The adapters fingerprint the documents they read, so the register's file must exist. This
+    # hash is DOC-2001's, so the fixture uses that document's bytes.
+    (tmp_path / "docs").mkdir(exist_ok=True)
+    (tmp_path / "docs" / "DOC-7001.txt").write_bytes(
+        (Path(__file__).resolve().parents[2] / "data" / "simulated" / "docs"
+         / "DOC-2001_REQ-1001_settlement_instruction_letter.txt").read_bytes())
 
     sources = {
         "request": {
