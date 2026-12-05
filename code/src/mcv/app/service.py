@@ -120,6 +120,7 @@ def from_checkout():
     data_dir = Path(configured_input or ROOT / "docs" / "Data and FAQs")
     evidence_dir = os.environ.get("MCV_EVIDENCE_DIR") or (None if configured_input else ROOT / "code" / "data" / "simulated")
     service = Service(Store(db_path, loaded["keys"].get_key("audit")), ports, data_dir, evidence_dir=evidence_dir)
+    service.import_baseline_at_first_start()
     service.startup()
     return service
 
@@ -396,6 +397,43 @@ class Service:
         if automatic:
             self._publish(ledger, proposal_id, body, "system", automatic=True)
         return (proposal_id, automatic)
+
+    def import_baseline_at_first_start(self):
+        """AGENTS.md 12.3 step 2: an empty database imports the approved baseline. A record that no
+        longer matches ruleset.yaml imports nothing; the app then waits for the two-reviewer flow."""
+        record_file = CONFIG / "approvals" / "baseline.yaml"
+        with self.store.transaction() as ledger:
+            if active_ruleset(ledger) is not None or not record_file.is_file():
+                return None
+        try:
+            record = self.ports.load_strict(record_file.read_text(encoding="utf-8"), "yaml")
+            return self.import_recorded_baseline((CONFIG / "ruleset.yaml").read_text(encoding="utf-8"), record)
+        except Unavailable:
+            return None
+
+    def import_recorded_baseline(self, text, record, kind="yaml"):
+        approvers = record.get("approvers") if isinstance(record, dict) else None
+        if (not isinstance(approvers, list) or not all(isinstance(a, str) and a.strip() for a in approvers)
+                or len(set(approvers)) < 2):
+            raise Unavailable("Baseline approval record must name two different approvers")
+        raw = self.ports.load_strict(text, kind)
+        candidate_hash = self.ports.ruleset_hash(self.ports.parse(raw))
+        if record.get("ruleset_hash") != candidate_hash:
+            raise Unavailable("Baseline approval record does not match ruleset.yaml")
+        actor = "system:baseline-import"
+        with self.store.transaction(write=True) as ledger:
+            if active_ruleset(ledger) is not None:
+                return None
+            snapshot = self._capture()
+            body = {"hash": candidate_hash, "raw": raw, "base_hash": None, "baseline": True, "snapshot": snapshot,
+                    "engine_hash": self.ports.engine_hash, "direction": "LOOSER", "changes": [],
+                    "diff": self._replay_rules(ledger, snapshot, None, raw), "automated_author": False,
+                    "approval_record": {"approvers": list(approvers)}}
+            proposal_id = ledger.append("rule_proposed", actor, body)
+            for approver in approvers:
+                ledger.append("rule_reviewed", approver, {"proposal_id": proposal_id, "source": "approval record"})
+            self._publish(ledger, proposal_id, body, actor, reviewers=list(approvers))
+            return proposal_id
 
     def import_baseline(self, actor, text, kind="yaml"):
         with self.store.transaction(write=True) as ledger:
