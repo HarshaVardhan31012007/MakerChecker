@@ -122,8 +122,12 @@ def test_auth_cookie_and_tamper_rejection(monkeypatch, live_service):
         state = client.get("/api/state").json()
         assert state["actor"]["user"] == "checker1"
 
-        # Tampered cookie is ignored
-        client.cookies.set("mcv_session", "tampered.cookie")
+        # Clear the host-scoped cookie before sending a modified signature.
+        # Adding a domainless cookie alone leaves both cookies in the jar.
+        body, signature = client.cookies["mcv_session"].split(".", 1)
+        replacement = "A" if signature[0] != "A" else "B"
+        client.cookies.clear()
+        client.cookies.set("mcv_session", f"{body}.{replacement}{signature[1:]}", path="/")
         assert client.get("/api/cases").status_code == 401
 
 

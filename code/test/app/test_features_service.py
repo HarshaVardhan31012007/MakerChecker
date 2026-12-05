@@ -71,7 +71,11 @@ def test_snapshot_replays_with_the_data_lane_baseline():
     archived = capture(original, simulated)
     inputs, headers = read_snapshot(archived, rules["sources"], load_inputs, load_header)
     direct = load_inputs({"default": original, "evidence": simulated / "evidence_register.csv"}, rules["sources"])
+    # The adapters now fingerprint documents too; both paths must agree exactly.
     assert inputs == direct
+    assert {doc.document_ref: doc.sha256 for doc in inputs.documents} == {
+        row.document_ref: row.document_sha256 for row in direct.evidence
+    }
     assert len(headers) == 5
 
 
