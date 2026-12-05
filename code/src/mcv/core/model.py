@@ -88,9 +88,10 @@ class Inputs:
     change_events: tuple[ChangeEvent, ...]
     evidence: tuple[EvidenceRow, ...]
     input_fingerprint: str = ""
-    # Optional: fingerprints of the evidence documents actually read. When given, a register
-    # entry whose document is absent or differs is EVIDENCE_MISSING ("altered").
-    documents: tuple[DocumentFile, ...] = ()
+    # Optional: fingerprints of the evidence documents actually read. None means the files were not
+    # checked (the register is trusted and labelled UNVERIFIED). A tuple, even an empty one, means
+    # they were: a register entry whose document is absent or differs is EVIDENCE_MISSING.
+    documents: tuple[DocumentFile, ...] | None = None
 
 
 # --- ruleset ---------------------------------------------------------------------------------

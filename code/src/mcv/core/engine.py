@@ -23,7 +23,6 @@ from mcv.core.registry import (
     UNSUPPORTED_ACTION, VALUE_MISMATCH,
 )
 
-_INVISIBLE = dict.fromkeys(map(ord, blocks.INVISIBLE))
 _TRUE = {"1", "true", "y", "yes"}
 _FALSE = {"0", "false", "n", "no", ""}
 _SAFE_REF = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,127}(/[A-Za-z0-9_][A-Za-z0-9._-]{0,127}){0,7}")
@@ -64,7 +63,7 @@ class _Context:
         evidence_source = ruleset.sources.get("evidence") or {}
         self.evidence_simulated = evidence_source.get("status") == "simulated"
         self.documents: dict[str, set[str]] | None = None
-        if inputs.documents:
+        if inputs.documents is not None:     # None: not checked; () : checked, none found
             self.documents = {}
             for doc in inputs.documents:
                 self.documents.setdefault(doc.document_ref, set()).add(doc.sha256.lower())
@@ -275,8 +274,10 @@ def _requested_field(rule: FieldRule, rows: list[RequestRow], events: list[Chang
             else:
                 findings.append(finding(VALUE_MISMATCH, f"{name}.compare", msgs, detail=(
                     f"expected {exp_new!r} ({ctx.line(row)}), actual {act_new!r} ({ctx.event(event)})")))
-    # Old value against the request's current value.
-    if action == "UPDATE" and ctx.ruleset.policies.old_value_must_match:
+    else:
+        value_ok = len(events) == 1 and len(rows) == 1 and not event.new_value.strip()
+    # Old value against the request's current value: UPDATE and DELETE both start from one.
+    if action in ("UPDATE", "DELETE") and ctx.ruleset.policies.old_value_must_match:
         checks.append("old_value")
         for who, code, raw in (("expected", exp_old_code, row.old_value), ("actual", act_old_code, event.old_value)):
             if code:
@@ -382,11 +383,11 @@ def _docs(ctx: _Context, refs: Iterable[str]) -> list[tuple[DocumentFile | Any, 
 
 def _name(name: str) -> str:
     """Field names compare exactly, after removing invisible characters and outer spaces."""
-    return name.translate(_INVISIBLE).replace(" ", " ").strip()
+    return blocks.name_key(name)
 
 
 def _ident(value: str) -> str:
-    return value.translate(_INVISIBLE).replace(" ", " ").strip()
+    return blocks.name_key(value)
 
 
 def _natural(value: str) -> tuple[int, int, str]:
