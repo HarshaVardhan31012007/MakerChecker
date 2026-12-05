@@ -101,7 +101,7 @@ def workspace(actor, role, page):
 <div><small>WORKSPACE</small><strong>{role.title()} desk</strong></div></div><nav aria-label="{role.title()} pages">{nav}</nav>
 <div class="account"><strong>{escape(actor.user)}</strong><small>{escape(actor.staff_id)}</small><button id="logout">Sign out</button></div>
 </aside><main id="mainWorkspace" role="main"><header class="bar"><span>{role.title()} workspace &nbsp; / &nbsp; {escape(title)}</span>
-<span class="environment"><i></i> SIMULATED</span></header><div class="content">
+</header><div class="content">
 <div class="page-heading"><div><h1>{escape(title)}</h1><p>{sub}</p></div><button id="refresh">{icon("refresh")}Refresh</button></div>
 <div id="page-content" aria-live="polite"><p>Loading records…</p></div></div></main></div>"""
     return shell(title, body, role, page, actor.staff_id)
