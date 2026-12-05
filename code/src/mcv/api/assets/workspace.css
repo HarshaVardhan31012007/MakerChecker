@@ -192,3 +192,9 @@ details[open]>summary::before{transform:rotate(45deg)}
 .stats{max-width:620px}
 .panel label:has(>select){display:grid;gap:4px;max-width:560px}
 .panel textarea{max-width:680px;min-height:84px}
+.detail{border-bottom:1px solid var(--rule)}
+.detail:first-child{border-top:1px solid var(--rule);margin-top:14px}
+.detail>summary{display:flex;width:100%;padding:16px 4px;font:500 .95rem var(--mono);color:var(--ink);transition:background-color .2s var(--ease-out)}
+.detail>summary:hover{background:color-mix(in srgb,var(--sheet) 75%,transparent)}
+.detail[open]>summary{border-bottom:1px dashed var(--rule)}
+.detail .table-scroll{padding:6px 0 14px 20px}
