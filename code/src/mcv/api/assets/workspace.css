@@ -201,3 +201,5 @@ details[open]>summary::before{transform:rotate(45deg)}
 #batch-rows .tag{font-size:.82rem}
 td .mini{font-family:var(--sans);color:var(--faint)}
 td>div{font-family:var(--mono);font-size:.86rem}
+.raw-csv th,.raw-csv td{font-family:var(--mono);font-size:.78rem;padding-right:18px}
+.raw-csv th{text-transform:none;letter-spacing:0}
