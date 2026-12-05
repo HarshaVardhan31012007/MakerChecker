@@ -381,6 +381,20 @@ def export_csv(request: Request):
         _raise_mapped(error)
 
 
+@router.get("/api/results.json")
+def export_results(request: Request):
+    actor = require_actor(request)
+    service = require_service(request)
+    try:
+        cases = service.list_cases(actor)
+        return JSONResponse({"cases": cases}, headers={
+            "Content-Disposition": 'attachment; filename="validation-results.json"',
+            "Cache-Control": "no-store",
+        })
+    except Exception as error:
+        _raise_mapped(error)
+
+
 @router.get("/api/verify")
 def verify_ledger(request: Request):
     actor = require_actor(request)
