@@ -133,3 +133,8 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .role-row p{margin:0;font-size:.98rem;color:var(--ink-soft)}
 .role-row .role-icon{width:40px;height:40px;border-radius:50%;justify-content:center;background:transparent;border:1px solid var(--rule);color:var(--ink-soft)}
 .role-row .role-icon svg{width:19px;height:19px}
+.role-row .card-link{gap:10px;font:500 .88rem var(--sans);color:var(--teal);justify-self:end}
+.role-row .card-link svg{width:18px;height:18px;transition:transform .35s var(--ease-out)}
+.role-row:hover{background:var(--sheet);padding-left:14px}
+.role-row:hover .card-link svg{transform:translateX(5px)}
+.role-row:hover .role-icon{border-color:var(--teal);color:var(--teal)}
