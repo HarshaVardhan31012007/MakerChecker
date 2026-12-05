@@ -21,6 +21,7 @@ from mcv.app.masking import mask
 from mcv.app.views import masked_case
 from mcv.app.service import CONFIG, Refused, Unavailable, ValidationIncomplete, optional_module, preview_alias
 from mcv.store import IntegrityError
+from mcv.app.batches import BatchReviews
 from mcv.api.access import TTL as SESSION_TTL_SECONDS, end_session, session_actor, start_session
 from mcv.api.uploads import read_documents
 
@@ -158,6 +159,68 @@ def workbench_page():
     from mcv.api.ui import render_workbench_html
 
     return HTMLResponse(render_workbench_html())
+
+
+class ReviewDecision(BaseModel):
+    status: Literal["Approved", "Needs correction"]
+    note: str = Field(default="", max_length=600)
+
+
+@router.post("/api/batches")
+async def submit_batch(request: Request):
+    actor = require_workspace(request, "maker")
+    reviews = BatchReviews(require_service(request))
+    submission_id, files = await read_documents(request, batch=True)
+    try:
+        return await run_in_threadpool(reviews.submit, actor.staff_id, submission_id, files)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/batches")
+def batch_queue(request: Request):
+    actor = require_workspace(request, "maker", "checker")
+    try:
+        return BatchReviews(require_service(request)).queue(actor.staff_id, workspace_for(actor))
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.post("/api/batches/preview")
+async def preview_batch(request: Request):
+    require_workspace(request, "maker")
+    _, files = await read_documents(request, batch=True)
+    try:
+        return await run_in_threadpool(BatchReviews.inspect_files, files)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.post("/api/batches/{key}/compare")
+def compare_batch(key: str, request: Request):
+    actor = require_workspace(request, "checker")
+    try:
+        return BatchReviews(require_service(request)).compare(actor.staff_id, key)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/batches/{key}")
+def batch_review(key: str, request: Request):
+    actor = require_workspace(request, "maker", "checker")
+    try:
+        return BatchReviews(require_service(request)).review(actor.staff_id, workspace_for(actor), key)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.post("/api/batches/{key}/decision")
+def batch_decision(key: str, body: ReviewDecision, request: Request):
+    actor = require_workspace(request, "checker")
+    try:
+        return BatchReviews(require_service(request)).decide(actor.staff_id, key, body.status, body.note)
+    except Exception as error:
+        _raise_mapped(error)
 
 
 @router.get("/api/rules/active")
