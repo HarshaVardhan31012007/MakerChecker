@@ -2,7 +2,8 @@
 
 Each line is `<relative path> sha256:<hex>`. A root's hash is SHA-256 over, for every file under it
 (excluding `__pycache__`, `*.pyc` and hidden files), sorted by POSIX path relative to the repo root:
-`relpath + "\\0" + sha256(file_bytes).hexdigest() + "\\n"`. A root may also be a single file.
+`relpath + "\\0" + sha256(file_bytes).hexdigest() + "\\n"`. Git text checkouts use LF fingerprints
+even on Windows; other bytes are hashed unchanged. A root may also be a single file.
 `engine_hash` is SHA-256 over the lock lines in order, written `sha256:<hex>`.
 
     python -m mcv.selftest.corelock            # check; exit 1 when the lock differs
@@ -18,6 +19,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
 LOCK = REPO / "code" / "core.lock"
+_GIT_TEXT = {".py", ".json", ".md", ".yaml", ".yml"}
 
 
 @dataclass(frozen=True)
@@ -38,7 +40,10 @@ def root_hash(root: str, repo: Path = REPO) -> str:
         raise FileNotFoundError(root)
     digest = hashlib.sha256()
     for rel, path in sorted((p.relative_to(repo).as_posix(), p) for p in files):
-        digest.update(f"{rel}\0{hashlib.sha256(path.read_bytes()).hexdigest()}\n".encode("utf-8"))
+        data = path.read_bytes()
+        if path.suffix in _GIT_TEXT:
+            data = data.replace(b"\r\n", b"\n")
+        digest.update(f"{rel}\0{hashlib.sha256(data).hexdigest()}\n".encode("utf-8"))
     return "sha256:" + digest.hexdigest()
 
 

@@ -1,8 +1,8 @@
 # Frozen roots and their fingerprints (AGENTS.md 6.1). Update ONLY with the core-change
 # procedure: python -m mcv.selftest.corelock --write, reviewed by a second person.
-code/src/mcv/core sha256:3c7595d721539ea099c51412a120be2dfc12b111bdd9dfd5c9b2e24c1646051b
-code/src/mcv/rules/schema.py sha256:25b4a7f8a550f97e3e4512a15264a1f9834166ec6266ba00a904b4e98c92572e
+code/src/mcv/core sha256:5ebb07b3a12d23851955e618bc4f19a8773dd3e1abe727a943b0d3d00cf881ac
+code/src/mcv/rules/schema.py sha256:c3aec89da8203e9dd9027aeb033200ea8d7fc92ee02e7b3d3e37761c44a4bc3c
 code/src/mcv/rules/fingerprint.py sha256:9261ba6c4fa6b1d668949ba0a73bb4a023390099290aca3992f12fc3b21f8f35
 code/src/mcv/rules/direction.py sha256:2e9df121fbe79b84bd4829596cd989c18da4bb76bd1198e1f867b9b25f3f69d8
-code/src/mcv/selftest sha256:d4491f0efa625758d4da79eb4f5a539dcdf56aacbd348e39b4c16ba3c5985727
+code/src/mcv/selftest sha256:14de909d66e05ae0e26532a5cc85d3eb111bdfea3c381c259eff2cc2f4986377
 code/contracts sha256:56a36b4984eb4a269679e559472813ffcf045109623c4dc2c4e8f50b544bedcc

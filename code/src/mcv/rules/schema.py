@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from mcv.core.blocks import field_alias_key
 from mcv.core.model import CodeTable, FieldRule, Policies, Ruleset, Step
 from mcv.core.registry import FINDING_CODES
 from mcv.rules.loader import RulesetRefused
@@ -43,7 +44,8 @@ ANSWER_COLUMNS = frozenset({"request_status", "requestor_name", "scenario_key", 
 MATCH_KEY_NAMES = frozenset({"request_id", "customer_id"})
 
 FIELD_REQUIRED = ("aliases", "normalise", "compare")
-FIELD_OPTIONAL = ("format", "evidence_required")
+FIELD_OPTIONAL = ("format", "evidence_required", "source_aliases")
+FIELD_ALIAS_SOURCES = ("request", "change_log")
 PLAIN_STEPS = ("trim", "upper", "lower", "digits_only")
 WIDTH_STEPS = ("zero_pad", "left_pad")
 COMPARES = ("exact",)
@@ -187,7 +189,16 @@ def _code_tables(value: Any) -> tuple[CodeTable, ...]:
 def _fields(value: Any, tables: set[str]) -> tuple[FieldRule, ...]:
     if not isinstance(value, Mapping) or not value:
         _refuse("fields must be a non-empty mapping")
-    seen_aliases: dict[str, str] = {}
+    seen_aliases: dict[tuple[str, str], str] = {}
+
+    def register(source, alias, field, where):
+        key = (source, field_alias_key(alias))
+        if not key[1]:
+            _refuse(f"{where}: an alias must contain a visible field name")
+        if key in seen_aliases:
+            _refuse(f"{where}: {alias!r} is already an alias of {seen_aliases[key]} in {source}")
+        seen_aliases[key] = field
+
     rules = []
     for name, spec in value.items():
         where = f"fields.{name}"
@@ -198,9 +209,19 @@ def _fields(value: Any, tables: set[str]) -> tuple[FieldRule, ...]:
         _keys(spec, FIELD_REQUIRED, FIELD_OPTIONAL, where)
         aliases = _text_list(spec["aliases"], f"{where}.aliases")
         for alias in aliases:
-            if alias in seen_aliases:
-                _refuse(f"{where}.aliases: {alias!r} is already an alias of {seen_aliases[alias]}")
-            seen_aliases[alias] = name
+            for source in FIELD_ALIAS_SOURCES:
+                register(source, alias, name, f"{where}.aliases")
+        scoped = spec.get("source_aliases", {})
+        if not isinstance(scoped, Mapping):
+            _refuse(f"{where}.source_aliases must be a mapping")
+        _keys(scoped, (), FIELD_ALIAS_SOURCES, f"{where}.source_aliases")
+        scoped_aliases = []
+        for source, values in sorted(scoped.items()):
+            location = f"{where}.source_aliases.{source}"
+            labels = tuple(_text_list(values, location))
+            for alias in labels:
+                register(source, alias, name, location)
+            scoped_aliases.append((source, labels))
         steps = spec["normalise"]
         if not isinstance(steps, list):
             _refuse(f"{where}.normalise must be a list")
@@ -208,7 +229,7 @@ def _fields(value: Any, tables: set[str]) -> tuple[FieldRule, ...]:
         compare = _choice(spec["compare"], COMPARES, COMPARES_WITH_ARG, f"{where}.compare")
         fmt = _choice(spec["format"], PLAIN_FORMATS, FORMATS_WITH_ARG, f"{where}.format") if "format" in spec else None
         evidence = _bool(spec["evidence_required"], f"{where}.evidence_required") if "evidence_required" in spec else False
-        rules.append(FieldRule(name, tuple(aliases), normalise, compare, fmt, evidence))
+        rules.append(FieldRule(name, tuple(aliases), normalise, compare, fmt, evidence, tuple(scoped_aliases)))
     return tuple(rules)
 
 

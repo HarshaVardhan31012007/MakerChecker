@@ -32,6 +32,16 @@ def test_root_hash_follows_the_documented_formula(tmp_path):
     assert corelock.root_hash("pkg", tmp_path) == "sha256:" + expected.hexdigest()
 
 
+def test_checkout_line_endings_do_not_change_text_fingerprints(tmp_path):
+    source = tmp_path / "frozen.py"
+    source.write_bytes(b"a = 1\r\nb = 2\r\n")
+    windows_hash = corelock.root_hash(source.name, tmp_path)
+    source.write_bytes(b"a = 1\nb = 2\n")
+    assert corelock.root_hash(source.name, tmp_path) == windows_hash
+    source.write_bytes(b"a = 2\nb = 2\n")
+    assert corelock.root_hash(source.name, tmp_path) != windows_hash
+
+
 def test_one_byte_change_in_a_frozen_file_fails_the_check(tmp_path):
     repo = tmp_path / "repo"
     for part in ("code/src/mcv", "code/contracts"):

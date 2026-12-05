@@ -106,14 +106,14 @@ def from_checkout():
     report = loaded["selftest"].run()
     if lock is False or attr(lock, "ok", True) is False or attr(report, "ok", report) is not True:
         raise Unavailable("Core lock or known-answer self-test failed")
-    lock_file = ROOT / "code" / "core.lock"
-    if not lock_file.is_file():
-        raise Unavailable("Core lock file is pending")
+    engine_hash = attr(lock, "engine_hash")
+    if not engine_hash:
+        raise Unavailable("The verified Core lock did not provide an engine fingerprint")
     classifier = optional_module("mcv.rules.direction")
     ports = Ports(loaded["adapters"].load_inputs, loaded["adapters"].load_header,
                   loaded["loader"].load_strict, loaded["schema"].parse, loaded["fingerprint"].ruleset_hash,
                   loaded["engine"].validate, loaded["authz"].authorize, loaded["authz"].check_duty,
-                  hashlib.sha256(lock_file.read_bytes()).hexdigest(), getattr(classifier, "classify", None),
+                  engine_hash, getattr(classifier, "classify", None),
                   exception_type(loaded["adapters"], "InputRejected"), exception_type(loaded["authz"], "Refused"))
     db_path = Path(os.environ.get("MCV_DATA_DIR", ROOT / "handoff-local")) / "mcv.sqlite3"
     configured_input = os.environ.get("MCV_INPUT_DIR")

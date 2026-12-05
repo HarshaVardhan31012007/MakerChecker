@@ -49,8 +49,9 @@ def doc(line=1, rid="REQ-1", ref=None, sha=SHA):
     return EvidenceRow(rid, str(line), ref or f"DOC-{rid}-{line}", sha)
 
 
-def run(requests=(), events=(), evidence=(), documents=(), ruleset=RULESET):
-    return validate(Inputs(tuple(requests), tuple(events), tuple(evidence), "", tuple(documents)), ruleset)
+def run(requests=(), events=(), evidence=(), documents=None, ruleset=RULESET):
+    checked = None if documents is None else tuple(documents)
+    return validate(Inputs(tuple(requests), tuple(events), tuple(evidence), "", checked), ruleset)
 
 
 def one(**kw):

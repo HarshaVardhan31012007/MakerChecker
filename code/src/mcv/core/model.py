@@ -88,9 +88,8 @@ class Inputs:
     change_events: tuple[ChangeEvent, ...]
     evidence: tuple[EvidenceRow, ...]
     input_fingerprint: str = ""
-    # Optional: fingerprints of the evidence documents actually read. When given, a register
-    # entry whose document is absent or differs is EVIDENCE_MISSING ("altered").
-    documents: tuple[DocumentFile, ...] = ()
+    # None means files were not checked. An empty tuple means none of the referenced files were found.
+    documents: tuple[DocumentFile, ...] | None = None
 
 
 # --- ruleset ---------------------------------------------------------------------------------
@@ -114,6 +113,7 @@ class FieldRule:
     compare: Step
     format: Step | None = None
     evidence_required: bool = False
+    source_aliases: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True)
