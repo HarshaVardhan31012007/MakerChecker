@@ -124,3 +124,5 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .paper small{font:500 .66rem var(--mono);letter-spacing:.12em;color:var(--muted)}
 .paper i{background:var(--rule)}
 .paper.back{background:var(--teal-wash)}
+.seal{background:var(--ink);color:var(--paper);border-radius:2px;font:500 .82rem var(--sans);box-shadow:0 8px 20px -6px rgba(27,43,44,.4)}
+.seal svg{color:var(--amber-wash)}
