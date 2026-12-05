@@ -15,8 +15,10 @@ from typing import Any
 from mcv.adapters.columnar import read_avro, read_parquet
 from mcv.adapters.delimited import read_delimited
 from mcv.adapters.errors import InputRejected
+from mcv.adapters.excel import read_excel
 from mcv.adapters.fixed_width import read_fixed_width
 from mcv.adapters.json_reader import read_json, read_jsonl
+from mcv.adapters.layouts import demap_paired_table, demap_wide_table
 from mcv.adapters.limits import DEFAULT_LIMITS, ReaderLimits, read_bytes_limited
 from mcv.adapters.markdown import read_markdown_table
 from mcv.adapters.models import (
@@ -49,10 +51,22 @@ _EXT_TO_FORMAT: dict[str, str] = {
     ".dat": "fixed_width",
     ".parquet": "parquet",
     ".avro": "avro",
+    ".xlsx": "xlsx",
 }
 
 _SUPPORTED_FORMATS = frozenset(
-    {"markdown", "csv", "tsv", "json", "jsonl", "xml", "fixed_width", "parquet", "avro"}
+    {
+        "markdown",
+        "csv",
+        "tsv",
+        "json",
+        "jsonl",
+        "xml",
+        "fixed_width",
+        "parquet",
+        "avro",
+        "xlsx",
+    }
 )
 
 
@@ -197,18 +211,18 @@ def validate_table_against_source(
                 )
 
 
-def read_source_table(
+def _read_and_normalise_source(
     path: Path | str,
     source_spec: Mapping[str, Any],
     *,
     source_key: str,
     limits: ReaderLimits = DEFAULT_LIMITS,
-) -> tuple[RawTable, bytes]:
-    """Read a single source file according to its ruleset spec and validate columns."""
+) -> tuple[RawTable, bytes, Mapping[str, Any]]:
+    """Read a source file, demap wide/paired layouts if configured, and validate columns."""
     layout = str(source_spec.get("layout", "long")).strip().lower()
-    if layout != "long":
+    if layout not in {"long", "wide", "paired"}:
         raise InputRejected(
-            f"Unsupported layout {layout!r} for source {source_key!r} (Phase 1 supports 'long' only)",
+            f"Unsupported layout {layout!r} for source {source_key!r}",
             source=source_key,
             reason="unsupported_layout",
         )
@@ -295,6 +309,15 @@ def read_source_table(
         table = read_parquet(file_path, limits=limits, source_name=file_path.name)
     elif fmt == "avro":
         table = read_avro(file_path, limits=limits, source_name=file_path.name)
+    elif fmt == "xlsx":
+        sheet_name = source_spec.get("sheet_name")
+        excel_res = read_excel(
+            file_path,
+            sheet_name=str(sheet_name) if sheet_name else None,
+            limits=limits,
+            source_name=file_path.name,
+        )
+        table = excel_res.table
     else:  # pragma: no cover - guarded by _resolve_format
         raise InputRejected(
             f"Unsupported format {fmt!r}",
@@ -302,7 +325,31 @@ def read_source_table(
             reason="unsupported_format",
         )
 
-    validate_table_against_source(table, source_spec, source_key=source_key)
+    effective_spec: Mapping[str, Any] = source_spec
+    if layout == "wide":
+        table, effective_spec = demap_wide_table(
+            table, source_spec, source_key=source_key, limits=limits
+        )
+    elif layout == "paired":
+        table, effective_spec = demap_paired_table(
+            table, source_spec, source_key=source_key, limits=limits
+        )
+
+    validate_table_against_source(table, effective_spec, source_key=source_key)
+    return table, raw_bytes, effective_spec
+
+
+def read_source_table(
+    path: Path | str,
+    source_spec: Mapping[str, Any],
+    *,
+    source_key: str,
+    limits: ReaderLimits = DEFAULT_LIMITS,
+) -> tuple[RawTable, bytes]:
+    """Read a single source file according to its ruleset spec and validate columns."""
+    table, raw_bytes, _ = _read_and_normalise_source(
+        path, source_spec, source_key=source_key, limits=limits
+    )
     return table, raw_bytes
 
 
@@ -498,6 +545,7 @@ def load_inputs(
 
     raw_by_source: dict[str, bytes] = {}
     tables: dict[str, RawTable] = {}
+    effective_specs: dict[str, Mapping[str, Any]] = {}
 
     for key in ("request", "change_log", "evidence"):
         spec = sources.get(key)
@@ -508,14 +556,17 @@ def load_inputs(
                 reason="missing_source_config",
             )
         path = _resolve_source_path(data_dir, key, spec)
-        table, raw_bytes = read_source_table(path, spec, source_key=key, limits=limits)
+        table, raw_bytes, eff_spec = _read_and_normalise_source(
+            path, spec, source_key=key, limits=limits
+        )
         tables[key] = table
         raw_by_source[key] = raw_bytes
+        effective_specs[key] = eff_spec
 
     return Inputs(
-        requests=_map_requests(tables["request"], sources["request"]),
-        change_events=_map_change_events(tables["change_log"], sources["change_log"]),
-        evidence=_map_evidence(tables["evidence"], sources["evidence"]),
+        requests=_map_requests(tables["request"], effective_specs["request"]),
+        change_events=_map_change_events(tables["change_log"], effective_specs["change_log"]),
+        evidence=_map_evidence(tables["evidence"], effective_specs["evidence"]),
         input_fingerprint=_compute_fingerprint(raw_by_source),
     )
 
