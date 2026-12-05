@@ -41,16 +41,16 @@ Every finding states the expected and actual values (raw and normalised), the so
 - anything that could loosen a result needs a second person who isn't the author.
 
 ## Architecture
-Diagram and NFR map: [`artifacts/arch/`](artifacts/arch/), with page 1 as a PNG and the full three-page PDF.
+Diagrams and NFR map: [`artifacts/arch/`](artifacts/arch/). Four line diagrams drawn from the code (system map, validation and decision path, rule changes, start-up and integrity), page 1 as a PNG, and the NFR matrix with the invariants.
 
 One container, one process, one SQLite database, fully offline. The layers only call downward:
 
-- **Front ends:** web pages and the CLI. Presentation only.
+- **Front ends:** the workbench page served at `/`, the optional React frontend in `frontend/` (run separately, not in the image) and the CLI. Presentation only.
 - **Application service** (`mcv.app`): the single door. One `authorize` call denies by default, and separation of duty is checked by staff ID.
 - **Rule lifecycle** (`mcv.rules`): a strict YAML loader, schema v1, fingerprints, proposals, Rule Replay and the stricter-or-looser table.
 - **Constant core** (`mcv.core`): pure Python using only the standard library. No clock, network or files; a test enforces this. Same inputs, rules and engine give byte-identical results.
-- **Store** (`mcv.store`): SQLite in WAL mode with append-only tables and an HMAC-chained audit log.
-- **Adapters** (`mcv.adapters`): strict readers for markdown, CSV/TSV, JSON/JSONL, XML and fixed-width files.
+- **Store** (`mcv.store`): one SQLite file with append-only tables, every record encrypted with AES-256-GCM, and an HMAC-chained audit log.
+- **Adapters** (`mcv.adapters`): strict readers for markdown, CSV/TSV, JSON/JSONL, XML, Excel and fixed-width files.
 
 Every result carries `engine_hash`, `ruleset_hash` and `input_hash`. A decision binds to the exact `result_hash` the Checker saw, and `replay <run_id>` reproduces any past result.
 
