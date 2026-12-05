@@ -2,6 +2,9 @@
 
 import base64
 import json
+import logging
+import hashlib
+import re
 from dataclasses import asdict, is_dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,9 +16,11 @@ import sqlite3
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.routing import APIRoute
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field
 
 from mcv.app.accounts import authenticate, workspace_for
+from mcv.app.audit_alerts import recent_failures, report_failure
 from mcv.app.authz import Actor, Refused as AuthzRefused
 from mcv.app.masking import mask
 from mcv.app.views import masked_case
@@ -23,8 +28,10 @@ from mcv.app.service import CONFIG, Refused, Unavailable, ValidationIncomplete, 
 from mcv.store import IntegrityError
 from mcv.api import ui
 from mcv.app.address import AddressReviews
+from mcv.app import batch_replay
 from mcv.app.batches import BatchReviews
 from mcv.api.access import TTL as SESSION_TTL_SECONDS, end_session, session_actor, start_session
+from mcv.api.access import workspace_data_directory
 from mcv.api.uploads import read_documents
 
 
@@ -32,7 +39,9 @@ SESSION_COOKIE = "mcv_session"
 
 
 def resolve_actor(request: Request) -> Actor | None:
-    return session_actor(request, request.cookies.get(SESSION_COOKIE))
+    if not hasattr(request.state, "authenticated_actor"):
+        request.state.authenticated_actor = session_actor(request, request.cookies.get(SESSION_COOKIE))
+    return request.state.authenticated_actor
 
 
 def require_actor(request: Request) -> Actor:
@@ -109,11 +118,13 @@ class RejectBody(BaseModel):
 
 
 class SuggestAliasBody(BaseModel):
+    comparison: str | None = Field(default=None, min_length=1, max_length=128)
     label: str = Field(..., min_length=1, max_length=128)
     source: str | None = Field(default=None)
 
 
 class ProposeAliasBody(BaseModel):
+    comparison: str | None = Field(default=None, min_length=1, max_length=128)
     label: str = Field(..., min_length=1, max_length=128)
     field: str = Field(..., min_length=1, max_length=128)
     base_hash: str = Field(..., min_length=1)
@@ -131,12 +142,49 @@ class TokenBody(BaseModel):
     minutes: int = Field(default=60, ge=1, le=1440)
 
 
+def _audit_checker_request(request, actor, operation, status):
+    # Route names come from the application. Never store URLs, headers, bodies or query strings.
+    resource = {}
+    for name, value in request.path_params.items():
+        text = str(value)
+        if re.fullmatch(r"REQ-[0-9]{1,16}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|expected|actual|proof|[0-9]{1,6}", text):
+            resource[name] = text
+        else:
+            resource[name] = "sha256:" + hashlib.sha256(text.encode()).hexdigest()
+    try:
+        service = require_service(request)
+        with service.store.transaction(write=True) as ledger:
+            ledger.append("checker_access", actor.staff_id, {
+                "operation": operation, "resource": resource, "status": status})
+    except (HTTPException, IntegrityError, sqlite3.DatabaseError, OSError):
+        report_failure(workspace_data_directory(request), actor.staff_id,
+                       f"Checker audit write failed for {operation} (HTTP {status})")
+        if status < 400:
+            raise HTTPException(503, "Checker audit unavailable. Check the recorded state before retrying.")
+
+
 class _SecurityHeadersRoute(APIRoute):
     def get_route_handler(self):
         original = super().get_route_handler()
 
         async def secured(request: Request) -> Response:
-            response = await original(request)
+            # Session events already have dedicated records. Exclude background status polling.
+            track = self.path.startswith("/api/") and not self.path.startswith("/api/auth/") and self.path not in {
+                "/api/state", "/api/updates", "/api/preview"}
+            actor = await run_in_threadpool(resolve_actor, request) if track else None
+            status = 500
+            try:
+                response = await original(request)
+                status = response.status_code
+            except HTTPException as error:
+                status = error.status_code
+                raise
+            except RequestValidationError:
+                status = 422
+                raise
+            finally:
+                if actor and workspace_for(actor) == "checker":
+                    await run_in_threadpool(_audit_checker_request, request, actor, self.name, status)
             response.headers.setdefault("X-Content-Type-Options", "nosniff")
             response.headers.setdefault("X-Frame-Options", "DENY")
             response.headers.setdefault("Referrer-Policy", "no-referrer")
@@ -172,19 +220,22 @@ def sign_in_page(role: str):
 
 @router.get("/workspace/{role}/{page}", response_class=HTMLResponse, include_in_schema=False)
 def workspace_page(request: Request, role: str, page: str):
-    if role not in ui.PAGES or page not in ui.PAGES[role]:
+    old_case_review = role == "checker" and page == "source-review"
+    if not old_case_review and (role not in ui.PAGES or page not in ui.PAGES[role]):
         raise HTTPException(404)
     if not resolve_actor(request):
         return RedirectResponse("/signin/" + role, 303)
     actor = require_workspace(request, role)
-    if role == "checker" and page == "review" and request.query_params.get("case"):
-        return RedirectResponse("/workspace/checker/source-review?case=" + quote(request.query_params["case"], safe=""), 303)
+    if old_case_review or (role == "checker" and page == "review" and "case" in request.query_params):
+        batch = request.query_params.get("batch")
+        return RedirectResponse(ui.home("checker") + ("?batch=" + quote(batch, safe="") if batch else ""), 303)
     return ui.workspace(actor, role, page)
 
 
 @router.get("/assets/{name}", include_in_schema=False)
 def workspace_asset(name: str):
     types = {"workspace.css": "text/css", "workspace.js": "text/javascript", "batch.js": "text/javascript",
+             "checker-analytics.js": "text/javascript",
              "source_request.csv": "text/csv", "actual_results.csv": "text/csv"}
     if name not in types:
         raise HTTPException(404)
@@ -193,6 +244,14 @@ def workspace_asset(name: str):
 
 class ReviewDecision(BaseModel):
     status: Literal["Approved", "Needs correction"]
+    note: str = Field(default="", max_length=600)
+
+
+class BatchCaseDecision(BaseModel):
+    request_id: str
+    customer_id: str
+    comparison_id: str
+    choice: Literal["Approve", "Investigate"]
     note: str = Field(default="", max_length=600)
 
 
@@ -216,12 +275,30 @@ def batch_queue(request: Request):
         _raise_mapped(error)
 
 
+@router.get("/api/batch-replay")
+def batch_replay_report(request: Request):
+    require_workspace(request, "checker", "admin")
+    try:
+        return batch_replay.latest(require_service(request))
+    except Exception as error:
+        _raise_mapped(error)
+
+
 @router.post("/api/batches/preview")
 async def preview_batch(request: Request):
     require_workspace(request, "maker")
     _, files = await read_documents(request, batch=True)
     try:
         return await run_in_threadpool(BatchReviews.inspect_files, files)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.post("/api/batches/{key}/open")
+def open_checker_batch(key: str, request: Request):
+    actor = require_workspace(request, "checker")
+    try:
+        return BatchReviews(require_service(request)).review(actor.staff_id, "checker", key)
     except Exception as error:
         _raise_mapped(error)
 
@@ -246,9 +323,15 @@ def batch_review(key: str, request: Request):
 
 @router.post("/api/batches/{key}/decision")
 def batch_decision(key: str, body: ReviewDecision, request: Request):
+    require_workspace(request, "checker")
+    raise HTTPException(409, "PASS cases are approved automatically. Open Review a batch to decide each exception.")
+
+
+@router.post("/api/batches/{key}/case-decisions")
+def batch_case_decision(key: str, body: BatchCaseDecision, request: Request):
     actor = require_workspace(request, "checker")
     try:
-        return BatchReviews(require_service(request)).decide(actor.staff_id, key, body.status, body.note)
+        return BatchReviews(require_service(request)).decide_case(actor.staff_id, key, **body.model_dump())
     except Exception as error:
         _raise_mapped(error)
 
@@ -437,10 +520,10 @@ def maker_analytics(request: Request):
 
 
 @router.get("/api/analytics/checker")
-def checker_analytics(request: Request):
+def checker_analytics(request: Request, scope: Literal["source", "batches"] = "source"):
     actor = require_workspace(request, "checker")
     try:
-        return require_service(request).checker_analytics(actor)
+        return require_service(request).checker_analytics(actor, batches_only=scope == "batches")
     except Exception as error:
         _raise_mapped(error)
 
@@ -591,11 +674,40 @@ def export_results(request: Request):
 @router.get("/api/verify")
 def verify_ledger(request: Request):
     actor = require_actor(request)
-    service = require_service(request)
     try:
+        service = getattr(request.app.state, "service", None)
+        if service is None:
+            raise Unavailable("Audit verification service unavailable")
         return service.verify(actor)
-    except Exception as error:
+    except (Refused, AuthzRefused, PermissionError) as error:
         _raise_mapped(error)
+    except Exception as error:
+        if isinstance(error, IntegrityError):
+            reason = str(error)
+        elif isinstance(error, Unavailable):
+            reason = "Audit verification service unavailable"
+        elif isinstance(error, (sqlite3.DatabaseError, OSError)):
+            reason = "Audit storage could not be read"
+        else:
+            reason = "Unexpected error during audit verification"
+            logging.getLogger(__name__).exception(reason)
+        try:
+            report_failure(workspace_data_directory(request), actor.staff_id, reason)
+        except (OSError, sqlite3.Error):
+            logging.getLogger(__name__).exception("Could not save the Admin audit alert for %s", actor.staff_id)
+            message = "The Admin alert could not be saved. Contact your Admin."
+        else:
+            message = "The failure was reported to Admin."
+        raise HTTPException(503 if isinstance(error, Unavailable) else 500, detail=message) from error
+
+
+@router.get("/api/audit/alerts")
+def audit_alerts(request: Request):
+    require_workspace(request, "admin")
+    try:
+        return {"alerts": recent_failures(workspace_data_directory(request))}
+    except (sqlite3.Error, OSError) as error:
+        raise HTTPException(503, "Audit alerts could not be loaded.") from error
 
 
 @router.get("/api/rules/inbox")
@@ -610,10 +722,10 @@ def get_inbox_ruleset(request: Request):
 
 
 @router.get("/api/audit")
-def audit_activity(request: Request):
+def audit_activity(request: Request, before: int | None = None):
     actor = require_actor(request)
     try:
-        return {"events": require_service(request).audit_activity(actor)}
+        return {"events": require_service(request).audit_activity(actor, before)}
     except Exception as error:
         _raise_mapped(error)
 
@@ -759,7 +871,7 @@ def suggest_alias(body: SuggestAliasBody, request: Request):
             require_workspace(request, "checker")
             startup = service.startup()
             if startup.get("active_ruleset"):
-                return {"mode": "live", "can_propose": True, **service.suggest_alias(actor, body.label, source)}
+                return {"mode": "live", "can_propose": True, **service.suggest_alias(actor, body.label, source, body.comparison)}
         except Exception as error:
             _raise_mapped(error)
     try:
@@ -774,7 +886,7 @@ def propose_alias(body: ProposeAliasBody, request: Request):
     service = require_service(request)
     source = body.source.strip() if isinstance(body.source, str) and body.source.strip() else None
     try:
-        return service.propose_alias(actor, body.label, body.field, body.base_hash, source)
+        return service.propose_alias(actor, body.label, body.field, body.base_hash, source, body.comparison)
     except Exception as error:
         _raise_mapped(error)
 

@@ -3,6 +3,7 @@
 from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
 import os
+import base64
 import json
 from pathlib import Path
 import secrets
@@ -12,6 +13,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from mcv.api.main import create_app, readiness
+from mcv.app import batch_replay
+from mcv.app.batches import BatchReviews
 from mcv.app.accounts import sign_in
 from mcv.app.cases import unknown_audit_labels
 from mcv.app.intake import read_snapshot
@@ -84,9 +87,8 @@ def exercise_live_alias():
         propose(suggestions)
     current = service.suggest_case_aliases(author, "REQ-1001")
 
-    generated, = [p for p in service.list_proposals(reviewer) if p["status"] == "pending"]
+    assert not any(p["status"] == "pending" for p in service.list_proposals(reviewer))
     proposal = propose(current)
-    assert proposal["proposal_id"] == generated["proposal_id"]
     assert proposal["status"] == "UNAPPROVED RULESET"
     replay = service.replay_proposal(reviewer, proposal["proposal_id"])
     assert replay["alias_suggestion"]["case_origin"] == {
@@ -252,101 +254,112 @@ def test_session_expires_after_eight_hours(live_environment, monkeypatch):
         assert client.get("/api/proposals").status_code == 401
 
 
-def test_validation_auto_replay_inbox_to_approval_across_restart(live_environment, monkeypatch):
+def replay_service(rules=None):
+    service = from_checkout()
+    admins = [sign_in(name, os.environ["DEMO_PASSWORD"]) for name in ("admin1", "admin2", "admin3")]
+    baseline = service.import_baseline(admins[0], rules or (CONFIG / "ruleset.yaml").read_text("utf-8-sig"))
+    for admin in admins[1:]:
+        service.approve_proposal(admin, baseline)
+    return service, admins[0]
+
+
+def replay_batch(service, name, rows):
+    def upload(side, lines):
+        content = "\n".join(lines).encode()
+        return {"name": side+".csv", "purpose": side, "content": base64.b64encode(content).decode()}
+    files = [upload("source_request", ["request_id,field,requested_value"] + [f"{rid},{fld},{a}" for rid,fld,_,a,_ in rows]),
+             upload("actual_results", ["request_id,field,actual_value"] + [f"{rid},{fld},{b}" for rid,_,fld,_,b in rows])]
+    return BatchReviews(service).submit("NAC800", name, files)
+
+
+def test_batch_alias_replay_gate_and_publication(live_environment, monkeypatch):
+    service, admin = replay_service()
+    rows = [(str(i), "ACH Hold", "ACH Holdd", "Y", "Y" if i else "N") for i in range(10)]
+    original = replay_batch(service, "ten", rows)
+    replay_batch(service, "duplicate observations", rows)
+    batch_replay.refresh(service)
+    rule, = batch_replay.latest(service)["candidates"]
+    assert (rule["resolved"], rule["relevant"], rule["regressions"], rule["status"]) == (9, 10, 0, "Withheld")
+    assert not any(p["status"] == "pending" for p in service.list_proposals(admin))
+    replay_batch(service, "one more", [("10", "ACH Hold", "ACH Holdd", "N", "N")])
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(lambda _: batch_replay.refresh(service), range(2)))
+    pending, = [p for p in service.list_proposals(admin) if p["status"] == "pending"]
+    pid = pending["proposal_id"]
+    assert pending["review_group"] == "pending" and pending["title"] == "Map “ACH Holdd” to ach_hold in actual results"
+    replay = service.replay_proposal(admin, pid)["batch_replay"]
+    assert replay["ranking"]["selected_field"] == "ach_hold"
+    assert replay["ranking"]["candidates"][0]["score"] >= 0.38
+    assert (replay["resolved"], replay["relevant"], replay["cases"], replay["regressions"]) == (10, 11, 21, 0)
+    assert any(f["finding"] == "Still an exception" and f["request_id"] == "0" for f in replay["findings"])
+    assert any("Alias proposed" in e["message"] for e in service.updates(admin, "admin"))
     monkeypatch.setenv("SESSION_SECRET", secrets.token_hex(32))
-    service = from_checkout()
-    password = os.environ["DEMO_PASSWORD"]
-    admins = [sign_in(name, password) for name in ("admin1", "admin2", "admin3")]
-    baseline = service.import_baseline(admins[0], (CONFIG / "ruleset.yaml").read_text("utf-8-sig"))
-    for admin in admins[1:]:
-        service.approve_proposal(admin, baseline)
-    maker = sign_in("maker1", password)
-    # Control when snapshots become archived in this test.
-    monkeypatch.setattr(type(service), "refresh_sources", lambda self: None)
-    audit = service.input_dir / "actual-changes-done.md"
-    original = audit.read_text("utf-8-sig")
-    audit.write_text(original.replace("| Setl Rt |", "| Settlement Rtg |", 1), encoding="utf-8")
-    service.submit(maker, "REQ-1001", "archive-one-case")
-    old, = [p for p in service.list_proposals(admins[0]) if p["status"] == "pending"]
-    audit.write_text(audit.read_text("utf-8") + "\n", encoding="utf-8")
-    with ThreadPoolExecutor(max_workers=2) as workers:
-        runs = list(workers.map(lambda _: service.run_all(maker), range(2)))
-    assert all(r["results"][0]["verdict"] == "EXCEPTION" for r in runs)
-
     with TestClient(create_app()) as client:
-        def login(name):
-            assert client.post("/api/auth/login", json={"username": name, "password": password}).status_code == 200
-
-        login("admin1")
-        inbox = client.get("/api/proposals").json()["proposals"]
-        pending, = [p for p in inbox if p["status"] == "pending"]
-        assert any("Rule Replay is ready" in event["message"] for event in client.get("/api/updates").json()["updates"])
-        assert len(inbox) == 3  # Baseline, superseded preview and one pending proposal.
-        old_path = "/api/proposals/" + old["proposal_id"]
-        assert client.get(old_path).json()["status"] == "rule_superseded"
-        assert client.post(old_path + "/approve").status_code == 403
-        path = "/api/proposals/" + pending["proposal_id"]
-        replay = client.get(path).json()
-        assert replay["author"] == "system:validation-rules"
-        assert replay["alias_suggestion"]["recommended_field"] == "settlement_routing"
-        g = replay["generation"]
-        assert (g["current_cases"], g["archived_cases"], g["archived_snapshots"]) == (5, 1, 1)
-        assert [(d["request_id"], d["before"], d["after"], "saved_snapshot" in d) for d in replay["diff"]] == [
-            ("REQ-1001", "EXCEPTION", "PASS", False), ("REQ-1001", "EXCEPTION", "PASS", True)]
-        login("maker1")
-        assert client.post(path + "/approve").status_code == 403
-        assert client.post("/api/cases/run-all").json()["results"][0]["verdict"] == "EXCEPTION"
-        login("admin2")
-        assert client.post(path + "/approve").json()["status"] == "published"
-        assert client.post("/api/cases/run-all").json()["results"][0]["verdict"] == "PASS"
-        assert len(client.get("/api/proposals").json()["proposals"]) == 3
-        assert client.get("/api/verify").json()["ok"]
+        def login(user, role):
+            assert client.post("/api/auth/login", json={"username":user,"workspace":role,"password":os.environ["DEMO_PASSWORD"]}).is_success
+        login("maker1", "maker")
+        assert client.get("/api/batch-replay").status_code == 403
+        login("checker1","checker")
+        assert client.get("/api/batch-replay").json()["candidates"][0]["proposal_id"] == pid
+        assert client.post("/api/proposals/"+pid+"/approve").status_code == 403
+        login("admin1","admin")
+        assert client.post("/api/proposals/"+pid+"/approve").json()["status"] == "published"
+    assert replay_batch(service, "after publication", [("new", "ACH Hold", "ACH Holdd", "Y", "Y")])["status"] == "Approved"
+    view = BatchReviews(service).review("checker", "checker", original["id"])
+    assert all(c["verdict"] == "EXCEPTION" for c in view["comparison"]["cases"])
 
 
-@pytest.mark.parametrize("kind", ["zero_pad", "code_table_entry"])
-def test_validation_drafts_numeric_and_code_rules_and_respects_rejection(live_environment, kind):
-    service = from_checkout()
-    admins = [sign_in(name, os.environ["DEMO_PASSWORD"]) for name in ("admin1", "admin2", "admin3")]
-    rules = (CONFIG / "ruleset.yaml").read_text("utf-8-sig")
-    if kind == "zero_pad":
-        rules = rules.replace("      - zero_pad: 9", "")
-    else:
-        audit = service.input_dir / "actual-changes-done.md"
-        audit.write_text(audit.read_text("utf-8-sig").replace("| 03 | 01 |", "| 03 | 77 |", 2), encoding="utf-8")
-        requests = service.input_dir / "source-request.md"
-        requests.write_text(requests.read_text("utf-8-sig").replace("| Email | Mail |", "| Email | Courier |", 2),
-                            encoding="utf-8")
-    baseline = service.import_baseline(admins[0], rules)
-    for admin in admins[1:]:
-        service.approve_proposal(admin, baseline)
-    service.refresh_sources()
-    proposal, = [p for p in service.list_proposals(admins[0]) if p["status"] == "pending"]
-    replay = service.replay_proposal(admins[0], proposal["proposal_id"])
-    assert replay["generation"]["kind"] == kind
-    assert "REQ-1001" in replay["generation"]["case_ids"]
-    assert any(d["request_id"] == "REQ-1001" and d["after"] == "PASS" for d in replay["diff"])
-    service.reject_proposal(admins[0], proposal["proposal_id"], "Keep the existing rule")
-    service.run_all(admins[0])
-    assert len(service.list_proposals(admins[0])) == 2
+@pytest.mark.parametrize("spelling", ["ACH Holdd", "ach hold"])
+def test_batch_replay_detects_regression_and_blocks_stale_approval(live_environment, spelling):
+    service, admin = replay_service()
+    rows = [(str(i), "ACH Hold", spelling, "Y", "Y") for i in range(3)]
+    replay_batch(service,"good",rows)
+    batch_replay.refresh(service)
+    pending, = [p for p in service.list_proposals(admin) if p["status"] == "pending"]
+    # This spelling also has an independent meaning in an older style of file.
+    replay_batch(service,"control",[("control", spelling, spelling, "Y", "Y")])
+    assert next(p for p in service.list_proposals(admin) if p["proposal_id"] == pending["proposal_id"])["review_group"] == "stale"
+    with pytest.raises(ValueError, match="automatic replay"):
+        service.approve_proposal(admin,pending["proposal_id"])
+    batch_replay.refresh(service)
+    rule, = batch_replay.latest(service)["candidates"]
+    assert (rule["resolved"], rule["relevant"], rule["regressions"], rule["status"]) == (3,3,1,"Withheld")
+    assert service.replay_proposal(admin,pending["proposal_id"])["status"] == "rule_superseded"
+    assert not any(p["status"] == "pending" for p in service.list_proposals(admin))
 
 
-def test_conflicting_archived_code_meaning_blocks_automatic_proposal(live_environment):
-    service = from_checkout()
-    admins = [sign_in(name, os.environ["DEMO_PASSWORD"]) for name in ("admin1", "admin2", "admin3")]
-    baseline = service.import_baseline(admins[0], (CONFIG / "ruleset.yaml").read_text("utf-8-sig"))
-    for admin in admins[1:]:
-        service.approve_proposal(admin, baseline)
-    audit = service.input_dir / "actual-changes-done.md"
-    audit.write_text(audit.read_text("utf-8-sig").replace("| 03 | 01 |", "| 03 | 77 |", 1), encoding="utf-8")
-    requests = service.input_dir / "source-request.md"
-    original = requests.read_text("utf-8-sig")
-    requests.write_text(original.replace("| Email | Mail |", "| Email | Courier |", 1), encoding="utf-8")
-    service.run_all(admins[0])
-    old, = [p for p in service.list_proposals(admins[0]) if p["status"] == "pending"]
-    requests.write_text(original.replace("| Email | Mail |", "| Email | Pickup |", 1), encoding="utf-8")
-    service.run_all(admins[0])
-    assert service.replay_proposal(admins[0], old["proposal_id"])["status"] == "rule_superseded"
-    assert not any(p["status"] == "pending" for p in service.list_proposals(admins[0]))
+def test_replay_reviews_seeded_findings_and_keeps_missing_evidence(live_environment):
+    service, admin = replay_service()
+    files = []
+    for purpose in ("source_request", "actual_results"):
+        name = purpose + ".csv"
+        content = (ROOT / "code" / "src" / "mcv" / "api" / "assets" / name).read_bytes()
+        files.append({"name": name, "purpose": purpose, "content": base64.b64encode(content).decode()})
+    BatchReviews(service).submit("maker", "seeds", files)
+    batch_replay.refresh(service)
+    report = batch_replay.latest(service)
+    assert (report["cases"], report["exceptions"]) == (5, 4)
+    assert {"Missing or invalid evidence","Missing result","Unrequested result","Value differs"} <= report["reasons"].keys()
+    assert not report["candidates"]
+    assert not any(p["status"] == "pending" for p in service.list_proposals(admin))
+
+
+def test_batch_replay_numeric_rule_and_persistent_rejection(live_environment):
+    rules = (CONFIG / "ruleset.yaml").read_text("utf-8-sig").replace("compare: exact\n\n  ach_hold:",
+        "compare: exact\n\n  branch_id:\n    aliases: [Branch]\n    normalise: []\n    compare: exact\n    format: {length: 4}\n\n  ach_hold:")
+    service, admin = replay_service(rules)
+    rows = [(str(i),"Branch","Branch","0012","12") for i in range(3)]
+    replay_batch(service,"first",rows[:1])
+    batch_replay.refresh(service)
+    assert batch_replay.latest(service)["candidates"][0]["status"] == "Withheld"
+    replay_batch(service,"next",rows[1:])
+    batch_replay.refresh(service)
+    rule, = batch_replay.latest(service)["candidates"]
+    assert rule["kind"] == "Leading zeros" and rule["status"] == "Sent to Admin"
+    service.reject_proposal(admin, rule["proposal_id"], "Leading zeros are significant")
+    replay_batch(service,"more",[("new","Branch","Branch","0012","12")])
+    batch_replay.refresh(service)
+    assert batch_replay.latest(service)["candidates"][0]["status"] == "Previously rejected"
 
 
 def test_role_scoped_analytics_with_real_core(live_environment):
@@ -503,3 +516,31 @@ def test_cli_accepts_the_selected_run_and_result_fingerprints():
     assert (selected.request_id, selected.label, selected.field, selected.run_id, selected.result_hash) == (
         "REQ-1001", "Settlement Rtg", "settlement_routing", "run", "hash",
     )
+
+
+def test_checker_compares_columns_and_replays_selected_alias(live_environment):
+    service = from_checkout()
+    password = os.environ["DEMO_PASSWORD"]
+    admins = [sign_in(name, password) for name in ("admin1", "admin2", "admin3")]
+    baseline = service.import_baseline(admins[0], (CONFIG / "ruleset.yaml").read_text("utf-8-sig"))
+    for admin in admins[1:]:
+        service.approve_proposal(admin, baseline)
+    with TestClient(create_app(service_factory=lambda: service)) as client:
+        def login(username):
+            assert client.post("/api/auth/login", json={"username": username, "password": password}).is_success
+        login("checker1")
+        query = {"label": "Settlement Method", "comparison": "Delivery Method", "source": "change_log"}
+        ranked = client.post("/api/aliases/suggest", json=query).json()
+        assert 0 < ranked["pair_score"] < 1
+        assert 2 <= len(ranked["candidates"]) <= 3
+        selected = ranked["candidates"][1]["field"]
+        payload = {**query, "base_hash": ranked["base_hash"], "field": selected}
+        assert client.post("/api/aliases/propose", json={**payload, "field": "unranked"}).status_code == 400
+        submitted = client.post("/api/aliases/propose", json=payload).json()
+        path = "/api/proposals/" + submitted["proposal_id"]
+        login("admin2")
+        replay = client.get(path).json()
+        assert replay["status"] == "UNAPPROVED RULESET"
+        assert replay["alias_suggestion"]["selected_field"] == selected
+        assert query["label"] in replay["candidate"]["fields"][selected]["source_aliases"]["change_log"]
+        assert "diff" in replay

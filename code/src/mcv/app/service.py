@@ -12,8 +12,9 @@ import os
 import re
 import secrets
 
-from mcv.app import autodraft
-from mcv.app.analytics import checker_dashboard, current_cases, maker_dashboard
+from mcv.app import batch_replay
+from mcv.app.accounts import workspace_for
+from mcv.app.analytics import batch_review_activity, checker_batch_dashboard, checker_dashboard, current_cases, maker_dashboard
 from mcv.app.cases import case_view, current_run, unknown_audit_labels, verdict
 from mcv.app.decisions import record_decision
 from mcv.app.intake import capture, read_snapshot
@@ -231,7 +232,6 @@ class Service:
         if attachments:
             record["attachments"] = list(attachments)
         run_id = ledger.append("validation", actor_id, record)
-        self._draft_after_validation(ledger, run_id, rules, snapshot, all_results)
         return run_id, results
 
     @staticmethod
@@ -292,12 +292,25 @@ class Service:
         with self.store.transaction(write=True) as ledger:
             ledger.append(action, staff_id(actor) if actor else "anonymous", {})
 
-    def audit_activity(self, actor):
+    def audit_activity(self, actor, before=None):
         with self.store.transaction() as ledger:
             all_staff = attr(actor, "role") == "admin"
             identity = self._actor(ledger, actor, "read_audit_log" if all_staff else "read_own_audit_log")
-            return [{"seq": r["seq"], "at": r["at"], "actor": r["actor"], "action": r["action"]}
-                    for r in reversed(ledger.entries) if all_staff or r["actor"] == identity][:100]
+            events = []
+            for row in reversed(ledger.entries):
+                if (before is not None and row["seq"] >= before) or (not all_staff and row["actor"] != identity):
+                    continue
+                event = {key: row[key] for key in ("seq", "at", "actor", "action")}
+                body = row["body"]
+                if row["action"] == "checker_access":
+                    event.update({key: body[key] for key in ("operation", "resource", "status")})
+                elif row["action"] in {"decision", "decision_refused", "address_checked", "batch_case_decided", "result_opened"}:
+                    event["resource"] = {key: body[key] for key in ("request_id", "run_id", "id", "comparison_id") if key in body}
+                    event["outcome"] = body.get("choice") or body.get("status")
+                events.append(event)
+                if len(events) == 100:
+                    break
+            return events
 
     def published_rules(self, actor):
         with self.store.transaction() as ledger:
@@ -307,33 +320,71 @@ class Service:
 
     def updates(self, actor, workspace):
         with self.store.transaction() as ledger:
-            identity = self._actor(ledger, actor, "list_cases")
-            mine = {e["body"]["request_id"] for e in ledger.events("validation")
-                    if e["body"].get("submitter") == identity}
-            proposals = {e["record_id"] for e in ledger.events("rule_proposed") if e["actor"] == identity}
+            self._actor(ledger, actor, "list_cases")
+            previous = None
             feed = []
-            for event in reversed(ledger.entries):
-                body, action = event["body"], event["action"]
-                case = body.get("request_id")
-                link = {}
-                if action == "ruleset_published":
-                    message = "Approved rules published"
-                elif (workspace == "admin" and attr(actor, "role") == "admin" and action == "rule_proposed"
-                      and body.get("generation") and proposal_state(ledger, event["record_id"])[1] == "pending"):
-                    message = f"Rule Replay is ready for {body['generation']['field']}."
-                    link["proposal_id"] = event["record_id"]
-                elif action == "validation" and body.get("submission_id") and (workspace == "checker" or case in mine):
-                    message = f"{case} submitted for review"
-                elif action == "decision" and (case in mine or event["actor"] == identity):
-                    message = f"{case} · {body['choice']} recorded"
-                elif action in {"rule_rejected", "rule_reviewed"} and body.get("proposal_id") in proposals:
-                    message = "Your proposal was " + ("rejected" if action == "rule_rejected" else "reviewed")
+            for event in ledger.entries:
+                body = event["body"]
+                if event["action"] == "rule_proposed":
+                    alias = body.get("alias_suggestion")
+                    is_alias = alias or (body.get("batch_replay") or {}).get("kind") == "Field alias"
+                    kind = "Alias" if is_alias else "Rule"
+                    message = f"{kind} proposed · {self._proposal_title(body, alias)}"
+                    pid = event["record_id"]
+                elif event["action"] == "ruleset_published":
+                    current = body["raw"]
+                    changes = self._publication_changes(previous, current) if previous is not None else []
+                    pid = body.get("proposal_id")
+                    message = "Ruleset published" if pid else "Ruleset reverted"
+                    if previous is None:
+                        message = "Initial rules published"
+                    if changes:
+                        message += " · " + "; ".join(changes)
+                    elif current.get("ruleset_version"):
+                        message += f" · {current['ruleset_version']}"
+                    previous = current
                 else:
                     continue
+                link = {"proposal_id": pid} if pid and workspace == "admin" else {}
                 feed.append({"at": event["at"], "message": message, **link})
-                if len(feed) == 20:
-                    break
-            return feed
+            return feed[-20:][::-1]
+
+    @staticmethod
+    def _publication_changes(before, after):
+        def aliases(rules):
+            result = set()
+            for field, spec in rules.get("fields", {}).items():
+                labels = spec.get("aliases", [])
+                groups = labels if isinstance(labels, dict) else {"*": labels}
+                for mapping in (groups, spec.get("source_aliases", {})):
+                    for scope, names in mapping.items():
+                        result.update((field, scope, name) for name in names)
+            return result
+
+        messages = []
+        old, new = aliases(before), aliases(after)
+        for verb, items in (("added", new - old), ("removed", old - new)):
+            for field, scope, label in sorted(items):
+                source = "all sources" if scope == "*" else scope
+                messages.append(f"Alias {verb}: {label} → {field} ({source})")
+        old_fields, new_fields = before.get("fields", {}), after.get("fields", {})
+        for field in sorted(old_fields.keys() | new_fields.keys()):
+            if field not in old_fields:
+                messages.append(f"Field rule added: {field}")
+            elif field not in new_fields:
+                messages.append(f"Field rule removed: {field}")
+            else:
+                for key in sorted((old_fields[field].keys() | new_fields[field].keys()) - {"aliases", "source_aliases"}):
+                    if old_fields[field].get(key) != new_fields[field].get(key):
+                        verb = "removed" if key not in new_fields[field] else "added" if key not in old_fields[field] else "changed"
+                        messages.append(f"Rule {verb}: {field}.{key}")
+        for section in ("policies", "code_tables", "sources"):
+            left, right = before.get(section, {}), after.get(section, {})
+            for key in sorted(left.keys() | right.keys()):
+                if left.get(key) != right.get(key):
+                    verb = "removed" if key not in right else "added" if key not in left else "changed"
+                    messages.append(f"Rule {verb}: {section}.{key}")
+        return messages
 
     def submission_documents(self, actor, request_id, run_id, index=None):
         with self.store.transaction() as ledger:
@@ -390,9 +441,13 @@ class Service:
             identity = self._actor(ledger, actor, "list_cases")
             return maker_dashboard(ledger, identity)
 
-    def checker_analytics(self, actor):
+    def checker_analytics(self, actor, *, batches_only=False):
         with self.store.transaction() as ledger:
             identity = self._actor(ledger, actor, "decide")
+            if batches_only:
+                if not getattr(actor, "user", None) or workspace_for(actor) != "checker":
+                    raise Refused("Batch review analytics require a Checker")
+                return checker_batch_dashboard(ledger, identity, datetime.now(timezone.utc).date())
             queue = []
             for request_id, (run, result) in current_cases(ledger).items():
                 view = case_view(ledger, run, result)
@@ -403,7 +458,11 @@ class Service:
                 except Refused:
                     continue
                 queue.append((result, view, run["at"]))
-            return checker_dashboard(queue, datetime.now(timezone.utc))
+            now = datetime.now(timezone.utc)
+            dashboard = checker_dashboard(queue, now)
+            if getattr(actor, "user", None) and workspace_for(actor) == "checker":
+                dashboard["batch_activity"] = batch_review_activity(ledger, identity, now.date())
+            return dashboard
 
     def list_cases(self, actor):
         with self.store.transaction() as ledger:
@@ -548,64 +607,6 @@ class Service:
             comparisons.extend({**change, "saved_snapshot": snapshot_hash} for change in diff_results(old, new))
         return comparisons
 
-    def _draft_after_validation(self, ledger, run_id, active, snapshot, results):
-        previous = ledger.events("rule_proposed")
-        generated = [p for p in previous if p["body"].get("generation")
-                     and proposal_state(ledger, p["record_id"])[1] == "pending"]
-        drafts = list(autodraft.candidates(active["raw"], results))
-        if not drafts and not generated:
-            return
-        current_hash = digest(snapshot)
-        archives = self._archives(ledger, current_hash)
-        coverage = {"current_cases": len(results), "archived_cases": sum(len(ids) for _, ids in archives.values()),
-                    "archived_snapshots": len(archives)}
-        scope = digest([current_hash, {key: sorted(ids) for key, (_, ids) in archives.items()}])
-        for entry in generated:
-            body = entry["body"]
-            if (body["generation"]["scope"] != scope or body["base_hash"] != active["hash"]
-                    or body["engine_hash"] != self.ports.engine_hash):
-                ledger.append("rule_superseded", autodraft.AUTHOR, {"proposal_id": entry["record_id"], "run_id": run_id})
-        if any(verdict(row) not in {"PASS", "EXCEPTION"} for row in results):
-            return
-        for raw, metadata, alias in drafts:
-            try:
-                raw = self.ports.load_strict(json.dumps(raw, ensure_ascii=False), "json")
-                candidate = self.ports.parse(raw)
-                key = self.ports.ruleset_hash(candidate)
-            except ValueError:
-                continue  # The proposed edit must meet the active schema.
-            matches = [p for p in previous if p["body"]["hash"] == key and p["body"]["base_hash"] == active["hash"]]
-            states = [(p, proposal_state(ledger, p["record_id"])[1]) for p in matches]
-            if any(status == "rule_rejected" or
-                   (status == "pending" and p["body"].get("generation")) for p, status in states):
-                continue
-            try:
-                changes = self._replay_rules(ledger, snapshot, active, raw, before=results, historical=archives)
-            except ValueError as error:
-                ledger.append("rule_replay_skipped", autodraft.AUTHOR, {"run_id": run_id, "hash": key,
-                              "reason": type(error).__name__})
-                continue
-            if not autodraft.improves_findings(changes):
-                continue
-            manual = [p for p, status in states if status == "pending"]
-            if any(p["body"]["snapshot"] == snapshot and p["body"]["engine_hash"] == self.ports.engine_hash
-                   and p["body"]["diff"] == changes for p in manual):
-                continue
-            for entry in manual:
-                ledger.append("rule_superseded", autodraft.AUTHOR, {"proposal_id": entry["record_id"], "run_id": run_id})
-            body = self._proposal_body(active, candidate, key, raw, snapshot, changes, automated=True)
-            body["generation"] = {**metadata, **coverage, "scope": scope, "run_id": run_id}
-            if alias:
-                body["alias_suggestion"] = alias
-            # A refreshed replay still needs a reviewer independent of earlier human proposers.
-            prior_ids = {p["record_id"] for p in matches}
-            selectors = {p["actor"] for p in matches if p["actor"] != autodraft.AUTHOR}
-            selectors.update(e["actor"] for e in ledger.events("rule_selected") if e["body"]["proposal_id"] in prior_ids)
-            if selectors:
-                body["prior_selectors"] = sorted(selectors)
-            proposal_id = ledger.append("rule_proposed", autodraft.AUTHOR, body)
-            previous.append(ledger.record("rule_proposed", proposal_id))
-
     def _proposal_body(self, active, candidate, key, raw, snapshot, diff, *, automated):
         classification, changes = direction(self.ports.classify, self.ports.parse(active["raw"]), candidate) if active else ("LOOSER", [])
         return {"hash": key, "raw": raw, "base_hash": active["hash"] if active else None,
@@ -627,15 +628,6 @@ class Service:
         if snapshot is None:
             snapshot = self._capture()
         change_set = self._replay_rules(ledger, snapshot, active, raw)
-        for entry in reversed(ledger.events("rule_proposed")):
-            prior = entry["body"]
-            if (prior.get("generation") and prior["base_hash"] == active["hash"] and prior["hash"] == candidate_hash
-                    and prior["snapshot"] == snapshot and prior["engine_hash"] == self.ports.engine_hash
-                    and prior["diff"] == change_set and proposal_state(ledger, entry["record_id"])[1] == "pending"):
-                selection = {"proposal_id": entry["record_id"], "alias_suggestion": alias_suggestion}
-                if not any(e["actor"] == identity and e["body"] == selection for e in ledger.events("rule_selected")):
-                    ledger.append("rule_selected", identity, selection)
-                return entry["record_id"], False
         body = self._proposal_body(active, candidate, candidate_hash, raw, snapshot, change_set, automated=isinstance(actor, Agent))
         if alias_suggestion is not None:
             body["alias_suggestion"] = alias_suggestion
@@ -703,14 +695,14 @@ class Service:
         with (CONFIG / "ruleset.yaml").open("rb") as source:
             return self.propose(actor, source.read(1024 * 1024 + 1).decode("utf-8-sig"))
 
-    def suggest_alias(self, actor, label, source=None):
+    def suggest_alias(self, actor, label, source=None, comparison=None):
         """Return a read-only suggestion against the active ruleset."""
         with self.store.transaction() as ledger:
             self._actor(ledger, actor, "propose")
             active = self._ruleset(ledger)
-            return {**rank_alias(active["raw"], label, source), "base_hash": active["hash"]}
+            return {**rank_alias(active["raw"], label, source, comparison), "base_hash": active["hash"]}
 
-    def propose_alias(self, actor, label, field, base_hash, source=None):
+    def propose_alias(self, actor, label, field, base_hash, source=None, comparison=None):
         """Submit a selected suggestion to Rule Replay without altering the live rules."""
         if isinstance(actor, Agent):
             raise Refused("A signed-in person must select an alias suggestion")
@@ -719,7 +711,7 @@ class Service:
             active = self._ruleset(ledger)
             if active["hash"] != base_hash:
                 raise ValueError("Active rules changed. Request a fresh alias suggestion.")
-            candidate, suggestion = propose_alias_change(active["raw"], label=label, source=source, field=field)
+            candidate, suggestion = propose_alias_change(active["raw"], label=label, source=source, field=field, comparison=comparison)
             proposal_id, _ = self._proposal(ledger, actor, json.dumps(candidate), "json", alias_suggestion=suggestion)
             return {"proposal_id": proposal_id, "status": "UNAPPROVED RULESET", "alias_suggestion": suggestion}
 
@@ -783,17 +775,76 @@ class Service:
                     "diff": masked_diff(entry["body"]["diff"]), "author": entry["actor"],
                     "reviewers": [r["actor"] for r in ledger.events("rule_reviewed") if r["body"]["proposal_id"] == proposal_id],
                     "alias_suggestion": alias, "candidate": entry["body"]["raw"],
-                    "generation": entry["body"].get("generation"),
+                    "generation": entry["body"].get("generation"), "batch_replay": entry["body"].get("batch_replay"),
                     "selected_by": sorted({e["actor"] for e in selections} | set(entry["body"].get("prior_selectors", [])))}
+
+    @staticmethod
+    def _proposal_title(body, alias):
+        if body["baseline"]:
+            return "Publish the initial validation rules"
+        replay = body.get("batch_replay") or {}
+        if replay.get("kind") == "Field alias":
+            return f'Map “{replay["label"]}” to {replay["field"]} in actual results'
+        if replay.get("kind") == "Leading zeros":
+            return f'Pad {replay["field"]} to {replay["width"]} digits with leading zeros'
+        if alias:
+            field = alias.get("selected_field") or alias.get("recommended_field")
+            if alias.get("label") and field:
+                return f'Map “{alias["label"]}” to {field}'
+        changes = [c for c in body.get("changes", []) if c.get("path") and c["path"] != "ruleset_version"]
+        if changes:
+            path = changes[0]["path"]
+            parts = path.split(".")
+            if path.startswith("sources.evidence.columns."):
+                title = f'Update evidence register mapping for {parts[-1]}'
+            elif len(parts) >= 3 and parts[0] == "fields":
+                title = f'Update {parts[2].replace("_", " ")} for {parts[1]}'
+            else:
+                title = f'Update {path}'
+            if len(changes) == 1 and isinstance(changes[0].get("to"), (str, int, float)):
+                return f'{title} to {changes[0]["to"]}'
+            return title if len(changes) == 1 else f'{title} and {len(changes)-1} more changes'
+        version = body.get("raw", {}).get("ruleset_version")
+        return f"Publish validation rules version {version}" if version else "Publish revised validation rules"
 
     def list_proposals(self, actor):
         with self.store.transaction() as ledger:
-            self._actor(ledger, actor, "list_proposals")
-            return [{"proposal_id": entry["record_id"], "author": entry["actor"],
-                     "hash": entry["body"]["hash"], "baseline": entry["body"]["baseline"],
-                     "kind": "ML alias" if entry["body"].get("alias_suggestion") else
-                             entry["body"].get("generation", {}).get("kind", "Rule change"),
-                     "status": proposal_state(ledger, entry["record_id"])[1]} for entry in ledger.events("rule_proposed")]
+            identity = self._actor(ledger, actor, "list_proposals")
+            reviewed = {e["body"]["proposal_id"] for e in ledger.events("rule_reviewed") if e["actor"] == identity}
+            selected = {e["body"]["proposal_id"] for e in ledger.events("rule_selected") if e["actor"] == identity}
+            active = active_ruleset(ledger)
+            output = []
+            current_inputs = {}
+            for entry in ledger.events("rule_proposed"):
+                pid, body = entry["record_id"], entry["body"]
+                status = proposal_state(ledger, pid)[1]
+                alias = body.get("alias_suggestion")
+                group = "history"
+                if status == "pending":
+                    source = "batch" if body.get("batch_replay") else "configured"
+                    if source not in current_inputs:
+                        try:
+                            current_inputs[source] = (batch_replay.scope(self, ledger, active)[0]
+                                                      if source == "batch" and active else digest(self._capture()))
+                        except (ValueError, OSError):
+                            current_inputs[source] = None
+                    saved = body["batch_replay"]["scope"] if source == "batch" else digest(body.get("snapshot"))
+                    if (body["base_hash"] != (active["hash"] if active else None)
+                            or body["engine_hash"] != self.ports.engine_hash or body.get("generation")
+                            or saved != current_inputs[source]):
+                        group = "stale"
+                    elif (entry["actor"] == identity or pid in selected or pid in reviewed
+                          or identity in body.get("prior_selectors", [])):
+                        group = "independent"
+                    else:
+                        group = "pending"
+                output.append({"proposal_id": pid, "author": entry["actor"], "hash": body["hash"],
+                               "baseline": body["baseline"], "status": status, "review_group": group,
+                               "title": self._proposal_title(body, alias), "at": entry["at"],
+                               "version": body.get("raw", {}).get("ruleset_version"),
+                               "kind": "ML alias" if alias else (body.get("batch_replay") or
+                                       body.get("generation", {})).get("kind", "Rule change")})
+            return output
 
     @staticmethod
     def _publish(ledger, proposal_id, proposal, actor, *, automatic=False, reviewers=()):
@@ -811,11 +862,19 @@ class Service:
             proposal = entry["body"]
             active = active_ruleset(ledger)
             if ((active["hash"] if active else None) != proposal["base_hash"]
-                    or proposal["engine_hash"] != self.ports.engine_hash
-                    or digest(self._capture()) != digest(proposal["snapshot"])):
-                raise ValueError("Proposal preview is stale. Create a fresh proposal for review.")
-            if self._replay_rules(ledger, proposal["snapshot"], active, proposal["raw"]) != proposal["diff"]:
-                raise ValueError("Saved cases changed the replay. Create a fresh proposal for review.")
+                    or proposal["engine_hash"] != self.ports.engine_hash):
+                raise ValueError("The published rules or validation engine changed. A fresh replay is required.")
+            if proposal.get("batch_replay"):
+                report = proposal["batch_replay"]
+                if not report["qualifies"] or batch_replay.scope(self, ledger, active)[0] != report["scope"]:
+                    raise ValueError("Batch inputs or evidence changed. Wait for the automatic replay.")
+            elif proposal.get("generation"):
+                raise ValueError("This automatic proposal predates batch replay and must be reassessed.")
+            else:
+                if digest(self._capture()) != digest(proposal["snapshot"]):
+                    raise ValueError("Proposal preview is stale. Create a fresh proposal for review.")
+                if self._replay_rules(ledger, proposal["snapshot"], active, proposal["raw"]) != proposal["diff"]:
+                    raise ValueError("Saved cases changed the replay. Create a fresh proposal for review.")
             reviewers = [entry["actor"] for entry in ledger.events("rule_reviewed")
                          if entry["body"]["proposal_id"] == proposal_id]
             if identity in reviewers:

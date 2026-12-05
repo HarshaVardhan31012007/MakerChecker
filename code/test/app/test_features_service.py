@@ -100,14 +100,20 @@ def decide(service, case, actor=CHECKER, choice="Approve", note=""):
 
 def test_baseline_requires_two_distinct_reviewers(backend):
     proposal = backend.import_baseline(DATA_OWNER, '{"strict": false}', "json")
+    first, = backend.list_proposals(ADMIN)
+    assert first["title"] == "Publish the initial validation rules" and first["review_group"] == "pending"
+    assert backend.list_proposals(DATA_OWNER)[0]["review_group"] == "independent"
     with pytest.raises(Unavailable, match="No baseline"):
         backend.run_all(MAKER)
     with pytest.raises(Refused):
         backend.approve_proposal(Person("data", "admin"), proposal)
     backend.approve_proposal(ADMIN, proposal)
+    assert backend.list_proposals(ADMIN)[0]["review_group"] == "independent"
+    assert backend.list_proposals(OTHER_ADMIN)[0]["review_group"] == "pending"
     with pytest.raises(Refused, match="already signed"):
         backend.approve_proposal(ADMIN, proposal)
     backend.approve_proposal(OTHER_ADMIN, proposal)
+    assert backend.list_proposals(ADMIN)[0]["review_group"] == "history"
     assert backend.startup()["active_ruleset"]
 
 
