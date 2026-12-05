@@ -143,3 +143,7 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .back svg{width:16px;height:16px;transform:scaleX(-1);transition:transform .3s var(--ease-out)}
 .back:hover svg{transform:scaleX(-1) translateX(4px)}
 .login{margin-top:22px;padding:36px 38px 34px;background:var(--sheet);border:1px solid var(--rule);border-radius:2px;box-shadow:0 1px 1px rgba(27,43,44,.04),0 24px 48px -24px rgba(27,43,44,.25)}
+.login .role-icon{width:44px;height:44px;border-radius:50%;justify-content:center;background:transparent;border:1px solid var(--rule);color:var(--teal)}
+.login h1{font:400 2.4rem/1.05 var(--serif);letter-spacing:-.03em;margin:20px 0 8px}
+.login>p{margin-bottom:26px}
+.login form{display:grid;gap:20px}
