@@ -413,13 +413,13 @@ class Service:
                 return [{"verdict": verdict(row["result"]), "status": row["status"]} for row in rows]
             return [masked_case(row) for row in rows]
 
-    def get_case(self, actor, request_id):
+    def get_case(self, actor, request_id, *, inspect=True):
         with self.store.transaction(write=True) as ledger:
             identity = self._actor(ledger, actor, "get_case", request_id)
             run = current_run(ledger, request_id)
             result = next(row for row in run["body"]["results"] if row["request_id"] == request_id)
             view = case_view(ledger, run, result)
-            eligible = self._may_inspect(ledger, actor, request_id, run)
+            eligible = inspect and self._may_inspect(ledger, actor, request_id, run)
             ledger.append("result_opened", identity, {"request_id": request_id, "run_id": run["record_id"]})
             return {**(view if eligible else masked_case(view)), "can_inspect_values": eligible,
                     "can_decide": eligible and view["status"] == "Pending" and
