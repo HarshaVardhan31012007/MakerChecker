@@ -20,6 +20,7 @@ from mcv.app.views import masked_case, masked_diff, masked_result
 from mcv.rules.lifecycle import active_ruleset, diff_results, direction, possibly_looser, proposal_state
 from mcv.store import Store, digest, plain
 from mcv.suggest import propose_alias_change, suggest_alias as rank_alias
+from mcv.suggest.proposals import draft_proposals_from_results
 
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -355,16 +356,35 @@ class Service:
             run = current_run(ledger, request_id)
             result = next(row for row in run["body"]["results"] if row["request_id"] == request_id)
             view = case_view(ledger, run, result)
-            try:
-                self._actor(ledger, actor, "decide", request_id)
-                self._check_duty(ledger, actor, request_id, run["body"])
-                eligible = True
-            except Refused:
-                eligible = False
+            eligible = self._may_inspect(ledger, actor, request_id, run)
             ledger.append("result_opened", identity, {"request_id": request_id, "run_id": run["record_id"]})
             return {**(view if eligible else masked_case(view)), "can_inspect_values": eligible,
                     "can_decide": eligible and view["status"] == "Pending" and
                     all(item["actor"] != identity for item in view["decisions"])}
+
+    def _may_inspect(self, ledger, actor, request_id, run):
+        try:
+            self._actor(ledger, actor, "decide", request_id)
+            self._check_duty(ledger, actor, request_id, run["body"])
+        except Refused:
+            return False
+        return True
+
+    def rule_drafts(self, actor):
+        with self.store.transaction() as ledger:
+            self._actor(ledger, actor, "list_proposals")
+            current = current_cases(ledger)
+            drafts = draft_proposals_from_results(result for _, result in current.values())
+            projected = []
+            for draft in drafts:
+                row = plain(draft)
+                if draft.kind == "code_table_entry" and not all(
+                    self._may_inspect(ledger, actor, rid, current[rid][0]) for rid in draft.case_ids
+                ):
+                    row["change"] = {}
+                    row["rationale"] = "Consistent code mapping observed. An eligible Checker can inspect the values."
+                projected.append(row)
+            return projected
 
     def decide(self, actor, request_id, run_id, result_hash, choice, note=""):
         rejected = None

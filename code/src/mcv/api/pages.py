@@ -494,12 +494,12 @@ def get_rule_drafts(request: Request):
         return {"supported": False, "drafts": [], "evidence_missing_excluded": True}
     try:
         if service is not None and actor is not None and service.startup().get("active_ruleset"):
-            results = [row["result"] for row in service.list_cases(actor)]
+            drafts = service.rule_drafts(actor)
             mode = "live"
         else:
             results = request.app.state.preview_results().get("results", [])
+            drafts = [asdict(item) if is_dataclass(item) else dict(item) for item in draft_fn(results)]
             mode = "preview"
-        drafts = [asdict(item) if is_dataclass(item) else dict(item) for item in draft_fn(results)]
         return {
             "supported": True,
             "mode": mode,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
@@ -161,3 +162,24 @@ def test_case_scoped_alias_and_rule_drafts_endpoints(monkeypatch, workbench_serv
         aliases = client.get("/api/cases/REQ-1001/aliases")
         assert aliases.status_code == 200
         assert "suggestions" in aliases.json()
+
+
+def test_live_drafts_find_patterns_while_protecting_code_values(workbench_service):
+    def validate(inputs, rules):
+        yield {"request_id": "REQ-1001", "verdict": "EXCEPTION", "fields": [
+            {"field": "routing", "expected": {"raw": "01234"}, "actual": {"raw": "1234"},
+             "findings": [{"code": "VALUE_MISMATCH"}]},
+            {"field": "delivery", "expected": {"raw": "Mail"}, "actual": {"raw": "99"},
+             "findings": [{"code": "UNKNOWN_VALUE"}]}]}
+
+    service = workbench_service
+    service.ports = replace(service.ports, validate=validate)
+    maker = Actor("maker1", "NAC800", "operator")
+    checker = Actor("checker1", "NAC905", "operator")
+    service.submit(maker, "REQ-1001", "draft-example")
+    maker_drafts = {row["kind"]: row for row in service.rule_drafts(maker)}
+    assert maker_drafts["zero_pad"]["change"] == {"add_step": {"zero_pad": "5"}}
+    assert maker_drafts["code_table_entry"]["change"] == {}
+    assert "Mail" not in json.dumps(maker_drafts)
+    checker_drafts = {row["kind"]: row for row in service.rule_drafts(checker)}
+    assert checker_drafts["code_table_entry"]["change"] == {"code": "99", "meaning": "Mail"}
