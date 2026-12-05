@@ -210,3 +210,4 @@ td>div{font-family:var(--mono);font-size:.86rem}
 .diagram{animation:sheet-in .9s .12s var(--ease-out) both}
 .diagram .paper.front{transition:transform .6s var(--ease-out)}
 .hero:hover .diagram .paper.front{transform:rotate(-4deg) translate(-6px,-4px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
