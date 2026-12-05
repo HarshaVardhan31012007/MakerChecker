@@ -38,7 +38,8 @@ NOT_SIGNED_IN = "refused: not signed in"
 # scrypt cost: n=2**14, r=8, p=1 (about 16 MiB), 16-byte salt, 32-byte hash.
 _N, _R, _P, _SALT, _LEN = 2 ** 14, 8, 1, 16, 32
 _DUMMY_HASH = "scrypt$16384$8$1$" + "00" * 16 + "$" + "00" * 32
-_OPERATOR_DESKS = {"maker1": "maker", "checker1": "checker", "checker2": "checker",
+_OPERATOR_DESKS = {"maker1": "maker", "maker2": "maker", "maker3": "maker", "maker4": "maker", "maker5": "maker",
+                   "checker1": "checker", "checker2": "checker",
                    "requestor101": "checker", "approver0": "checker"}
 
 

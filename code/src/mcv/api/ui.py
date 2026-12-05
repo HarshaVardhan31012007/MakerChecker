@@ -3,16 +3,16 @@
 from html import escape
 
 PAGES = {
-    "maker": {"intake": "Submit a batch", "rules": "Approved rules", "aliases": "Alias dictionary",
+    "maker": {"intake": "Update customer details", "rules": "Approved rules", "aliases": "Alias dictionary",
               "analytics": "My analytics", "audit": "Audit log"},
     "checker": {"review": "Review a batch", "source-review": "Other case reviews", "replay": "Suggestions & replay", "analytics": "Review analytics",
                 "audit": "Audit log"},
     "admin": {"approvals": "Approval inbox", "audit": "Audit log"},
 }
-DESCRIPTIONS = {"maker": "Upload customer requests and Maker results.",
+DESCRIPTIONS = {"maker": "Enter customer updates for an independent check.",
                 "checker": "Review matches and exceptions across a batch.",
                 "admin": "Review rule changes and govern approvals."}
-INTRO = {"intake": "Upload one CSV of customer requests and one CSV of Maker results.",
+INTRO = {"intake": "Enter the values you updated for your customer, or upload two CSV files.",
          "rules": "Use these published rules to understand how the Checker reviews your two CSV files. Only the Checker runs the batch comparison.",
          "aliases": "Look up approved source labels and their canonical fields.",
          "review": "Check which requests match and which need a correction.",
