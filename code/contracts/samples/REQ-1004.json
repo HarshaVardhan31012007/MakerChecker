@@ -1,0 +1,128 @@
+{
+  "contract_version": 1,
+  "request_id": "REQ-1004",
+  "customer_id": "CUST-9004",
+  "verdict": "EXCEPTION",
+  "required_checkers": 1,
+  "summary": {
+    "requested": 2,
+    "matched": 2,
+    "exceptions": 1,
+    "unrequested": 1,
+    "documents": 0
+  },
+  "fields": [
+    {
+      "contract_version": 1,
+      "field": "delivery_method",
+      "result": "PASS",
+      "checks_run": [
+        "value",
+        "old_value"
+      ],
+      "findings": [],
+      "expected": {
+        "raw": "Mail",
+        "normalised": "Mail",
+        "source": "request_change_id 10",
+        "old": {
+          "raw": "Email",
+          "normalised": "Email"
+        }
+      },
+      "actual": {
+        "raw": "01",
+        "normalised": "Mail",
+        "source": "audit_event_id 9",
+        "old": {
+          "raw": "03",
+          "normalised": "Email"
+        }
+      },
+      "steps": [
+        "trim",
+        "decode delivery_codes"
+      ],
+      "labels": [
+        "INFERRED: delivery_codes"
+      ],
+      "evidence": []
+    },
+    {
+      "contract_version": 1,
+      "field": "ach_hold",
+      "result": "PASS",
+      "checks_run": [
+        "value",
+        "old_value"
+      ],
+      "findings": [],
+      "expected": {
+        "raw": "Y",
+        "normalised": "Y",
+        "source": "request_change_id 11",
+        "old": {
+          "raw": "N",
+          "normalised": "N"
+        }
+      },
+      "actual": {
+        "raw": "Y",
+        "normalised": "Y",
+        "source": "audit_event_id 10",
+        "old": {
+          "raw": "N",
+          "normalised": "N"
+        }
+      },
+      "steps": [
+        "trim",
+        "upper"
+      ],
+      "labels": [],
+      "evidence": []
+    },
+    {
+      "contract_version": 1,
+      "field": "settlement_routing",
+      "result": "EXCEPTION",
+      "checks_run": [
+        "value"
+      ],
+      "findings": [
+        {
+          "code": "UNREQUESTED_CHANGE",
+          "rule": "settlement_routing.match",
+          "reason": "A field was changed that was not part of the request",
+          "side": "actual",
+          "detail": "changed in audit_event_id 11, not part of the request"
+        }
+      ],
+      "expected": null,
+      "actual": {
+        "raw": "0121000248",
+        "normalised": "121000248",
+        "source": "audit_event_id 11",
+        "old": {
+          "raw": "0011000015",
+          "normalised": "011000015"
+        }
+      },
+      "steps": [
+        "trim",
+        "digits_only",
+        "zero_pad 9"
+      ],
+      "labels": [],
+      "evidence": []
+    }
+  ],
+  "case_findings": [],
+  "labels": [
+    "INFERRED: delivery_codes"
+  ],
+  "engine_version": "1.0.0",
+  "ruleset_version": "2026-12-05.1",
+  "ruleset_hash": "sha256:aa76b9b30c1952719a75dda6cfebc2da8bd1de7b663c800bd5ba78bed8ebcd01",
+  "input_hash": "sha256:1ab833a3d5e41beaa47848845ff5c9de933696f66d8d0effd8344d011e68802a"
+}

@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "case_result",
+  "title": "Case result (contract_version 1). The engine fills the fields it knows; the application adds run_id, status, ruleset_state, engine_hash and result_hash.",
+  "type": "object",
+  "required": [
+    "contract_version",
+    "request_id",
+    "customer_id",
+    "verdict",
+    "required_checkers",
+    "summary",
+    "fields",
+    "case_findings",
+    "labels",
+    "engine_version",
+    "ruleset_version",
+    "ruleset_hash",
+    "input_hash"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": 1
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "customer_id": {
+      "type": "string"
+    },
+    "verdict": {
+      "enum": [
+        "PASS",
+        "EXCEPTION",
+        "INCOMPLETE"
+      ]
+    },
+    "status": {
+      "enum": [
+        "PENDING",
+        "APPROVED",
+        "INVESTIGATE",
+        "SUPERSEDED"
+      ]
+    },
+    "required_checkers": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "requested",
+        "matched",
+        "exceptions",
+        "unrequested",
+        "documents"
+      ],
+      "properties": {
+        "requested": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matched": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exceptions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unrequested": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "documents": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "$ref": "field_result"
+      }
+    },
+    "case_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "rule",
+          "reason"
+        ],
+        "properties": {
+          "code": {
+            "enum": [
+              "VALUE_MISMATCH",
+              "NOT_IMPLEMENTED",
+              "UNREQUESTED_CHANGE",
+              "EVIDENCE_MISSING",
+              "OLD_VALUE_MISMATCH",
+              "INVALID_FORMAT",
+              "MULTIPLE_CHANGES",
+              "UNKNOWN_FIELD",
+              "UNKNOWN_VALUE",
+              "UNSUPPORTED_ACTION",
+              "KEY_CONFLICT",
+              "INPUT_REJECTED"
+            ]
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "side": {
+            "enum": [
+              "expected",
+              "actual",
+              "expected_old",
+              "actual_old"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "labels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ruleset_state": {
+      "enum": [
+        "APPROVED",
+        "UNAPPROVED"
+      ]
+    },
+    "engine_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "engine_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "ruleset_version": {
+      "type": "string"
+    },
+    "ruleset_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "input_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "result_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}
