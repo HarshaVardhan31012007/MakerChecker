@@ -9,8 +9,10 @@ import hashlib
 import io
 import json
 import os
+import re
 import secrets
 
+from mcv.app.analytics import checker_dashboard, current_cases, maker_dashboard
 from mcv.app.cases import case_view, current_run, unknown_audit_labels, verdict
 from mcv.app.decisions import record_decision
 from mcv.app.intake import capture, read_snapshot
@@ -33,6 +35,16 @@ class Refused(PermissionError):
 
 class ValidationIncomplete(ValueError):
     pass
+
+
+class UnknownRequest(KeyError):
+    pass
+
+
+class IntakeRefused(ValueError):
+    def __init__(self, reason, message):
+        super().__init__(message)
+        self.reason = reason
 
 
 def attr(value, name, default=None):
@@ -191,7 +203,7 @@ class Service:
         if request_id is not None:
             results = [row for row in results if row["request_id"] == request_id]
             if not results:
-                raise KeyError(request_id)
+                raise UnknownRequest(request_id)
         if not results:
             raise ValueError("Validation incomplete: no cases were returned by Core")
         required = self._required_checkers(normalized_inputs, results, self.ports.parse(rules["raw"]))
@@ -249,19 +261,53 @@ class Service:
             run_id, results = self._run(ledger, identity)
             return {"run_id": run_id, "results": results}
 
-    def submit(self, actor, request_id, submission_id):
+    def _submit(self, ledger, identity, request_id, submission_id):
         if not isinstance(submission_id, str) or not submission_id.strip() or len(submission_id) > 128:
-            raise ValueError("A nonblank submission ID of up to 128 characters is required")
+            raise IntakeRefused("invalid_submission_id", "A nonblank submission ID of up to 128 characters is required")
+        for entry in ledger.events("validation"):
+            body = entry["body"]
+            if body["submission_id"] == submission_id:
+                if body["submitter"] != identity or body["request_id"] != request_id:
+                    raise IntakeRefused("submission_id_conflict", "Submission ID already belongs to a different submission")
+                return case_view(ledger, entry, body["results"][0])
+        run_id, results = self._run(ledger, identity, request_id, submission_id)
+        return case_view(ledger, ledger.record("validation", run_id), results[0])
+
+    def submit(self, actor, request_id, submission_id):
         with self.store.transaction(write=True) as ledger:
             identity = self._actor(ledger, actor, "submit", request_id)
-            for entry in ledger.events("validation"):
-                body = entry["body"]
-                if body["submission_id"] == submission_id:
-                    if body["submitter"] != identity or body["request_id"] != request_id:
-                        raise ValueError("Submission ID already belongs to a different submission")
-                    return case_view(ledger, entry, body["results"][0])
-            run_id, results = self._run(ledger, identity, request_id, submission_id)
-            return case_view(ledger, ledger.record("validation", run_id), results[0])
+            try:
+                return self._submit(ledger, identity, request_id, submission_id)
+            except (IntakeRefused, UnknownRequest, ValidationIncomplete, Unavailable) as error:
+                refusal = error
+            reasons = {UnknownRequest: "unknown_request", ValidationIncomplete: "validation_incomplete",
+                       Unavailable: "baseline_unavailable"}
+            reason = refusal.reason if isinstance(refusal, IntakeRefused) else reasons[type(refusal)]
+            safe_request = request_id if isinstance(request_id, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", request_id) else None
+            ledger.append("intake_refused", identity, {"reason": reason, "request_id": safe_request})
+        raise refusal
+
+    def maker_analytics(self, actor):
+        if isinstance(actor, Agent):
+            raise Refused("Maker analytics require a signed-in person")
+        with self.store.transaction() as ledger:
+            identity = self._actor(ledger, actor, "list_cases")
+            return maker_dashboard(ledger, identity)
+
+    def checker_analytics(self, actor):
+        with self.store.transaction() as ledger:
+            identity = self._actor(ledger, actor, "decide")
+            queue = []
+            for request_id, (run, result) in current_cases(ledger).items():
+                view = case_view(ledger, run, result)
+                if view["status"] != "Pending" or any(decision["actor"] == identity for decision in view["decisions"]):
+                    continue
+                try:
+                    self._check_duty(ledger, actor, request_id, run["body"])
+                except Refused:
+                    continue
+                queue.append((result, view, run["at"]))
+            return checker_dashboard(queue, datetime.now(timezone.utc))
 
     def list_cases(self, actor):
         with self.store.transaction() as ledger:

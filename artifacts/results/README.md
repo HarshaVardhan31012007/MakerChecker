@@ -50,3 +50,10 @@ python -m mcv --user REVIEWER approve-proposal PROPOSAL_ID
 Use the exact `finding_label`, `run_id`, and `result_hash` returned by the first command. The example label appears in the integration test's modified synthetic audit input. The suggestion includes audit event references and excludes underlying values. A superseded run, changed source snapshot, or label absent from the selected finding requires another validation. A proposal records the originating case, result fingerprint, and audit events so the independent reviewer can see where it came from.
 
 UI callers can use `service.suggest_case_aliases(actor, request_id)` and `service.propose_case_alias(actor, request_id, label, field, run_id, result_hash)` with the signed-in actor. These calls cover audit labels. Request-side aliases still go through the separate manual review path.
+
+### Maker and Checker analytics
+
+On a ready app, use `python -m mcv --user YOUR_USER maker-analytics` or `python -m mcv --user YOUR_USER checker-analytics`. The UI uses `service.maker_analytics(actor)` and `service.checker_analytics(actor)` with the signed-in account.
+
+- The Maker sees their own accepted submissions and their current case statuses. Intake failures are recorded separately with stable reasons. A source that could not be read counts as incomplete intake. A missing document in a completed validation remains a case finding.
+- The Checker sees completed, pending cases they may independently review, oldest validation first. Groups show both the number of findings and the number of distinct requests, with request IDs for drill-down. The queue excludes self-review, stale results, unavailable request headers, and cases the signed-in person has already decided.

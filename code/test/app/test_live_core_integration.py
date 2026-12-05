@@ -11,7 +11,7 @@ from mcv.api.main import readiness
 from mcv.app.accounts import sign_in
 from mcv.app.cases import unknown_audit_labels
 from mcv.app.intake import read_snapshot
-from mcv.app.service import Agent, CONFIG, ROOT, Refused, from_checkout
+from mcv.app.service import Agent, CONFIG, ROOT, Refused, ValidationIncomplete, from_checkout
 from mcv.cli import build_parser
 from mcv.core.engine import validate
 from mcv.rules.lifecycle import active_ruleset
@@ -123,7 +123,8 @@ def exercise_live_alias():
             "self_approval_refused": True, "verdicts": initial, "audit": service.verify(reviewer)}
 
 
-def test_live_core_and_approved_scoped_alias(tmp_path, monkeypatch):
+@pytest.fixture
+def live_environment(tmp_path, monkeypatch):
     data = tmp_path / "inputs"
     prepare_demo_input(data)
     monkeypatch.setenv("MCV_INPUT_DIR", str(data))
@@ -131,7 +132,59 @@ def test_live_core_and_approved_scoped_alias(tmp_path, monkeypatch):
     monkeypatch.setenv("MCV_DATA_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("DEMO_PASSWORD", secrets.token_urlsafe(32))
     monkeypatch.setenv("AUDIT_HMAC_KEY", secrets.token_hex(32))
+
+
+def test_live_core_and_approved_scoped_alias(live_environment):
     assert exercise_live_alias()["after"] == "PASS"
+
+
+def test_role_scoped_analytics_with_real_core(live_environment):
+    service = from_checkout()
+    password = os.environ["DEMO_PASSWORD"]
+    author, admin, second_admin = [sign_in(name, password) for name in ("admin1", "admin2", "admin3")]
+    baseline = service.import_baseline(author, (CONFIG / "ruleset.yaml").read_text(encoding="utf-8-sig"))
+    service.approve_proposal(admin, baseline)
+    service.approve_proposal(second_admin, baseline)
+    maker, requestor, checker = [sign_in(name, password) for name in ("maker1", "requestor101", "checker1")]
+
+    first = service.submit(maker, "REQ-1001", "maker-submission")
+    assert service.submit(maker, "REQ-1001", "maker-submission")["run_id"] == first["run_id"]
+    second = service.submit(requestor, "REQ-1002", "separate-submission")
+    with pytest.raises(KeyError):
+        service.submit(requestor, "REQ-9999", "unknown-request")
+    with pytest.raises(ValueError, match="submission ID"):
+        service.submit(maker, "REQ-1001", "")
+    source_dir = service.input_dir
+    try:
+        service.input_dir = source_dir / "missing"
+        with pytest.raises(ValidationIncomplete):
+            service.submit(maker, "REQ-1001", "failed-source")
+    finally:
+        service.input_dir = source_dir
+
+    maker_summary = service.maker_analytics(maker)
+    assert maker_summary["submitted_count"] == maker_summary["unique_case_count"] == 1
+    assert [item["request_id"] for item in maker_summary["submissions"]] == ["REQ-1001"]
+    assert maker_summary["intake_failures_by_reason"] == {"invalid_submission_id": 1, "validation_incomplete": 1}
+    assert service.maker_analytics(requestor)["intake_failures_by_reason"] == {"unknown_request": 1}
+
+    queue = service.checker_analytics(checker)
+    assert queue["pending_case_count"] == 2
+    assert queue["exception_case_count"] == queue["finding_count"] == 1
+    assert queue["findings_by_reason"] == [{"reason": "VALUE_MISMATCH", "finding_count": 1,
+                                            "request_count": 1, "request_ids": ["REQ-1002"]}]
+    assert queue["findings_by_field"][0]["field"] == "settlement_routing"
+    assert all(item["validation_age_hours"] >= 0 for item in queue["queue"])
+    assert all(row["request_id"] != "REQ-1001" for row in service.checker_analytics(maker)["queue"])
+    assert not service.checker_analytics(requestor)["queue"]
+    with pytest.raises(Refused):
+        service.checker_analytics(admin)
+    with pytest.raises(Refused):
+        service.maker_analytics(Agent("untrusted"))
+
+    service.decide(checker, "REQ-1002", second["run_id"], second["result_hash"], "Investigate")
+    assert [row["request_id"] for row in service.checker_analytics(checker)["queue"]] == ["REQ-1001"]
+    assert service.maker_analytics(requestor)["cases_by_status"] == {"Investigate": 1}
 
 
 def test_schema_refuses_collisions_in_the_same_source():
