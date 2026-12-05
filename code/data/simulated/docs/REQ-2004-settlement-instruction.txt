@@ -1,0 +1,5 @@
+SYNTHETIC DEMO DOCUMENT
+Settlement instruction for REQ-2004
+Customer: CUST-7004
+Previous routing number: 011000015
+Approved routing number: 121000248

@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from copy import copy
+from pathlib import Path
 
 from mcv.adapters.errors import InputRejected
 from mcv.adapters.mapper import load_evidence_register
@@ -20,6 +21,14 @@ class BatchEvidence:
         if self.available:
             try:
                 rows, documents = load_evidence_register(directory, spec)
+                # The assigned Maker examples have their own simulated evidence, alongside
+                # the configured demo register. Replay reads these same files from its snapshot.
+                extra = "maker-form-evidence.csv"
+                if (spec.get("status") == "simulated" and spec.get("file") == "evidence_register.csv"
+                        and not spec.get("path") and (Path(directory) / extra).is_file()):
+                    form_rows, form_documents = load_evidence_register(directory, {**spec, "file": extra})
+                    rows += form_rows
+                    documents += form_documents
             except (InputRejected, OSError):
                 self.available = False
         for row in rows:

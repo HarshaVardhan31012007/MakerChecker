@@ -62,7 +62,7 @@ def test_prefilled_entries_match_only_for_maker2_and_maker4(assigned):
     outcome = {}
     for name in MAKERS:
         req = assigned[name]
-        [case] = reconcile(_files(req, [f["entered_value"] for f in req["fields"]]), ruleset)
+        [case] = reconcile(_files(req, [f["entered_value"] for f in req["fields"]]), ruleset, CONFIG.parent / "data" / "simulated")
         outcome[name] = (case["matches"], sorted(f["status"] for f in case["fields"] if f["status"] != "Match"))
     assert outcome == {
         "maker1": (False, ["Value differs"]),
@@ -76,8 +76,11 @@ def test_prefilled_entries_match_only_for_maker2_and_maker4(assigned):
 def test_correcting_an_entry_clears_the_exception(assigned):
     ruleset = parse(load_strict((CONFIG / "ruleset.yaml").read_text(encoding="utf-8-sig"), "yaml"))
     req = assigned["maker1"]
-    [case] = reconcile(_files(req, [f["requested_value"] for f in req["fields"]]), ruleset)
+    files = _files(req, [f["requested_value"] for f in req["fields"]])
+    [case] = reconcile(files, ruleset, CONFIG.parent / "data" / "simulated")
     assert case["matches"]
+    [unverified] = reconcile(files, ruleset)
+    assert not unverified["matches"]
 
 
 def test_maker_request_endpoint_returns_only_the_signed_in_makers_request(tmp_path, monkeypatch, assigned):
