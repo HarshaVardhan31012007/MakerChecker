@@ -12,8 +12,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from mcv.adapters.columnar import read_avro, read_parquet
 from mcv.adapters.delimited import read_delimited
 from mcv.adapters.errors import InputRejected
+from mcv.adapters.fixed_width import read_fixed_width
 from mcv.adapters.json_reader import read_json, read_jsonl
 from mcv.adapters.limits import DEFAULT_LIMITS, ReaderLimits, read_bytes_limited
 from mcv.adapters.markdown import read_markdown_table
@@ -25,6 +27,7 @@ from mcv.adapters.models import (
     RequestRow,
 )
 from mcv.adapters.text import RawTable
+from mcv.adapters.xml_reader import read_xml
 
 _DEFAULT_FILENAMES: dict[str, str] = {
     "request": "source-request.md",
@@ -41,9 +44,16 @@ _EXT_TO_FORMAT: dict[str, str] = {
     ".json": "json",
     ".jsonl": "jsonl",
     ".ndjson": "jsonl",
+    ".xml": "xml",
+    ".fwf": "fixed_width",
+    ".dat": "fixed_width",
+    ".parquet": "parquet",
+    ".avro": "avro",
 }
 
-_SUPPORTED_FORMATS = frozenset({"markdown", "csv", "tsv", "json", "jsonl"})
+_SUPPORTED_FORMATS = frozenset(
+    {"markdown", "csv", "tsv", "json", "jsonl", "xml", "fixed_width", "parquet", "avro"}
+)
 
 
 def _extract_mapped_columns(columns_spec: Mapping[str, Any]) -> list[str]:
@@ -254,6 +264,37 @@ def read_source_table(
             limits=limits,
             source_name=file_path.name,
         )
+    elif fmt == "xml":
+        record_tag = source_spec.get("record_tag")
+        table = read_xml(
+            file_path,
+            record_tag=str(record_tag) if record_tag else None,
+            allowed_dotted_paths=allowed_paths,
+            encoding=encoding,
+            limits=limits,
+            source_name=file_path.name,
+        )
+    elif fmt == "fixed_width":
+        widths = source_spec.get("widths")
+        if not widths:
+            raise InputRejected(
+                f"Fixed-width source {source_key!r} requires 'widths' in ruleset",
+                source=source_key,
+                reason="invalid_width_spec",
+            )
+        has_header = str(source_spec.get("has_header", "false")).strip().lower() == "true"
+        table = read_fixed_width(
+            file_path,
+            widths=widths,
+            has_header=has_header,
+            encoding=encoding,
+            limits=limits,
+            source_name=file_path.name,
+        )
+    elif fmt == "parquet":
+        table = read_parquet(file_path, limits=limits, source_name=file_path.name)
+    elif fmt == "avro":
+        table = read_avro(file_path, limits=limits, source_name=file_path.name)
     else:  # pragma: no cover - guarded by _resolve_format
         raise InputRejected(
             f"Unsupported format {fmt!r}",
