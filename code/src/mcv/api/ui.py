@@ -70,8 +70,8 @@ def landing(role=None):
 <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
 <button class="primary">Sign in to {role.title()} {icon("arrow")}</button><p class="feedback" role="alert"></p></form></div></main>"""
         return shell(role.title() + " sign in", header + content, role, "signin")
-    cards = "".join(f"""<a class="role-card {r}" href="/signin/{r}"><span class="role-icon {r}">{icon(r)}</span>
-<h2>{r.title()}</h2><p>{DESCRIPTIONS[r]}</p><span class="card-link">Sign in as {r.title()} <b>↗</b></span></a>""" for r in PAGES)
+    cards = "".join(f"""<a class="role-row {r}" href="/signin/{r}"><span class="role-icon {r}">{icon(r)}</span>
+<h2>{r.title()}</h2><p>{DESCRIPTIONS[r]}</p><span class="card-link">Sign in as {r.title()} {icon("arrow")}</span></a>""" for r in PAGES)
     body = f"""{header}<main class="landing" id="mainWorkspace" role="main">
 <section class="hero"><div>
 <h1>Choose your<br><em>workspace.</em></h1><p>Sign in to prepare a submission, check a case or approve a rule change.</p></div>
