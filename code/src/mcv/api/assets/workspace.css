@@ -74,3 +74,6 @@ input[type=file]::file-selector-button{font:500 .85rem var(--sans);background:tr
 .stack{gap:6px}
 .panel .panel{border-top-color:var(--rule);padding:16px 0 18px}
 .panel .panel>h2{font-size:1.12rem}
+table{font-size:.9rem}
+th{background:transparent;color:var(--muted);font:500 .7rem var(--sans);letter-spacing:.09em;text-transform:uppercase;border-bottom:1px solid var(--ink);padding:9px 14px 9px 0}
+td{border-bottom:1px solid var(--rule-soft);padding:13px 14px 13px 0;vertical-align:baseline}
