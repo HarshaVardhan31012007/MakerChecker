@@ -1,3 +1,27 @@
+# Five-scenario results
+
+- [`five-scenario-results.json`](five-scenario-results.json): the **live** run of all five cases through the
+  app: baseline ruleset imported at first start, `validate --all` as `maker1`. Each result carries
+  `engine_hash`, `ruleset_hash`, `input_hash` and `result_hash`, so `replay <run_id>` can reproduce it.
+- `five-scenario-preview.json`: the earlier preview from the stub path (kept for reference).
+
+| Case | Verdict | Finding |
+|---|---|---|
+| REQ-1001 | PASS | none |
+| REQ-1002 | EXCEPTION | VALUE_MISMATCH |
+| REQ-1003 | EXCEPTION | NOT_IMPLEMENTED |
+| REQ-1004 | EXCEPTION | UNREQUESTED_CHANGE |
+| REQ-1005 | EXCEPTION | EVIDENCE_MISSING |
+
+Regenerate it from the repository root:
+
+```bash
+DEMO_PASSWORD=demo-only-uc01 MCV_DATA_DIR=$(mktemp -d) PYTHONPATH=code/src \
+  python -m mcv --user maker1 validate --all --output artifacts/results/five-scenario-results.json
+```
+
+---
+
 # Five-scenario results and Features handoff
 
 `five-scenario-preview.json` is a synthetic preview generated with the existing validator in this checkout. Once the Core contracts are present, the preview entry point uses their five sample results. The preview cannot create a live run or accept a Checker decision.

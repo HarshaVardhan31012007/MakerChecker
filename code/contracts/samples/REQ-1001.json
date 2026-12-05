@@ -47,7 +47,7 @@
         "zero_pad 9"
       ],
       "labels": [
-        "UNVERIFIED: document files not checked"
+        "SIMULATED: evidence register"
       ],
       "evidence": [
         {
@@ -132,10 +132,10 @@
   "case_findings": [],
   "labels": [
     "INFERRED: delivery_codes",
-    "UNVERIFIED: document files not checked"
+    "SIMULATED: evidence register"
   ],
   "engine_version": "1.0.0",
   "ruleset_version": "2026-12-05.1",
-  "ruleset_hash": "sha256:aa76b9b30c1952719a75dda6cfebc2da8bd1de7b663c800bd5ba78bed8ebcd01",
-  "input_hash": "sha256:098d615dff630d733968b246b6a798eb3a48a9a79aa742c95daf610023f50ad5"
+  "ruleset_hash": "sha256:2ebea025e096afae8b14beb608f49ae2f27bf2764dcd0070cd2057919b1cecb5",
+  "input_hash": "sha256:c25a1625da1f98a41ca37211cb235260993e24dd396a6c09290e83dba0d368d8"
 }

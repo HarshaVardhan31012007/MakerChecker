@@ -9,7 +9,13 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
+
+# A check on the repository file. The Docker image does not copy .env.example (the organisers pass it
+# with --env-file), so inside the image there is nothing to check.
+pytestmark = pytest.mark.skipif(not (ROOT / ".env.example").is_file(), reason=".env.example is not in this image")
 SRC = ROOT / "code" / "src" / "mcv"
 KEYS = {"AUDIT_HMAC_KEY", "SESSION_SECRET", "MAKER_CHECKER_HANDOFF_KEY", "MCV_AGENT_TOKEN"}
 

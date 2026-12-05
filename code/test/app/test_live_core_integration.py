@@ -134,6 +134,10 @@ def live_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("MCV_DATA_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("DEMO_PASSWORD", secrets.token_urlsafe(32))
     monkeypatch.setenv("AUDIT_HMAC_KEY", secrets.token_hex(32))
+    # These tests walk the manual two-reviewer baseline flow from a fresh start, so switch off the
+    # first-start import of the recorded baseline (covered in test_baseline_first_start.py).
+    from mcv.app.service import Service
+    monkeypatch.setattr(Service, "import_baseline_at_first_start", lambda self: None)
 
 
 def test_live_core_and_approved_scoped_alias(live_environment):

@@ -23,6 +23,7 @@ from mcv.adapters.limits import DEFAULT_LIMITS, ReaderLimits, read_bytes_limited
 from mcv.adapters.markdown import read_markdown_table
 from mcv.adapters.models import (
     ChangeEvent,
+    DocumentFile,
     EvidenceRow,
     HeaderRow,
     Inputs,
@@ -507,6 +508,44 @@ def _map_evidence(table: RawTable, source_spec: Mapping[str, Any]) -> tuple[Evid
     return tuple(rows)
 
 
+def _safe_document_ref(ref: str) -> bool:
+    """A register reference is read only if it is a plain relative path inside the evidence folder."""
+    if not ref or ref.startswith(("/", "~")) or "\\" in ref or ":" in ref or "\x00" in ref:
+        return False
+    return all(part not in ("", ".", "..") for part in ref.split("/"))
+
+
+def _document_fingerprints(
+    evidence_path: Path, rows: Sequence[EvidenceRow], limits: ReaderLimits
+) -> tuple[DocumentFile, ...]:
+    """SHA-256 of each document the register names, read from the evidence folder.
+
+    Always returns a tuple: the files were checked, so a missing one is reported by the engine as
+    EVIDENCE_MISSING instead of the register being trusted. References that are unsafe, leave the
+    folder, are symlinks, or exceed the file-size limit are never read.
+    """
+    base = evidence_path.parent.resolve()
+    found: dict[str, str] = {}
+    for row in rows:
+        ref = row.document_ref.strip()
+        if ref in found or not _safe_document_ref(ref):
+            continue
+        candidate = base.joinpath(*ref.split("/"))
+        try:
+            inside = [candidate, *(p for p in candidate.parents if base in p.parents)]
+            if any(p.is_symlink() for p in inside):      # the file or a folder below base
+                continue
+            resolved = candidate.resolve(strict=True)
+            if base not in resolved.parents or not resolved.is_file():
+                continue
+            if resolved.stat().st_size > limits.max_file_bytes:
+                continue
+            found[ref] = hashlib.sha256(resolved.read_bytes()).hexdigest()
+        except (OSError, RuntimeError):
+            continue
+    return tuple(DocumentFile(ref, digest) for ref, digest in sorted(found.items()))
+
+
 def _compute_fingerprint(raw_by_source: Mapping[str, bytes]) -> str:
     hasher = hashlib.sha256()
     for key in sorted(raw_by_source):
@@ -545,6 +584,7 @@ def load_inputs(
 
     raw_by_source: dict[str, bytes] = {}
     tables: dict[str, RawTable] = {}
+    paths: dict[str, Path] = {}
     effective_specs: dict[str, Mapping[str, Any]] = {}
 
     for key in ("request", "change_log", "evidence"):
@@ -561,13 +601,16 @@ def load_inputs(
         )
         tables[key] = table
         raw_by_source[key] = raw_bytes
+        paths[key] = path
         effective_specs[key] = eff_spec
 
+    evidence = _map_evidence(tables["evidence"], effective_specs["evidence"])
     return Inputs(
         requests=_map_requests(tables["request"], effective_specs["request"]),
         change_events=_map_change_events(tables["change_log"], effective_specs["change_log"]),
-        evidence=_map_evidence(tables["evidence"], effective_specs["evidence"]),
+        evidence=evidence,
         input_fingerprint=_compute_fingerprint(raw_by_source),
+        documents=_document_fingerprints(paths["evidence"], evidence, limits),
     )
 
 
