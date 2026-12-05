@@ -300,7 +300,7 @@ def test_rewritten_chain_without_key_is_caught(env, tmp_path):
     assert not rep.ok
 
 
-@settings(max_examples=80, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@settings(max_examples=80, deadline=None, database=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(data=st.data())
 def test_any_single_byte_change_in_any_field_is_caught(env, data):
     if env.store.chain_head()[0] < 5:
@@ -331,7 +331,7 @@ def test_any_single_byte_change_in_any_field_is_caught(env, data):
         assert rep.problem
 
 
-@settings(max_examples=40, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@settings(max_examples=40, deadline=None, database=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(details=st.dictionaries(st.text(max_size=8), st.one_of(st.none(), st.integers(), st.text(max_size=20),
                                                                st.booleans()), max_size=5))
 def test_any_details_round_trip_through_the_chain(env, details):
