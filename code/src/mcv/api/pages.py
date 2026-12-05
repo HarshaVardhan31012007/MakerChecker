@@ -225,7 +225,7 @@ def login(body: LoginBody, response: Response):
         key=SESSION_COOKIE,
         value=token,
         httponly=True,
-        samesite="lax",
+        samesite="strict",
         path="/",
         max_age=SESSION_TTL_SECONDS,
     )
@@ -234,7 +234,7 @@ def login(body: LoginBody, response: Response):
 
 @router.post("/api/auth/logout")
 def logout(response: Response):
-    response.delete_cookie(key=SESSION_COOKIE, path="/")
+    response.delete_cookie(key=SESSION_COOKIE, path="/", httponly=True, samesite="strict")
     return {"ok": True}
 
 
