@@ -91,3 +91,8 @@ aside{background:var(--paper-deep);color:var(--ink);border-right:1px solid var(-
 .desk .role-icon{display:none}
 .desk small,.account small{color:var(--muted);font:500 .68rem var(--sans);letter-spacing:.1em;text-transform:uppercase}
 .desk strong{font:500 1.2rem/1.2 var(--serif);color:var(--ink)}
+nav{gap:2px}
+nav a{color:var(--ink-soft);border-radius:2px;padding:9px 10px;font-size:.9rem;position:relative;transition:background-color .18s var(--ease-out),color .18s var(--ease-out)}
+nav a:hover{background:color-mix(in srgb,var(--sheet) 70%,transparent);color:var(--ink)}
+nav a[aria-current]{background:var(--sheet);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(27,43,44,.08)}
+nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{color:var(--teal)}
