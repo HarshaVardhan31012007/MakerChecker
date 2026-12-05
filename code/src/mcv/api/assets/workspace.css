@@ -81,3 +81,5 @@ tbody tr{transition:background-color .15s var(--ease-out)}
 tbody tr:hover{background:color-mix(in srgb,var(--paper-deep) 55%,transparent)}
 .tag{display:inline-flex;align-items:center;gap:7px;background:none;padding:0;border-radius:0;font:500 .84rem var(--sans);color:var(--ink-soft);white-space:nowrap}
 .tag::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid currentColor;flex:none}
+.tag.good{color:var(--teal);background:none}.tag.good::before{background:currentColor}
+.tag.warn{color:var(--amber);background:none}.tag.warn::before{background:currentColor}
