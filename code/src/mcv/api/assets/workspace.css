@@ -100,3 +100,7 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .more-tools summary::-webkit-details-marker{display:none}
 .more-tools summary::after{content:"";display:inline-block;width:5px;height:5px;margin-left:8px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s var(--ease-out)}
 .more-tools[open] summary::after{transform:translateY(1px) rotate(-135deg)}
+.account{border-top:1px solid var(--rule);padding:16px 6px 0}
+.account strong{font:500 .95rem var(--sans);color:var(--ink)}
+.account button{color:var(--ink-soft);border-color:var(--rule);font-size:.8rem;padding:4px 10px;margin-top:8px}
+.account button:hover{border-color:var(--ink);color:var(--ink);background:transparent}
