@@ -4,7 +4,7 @@ import pytest
 
 from mcv.api.main import create_app
 from mcv.app.service import Ports, Refused, Service, Unavailable
-from mcv.store import Store, digest
+from mcv.store import IntegrityError, Store, digest
 
 
 @pytest.fixture
@@ -106,6 +106,37 @@ def test_landing_has_role_sign_ins_and_preview_works():
 
         unauth = client.get("/api/cases")
         assert unauth.status_code == 401
+
+
+def test_failed_verification_reaches_admin_independently_of_ledger(monkeypatch, live_service):
+    monkeypatch.setenv("SESSION_SECRET", "S" * 40)
+    monkeypatch.setenv("DEMO_PASSWORD", "demo-secret-123")
+    monkeypatch.setenv("MCV_DATA_DIR", str(live_service.store.path.parent))
+
+    def broken_verification(actor):
+        raise IntegrityError("Audit verification failed at entry 7")
+
+    app = create_app(service_factory=lambda: live_service)
+    with TestClient(app) as client:
+        def login(user):
+            assert client.post("/api/auth/login", json={"username": user, "password": "demo-secret-123"}).is_success
+
+        login("maker1")
+        assert client.get("/api/verify").is_success
+        monkeypatch.setattr(live_service, "verify", broken_verification)
+        failed = client.get("/api/verify")
+        assert failed.status_code == 500
+        assert "reported to Admin" in failed.json()["detail"]
+        assert client.get("/api/audit/alerts").status_code == 403
+        login("checker1")
+        assert client.get("/api/audit/alerts").status_code == 403
+        login("admin1")
+        app.state.service = None
+        alerts = client.get("/api/audit/alerts").json()["alerts"]
+        assert len(alerts) == 1
+        assert alerts[0]["reason"] == "Audit verification failed at entry 7"
+        assert alerts[0]["staff"] == "NAC800"
+        assert alerts[0]["at"]
 
 
 def test_auth_cookie_and_tamper_rejection(monkeypatch, live_service):

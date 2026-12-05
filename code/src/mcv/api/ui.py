@@ -5,21 +5,20 @@ from html import escape
 PAGES = {
     "maker": {"intake": "Submit a batch", "rules": "Approved rules", "aliases": "Alias dictionary",
               "analytics": "My analytics", "audit": "Audit log"},
-    "checker": {"review": "Review a batch", "source-review": "Other case reviews", "replay": "Suggestions & replay", "analytics": "Review analytics",
+    "checker": {"review": "Review a batch", "replay": "Suggestions & replay", "analytics": "Review analytics",
                 "audit": "Audit log"},
     "admin": {"approvals": "Approval inbox", "audit": "Audit log"},
 }
-DESCRIPTIONS = {"maker": "Upload customer requests and Maker results.",
-                "checker": "Review matches and exceptions across a batch.",
-                "admin": "Review rule changes and govern approvals."}
-INTRO = {"intake": "Upload one CSV of customer requests and one CSV of Maker results.",
-         "rules": "Use these published rules to understand how the Checker reviews your two CSV files. Only the Checker runs the batch comparison.",
-         "aliases": "Look up approved source labels and their canonical fields.",
-         "review": "Check which requests match and which need a correction.",
-         "source-review": "Review cases from the configured feeds.",
-         "replay": "Inspect recommendations and replay their impact before publication.",
-         "approvals": "Review proposed rules and ML mappings against their replay results.",
-         "audit": "Read recent activity from the integrity-checked audit ledger."}
+DESCRIPTIONS = {"maker": "Submit the customer requests and the changes you made.",
+                "checker": "Review differences and decide which cases need follow-up.",
+                "admin": "Decide which rules the system should use for future batches."}
+INTRO = {"intake": "Send the two CSVs together. Matching cases are approved automatically. A Checker reviews the exceptions.",
+         "rules": "The Checker service applies these rules when you submit both CSVs.",
+         "aliases": "Find the name the Checker uses for each label in your files.",
+         "review": "Open a case to compare what the customer requested with what was recorded. Matching cases already have an automatic approval.",
+         "replay": "See which rule changes were tested on your batches and which went to Admin.",
+         "approvals": "Choose a request to see what would change before you approve or reject it.",
+         "audit": "See who took each action and when. Verify the audit chain to check the recorded history."}
 ICONS = {
     "maker": "M4 17v3h16v-3 M12 15V4 M7 9l5-5 5 5",
     "checker": "M10 4a6 6 0 1 0 .01 0 M15 15l5 5 M7.5 10l1.8 1.8 3.5-3.6",
@@ -30,7 +29,7 @@ ICONS = {
     "audit": "M4 6h16 M4 12h16 M4 18h16",
     "replay": "M4 10a8 8 0 1 1 1 8 M4 4v6h6",
 }
-PAGE_ICONS = {"intake": "maker", "review": "checker", "source-review": "checker", "approvals": "admin"}
+PAGE_ICONS = {"intake": "maker", "review": "checker", "approvals": "admin"}
 
 
 def home(role):
@@ -47,9 +46,10 @@ def brand():
 
 
 def shell(title, body, role="", page="", staff=""):
+    charts = '<script src="/assets/checker-analytics.js" defer></script>' if (role, page) == ("checker", "analytics") else ""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} · Counterpart</title>
-<link rel="stylesheet" href="/assets/workspace.css"><script src="/assets/batch.js" defer></script><script src="/assets/workspace.js" defer></script></head>
+<link rel="stylesheet" href="/assets/workspace.css"><script src="/assets/batch.js" defer></script>{charts}<script src="/assets/workspace.js" defer></script></head>
 <body data-role="{role}" data-page="{page}" data-staff="{escape(staff, quote=True)}">
 <a class="skip" href="#mainWorkspace">Skip to content</a>{body}
 <div id="notice" aria-live="polite"></div></body></html>"""
@@ -69,11 +69,11 @@ def landing(role=None):
 <h2>{r.title()}</h2><p>{DESCRIPTIONS[r]}</p><span class="card-link">Sign in as {r.title()} <b>↗</b></span></a>""" for r in PAGES)
     body = f"""{header}<main class="landing" id="mainWorkspace" role="main">
 <section class="hero"><div><div class="eyebrow"><span class="line"></span> Maker–Checker validation</div>
-<h1>Choose your<br><em>workspace.</em></h1><p>Sign in to prepare a submission, check a case or approve a rule change.</p></div>
-<div class="diagram" aria-label="Customer requests and Maker results feed an independent review">
-<div class="paper back"><small>SOURCE REQUESTS</small><i></i><i></i></div>
-<div class="paper front"><small>ACTUAL RESULTS</small><i></i><i></i><i></i></div>
-<div class="seal">{icon("checker")} Independent review</div></div></section>
+<h1>Choose your<br><em>workspace.</em></h1><p>Compare the changes customers asked for with the changes recorded in the system.</p></div>
+<div class="comparison-example"><h2>Example · Delivery method</h2>
+<dl><div><dt>Customer requested</dt><dd>Email</dd></div>
+<div><dt>Maker recorded</dt><dd>Mail</dd></div></dl>
+<p><span class="tag warn">Exception</span> A Checker reviews the difference.</p></div></section>
 <section class="roles" aria-label="Workspace sign in">{cards}</section></main>"""
     return shell("Maker–Checker validation", body)
 
@@ -85,18 +85,17 @@ def workspace(actor, role, page):
                 f'{icon(PAGE_ICONS.get(key, key))}{escape(label)}</a>')
 
     links = [link(key, label) for key, label in PAGES[role].items()]
-    if role in {"maker", "checker"}:
-        opened = "" if page == next(iter(PAGES[role])) else " open"
-        nav = links[0] + f'<details class="more-tools"{opened}><summary>More tools</summary>' + "".join(links[1:]) + "</details>"
-    else:
-        nav = "".join(links)
+    nav = "".join(links)
     title = PAGES[role][page]
+    alert_region = '<div id="audit-alerts" aria-live="polite"></div>' if role == "admin" else ""
     sub = INTRO.get(page, "Track your submissions and intake outcomes." if role == "maker" else "Monitor eligible cases, exceptions and review workload.")
+    feed = ('<section class="panel"><h2>Updates</h2><div id="updates">Loading updates…</div></section>'
+            if page == next(iter(PAGES[role])) else "")
     body = f"""<div class="layout"><aside>{brand()}<div class="desk"><span class="role-icon {role}">{icon(role)}</span>
 <div><small>WORKSPACE</small><strong>{role.title()} desk</strong></div></div><nav aria-label="{role.title()} pages">{nav}</nav>
 <div class="account"><strong>{escape(actor.user)}</strong><small>{escape(actor.staff_id)}</small><button id="logout">Sign out</button></div>
 </aside><main id="mainWorkspace" role="main"><header class="bar"><span>{role.title()} workspace &nbsp; / &nbsp; {escape(title)}</span>
 <span class="environment"><i></i> SIMULATED</span></header><div class="content">
 <div class="page-heading"><div><h1>{escape(title)}</h1><p>{sub}</p></div><button id="refresh">Refresh ↻</button></div>
-<div id="page-content" aria-live="polite"><p>Loading records…</p></div></div></main></div>"""
+{alert_region}<div id="page-content" aria-live="polite"><p>Loading records…</p></div>{feed}</div></main></div>"""
     return shell(title, body, role, page, actor.staff_id)

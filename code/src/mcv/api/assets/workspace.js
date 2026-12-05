@@ -54,17 +54,15 @@ listen("logout","click",async()=>{await api("/api/auth/logout","POST");location.
 const root=$("page-content");
 const casePath=id=>"/api/cases/"+enc(id);
 const proposalPath=id=>"/api/proposals/"+enc(id);
-const caseHref=id=>`/workspace/checker/source-review?case=${enc(id)}`;
-const reviewLink=id=>`<a href="${esc(caseHref(id))}">${esc(id)}</a>`;
+const replayLink=id=>`<a href="/workspace/checker/replay?case=${enc(id)}">${esc(id)}</a>`;
 const url=new URL(location.href);
 const setQuery=(key,value)=>{url.searchParams.set(key,value);history.replaceState(null,"",url);};
 const caseOptions=(cases,selected)=>cases.map(c=>`<option ${c.request_id===selected?"selected":""} value="${esc(c.request_id)}">${esc(c.request_id)} · ${esc(c.result.verdict)}</option>`).join("");
-function feedPanel(){return panel("Updates",'<div id="updates">Loading updates…</div>');}
 async function updates(){
     const box=$("updates");if(!box)return;
     try{
         const data=await api("/api/updates");
-        box.innerHTML=data.updates.length?`<ul class="feed">${data.updates.slice(0,8).map(x=>`<li>${x.proposal_id?`<a href="?proposal=${enc(x.proposal_id)}">${esc(x.message)}</a>`:esc(x.message)}<time datetime="${esc(x.at)}">${esc(date(x.at))}</time></li>`).join("")}</ul>`:empty("New submissions, reviews and published rules will appear here.");
+        box.innerHTML=data.updates.length?`<ul class="feed">${data.updates.map(x=>`<li>${x.proposal_id?`<a href="?proposal=${enc(x.proposal_id)}">${esc(x.message)}</a>`:esc(x.message)}<time datetime="${esc(x.at)}">${esc(date(x.at))}</time></li>`).join("")}</ul>`:empty("Rule proposals and published rule or alias changes will appear here.");
     }catch(err){box.textContent=err.message;}
 }
 function encodedFile(file){return new Promise((resolve,reject)=>{
@@ -125,12 +123,13 @@ function approvedRules(rules, hash) {
     const fields = Object.entries(rules.fields).map(([name, spec]) => fieldInstructions(name, spec, rules.code_tables));
     fields.push(["Other fields", "Compare the original text exactly, including spaces, case and leading zeros.", 'Requested "0012" and recorded "12" differ.']);
     const checks = panel("How each field is checked", table(["Field", "What the Checker does to both values", "Example"], fields));
-    const flags = panel("What the Checker flags", `<p>A request is a Match when every field matches. Any flagged field makes the request an Exception.</p>` +
+    const flags = panel("What the Checker flags", `<p>A case receives PASS when all fields and required evidence checks pass. A failed check produces EXCEPTION.</p>` +
         table(["Flag", "When it appears"], [
             ["Duplicate key", "Either CSV has more than one entry for the same request, customer and field. The Checker cannot choose a unique pair."],
             ["Unrequested result", "The Maker recorded a field change with no corresponding customer request."],
             ["Missing result", "The customer requested a field change and the results contain no entry for it."],
             ["Invalid value", "One or both values fail a field rule, such as an unrecognised code in a lookup table or a number that fails its format check."],
+            ["Missing evidence", "Required evidence could not be verified against the server register for this request and change ID."],
             ["Value differs", "Both entries exist and pass their format checks, but the compared values differ."]
         ]));
     const publication = `<section class="panel"><p>Published ruleset ${meta(rules.ruleset_version)}</p>
@@ -153,8 +152,22 @@ async function library(){
         else for(const [scope,labels] of Object.entries(spec.aliases??{}))append(scope,labels);
         for(const [scope,labels] of Object.entries(spec.source_aliases??{}))append(scope,labels);
     }
-    root.innerHTML=`<div class="stack">${panel("Approved word maps",table(["Source label","Canonical field","Source scope"],maps))}
-        ${panel("Published version",`<p>Ruleset ${esc(rules.ruleset_version)} &nbsp; ${tag("published")}</p>${meta(hash)}`)}</div>`;
+    root.innerHTML=`<div class="stack">${panel("Approved field names",table(["Label in the file","Field the Checker uses","Applies to"],maps))}
+        ${panel("Published version",`<p>Ruleset ${esc(rules.ruleset_version)} &nbsp; ${tag("published")}</p>
+            <details><summary>Technical details</summary>
+                <p>Configuration fingerprint</p>
+                <div class="row">${meta(hash)}<button type="button" id="copy-fingerprint" aria-label="Copy fingerprint">Copy</button></div>
+                <p id="copy-status" class="mini" role="status"></p>
+            </details>`)}</div>`;
+    listen("copy-fingerprint", "click", async () => {
+        const status = $("copy-status");
+        try {
+            await navigator.clipboard.writeText(hash);
+            status.textContent = "Fingerprint copied.";
+        } catch {
+            status.textContent = "Clipboard unavailable. Select the fingerprint and copy it manually.";
+        }
+    });
 }
 function breakdown(title, rows) {
     const largest = Math.max(1, ...rows.map(([, count]) => count));
@@ -163,101 +176,255 @@ function breakdown(title, rows) {
     ).join("");
     return panel(title, chart || empty("No activity to chart yet."));
 }
-async function analytics(){
-    const d=await api("/api/analytics/"+role),maker=role==="maker";
-    const metric=maker?[["Submissions",d.submitted_count],["Distinct cases",d.unique_case_count],["Intake refusals",d.intake_failure_count]]:
-        [["Awaiting review",d.pending_case_count],["Cases with exceptions",d.exception_case_count],["Findings",d.finding_count]];
-    const batches=await api("/api/batches");
-    const batchCounts=["Awaiting check","Approved","Needs correction"].map(status=>[status,batches.filter(r=>r.status===status).length]);
-    root.innerHTML=panel("CSV batches",stats(batchCounts))+'<h2 class="source-metrics">Other source cases</h2>'+stats(metric)+'<div class="stack">'+(maker?
-        breakdown("Cases by review status",Object.entries(d.cases_by_status)) +
-        panel("Submission history",table(["Request","Review status","Verdict","Submitted"],d.submissions.map(r=>[esc(r.request_id),tag(r.status),tag(r.verdict),esc(date(r.submitted_at))]),"You have not submitted any cases."))+
-        panel("Intake refusals",table(["Request","Reason","When"],d.intake_failures.map(r=>[esc(r.request_id),esc(human(r.reason)),esc(date(r.at))]),"No refused submissions.")):
-        breakdown("Queue by verdict",[["PASS",d.queue.filter(r=>r.verdict==="PASS").length],["EXCEPTION",d.exception_case_count]]) +
-        panel("Eligible queue",table(["Request","Verdict","Age (hours)","Signatures left"],d.queue.map(r=>[reviewLink(r.request_id),tag(r.verdict),esc(r.validation_age_hours),esc(r.approvals_remaining)]),"Your review queue is clear."))+
-        ["reason","field"].map(key=>panel("Findings by "+key,table([key==="field"?"Field":"Reason","Count","Requests"],d["findings_by_"+key].map(r=>[esc(r[key]),esc(r.finding_count),r.request_ids.map(reviewLink).join(", ")])))).join(""))+"</div>";
-}
-async function audit(){
-    const {events}=await api("/api/audit");
-    root.innerHTML=panel(role==="admin"?"System activity":"My activity",`<p class="mini">Read-only · most recent 100 events</p>${table(["Sequence","Time","Staff","Event"],events.map(e=>[esc(e.seq),esc(date(e.at)),meta(e.actor),esc(human(e.action))]))}<div class="row"><button id="verify">Verify audit chain</button><span id="integrity" role="status"></span></div>`);
-    listen("verify","click",async()=>{const d=await api("/api/verify");$("integrity").textContent=`${d.entries} entries verified · ${d.head.slice(0,16)}`;});
+function submissionChart(days, counts) {
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    const peak = Math.max(...counts);
+    const top = peak <= 1 ? 1 : Math.ceil(peak / 2) * 2;
+    const x = i => 38 + i * 388 / (days.length - 1);
+    const y = count => 116 - 94 * count / top;
+    const label = day => day.toLocaleDateString(undefined, {month:"short", day:"numeric"});
+    const points = counts.map((count, i) => `${x(i)},${y(count)}`).join(" ");
+    const ticks = top === 1 ? [0, 1] : [0, top / 2, top];
+    const grid = ticks.map(value => `<line x1="38" x2="426" y1="${y(value)}" y2="${y(value)}"/>
+        <text x="30" y="${y(value)+4}" text-anchor="end">${value}</text>`).join("");
+    const dates = [0, Math.floor(days.length / 2), days.length - 1].map((i, n) =>
+        `<text x="${x(i)}" y="140" text-anchor="${["start","middle","end"][n]}">${esc(label(days[i]))}</text>`).join("");
+    const markers = counts.map((count, i) => `<circle cx="${x(i)}" cy="${y(count)}" r="${days.length === 7 ? 3.5 : 2}">
+        <title>${esc(label(days[i]))} · ${count} batches</title></circle>`).join("");
+    const graph = `<svg class="volume-chart" viewBox="0 0 440 150" role="img" aria-label="Daily submissions, ${total} batches in this period. Peak daily count: ${peak}.">
+        <g class="chart-grid">${grid}${dates}</g>
+        <polygon points="38,116 ${points} 426,116" fill="#e2f1e9"/>
+        <polyline points="${points}" fill="none" stroke="#1e705c" stroke-width="2.8"/>
+        <g fill="#1e705c">${markers}</g></svg>`;
+    const data = days.map((day, i) => [esc(label(day)), counts[i]]);
+    return panel("Daily submissions", `<p class="mini">CSV batches submitted per day</p>${graph}
+        ${total ? "" : '<p class="mini">No batches submitted during this period.</p>'}
+        <details><summary>View daily counts</summary>${table(["Date","Batches"], data)}</details>`);
 }
 
-function side(value){
-    if(!value)return '<span class="mini">Unavailable</span>';
-    return `<strong>${esc(value.raw)}</strong><div class="mini">Normalised · ${esc(value.normalised)}</div>
-    ${value.old?`<div class="mini">Previous · ${esc(value.old.raw)}</div>`:""}<div class="mini">${esc(value.source)}</div>`;
-}
-function findings(items){
-    return (items??[]).map(x=>`<div class="detail"><strong>${esc(x.code)}</strong> ${meta(x.rule)}
-    <p>${esc(x.reason??x.side??"")}</p>${x.detail?`<p>${esc(x.detail)}</p>`:""}</div>`).join("");
-}
-let reviewGeneration=0;
-async function review(){
-    const {cases}=await api("/api/cases");
-    const selected=url.searchParams.get("case");
-    root.innerHTML=`<div class="stack">${panel("Case queue",`<label>Open a case<select id="case-select">${caseOptions(cases,selected)}</select></label>
-    <div class="row"><a class="button" href="/api/export.csv">Export queue CSV</a></div>`)}
-    <div id="case-detail" class="stack"></div>${feedPanel()}</div>`;
-    void updates();
-    listen("case-select","change",()=>openCase($("case-select").value));
-    if(cases.length)await openCase($("case-select").value);
-    else $("case-detail").innerHTML=empty("No validated cases are available.");
-}
-async function openCase(id){
-    const epoch=++reviewGeneration,box=$("case-detail");
-    box.textContent="Opening case…";setQuery("case",id);
-    const c=await api(casePath(id));if(epoch!==reviewGeneration)return;
-    const r=c.result,fields=r.fields??[],info=c.can_inspect_values;
-    const docsPath=`${casePath(id)}/runs/${enc(c.run_id)}/documents`;
-    const columns=["Field","Result","Expected","Actual","Checks applied"];
-    box.innerHTML=panel(id,`<div class="row">${tag(r.verdict)} ${tag(c.status)} <span>${esc(c.approvals)} of ${esc(c.required_checkers)} signatures</span></div>
-    <p>Customer ${esc(c.customer_id_masked)}</p>${!info?'<p class="mini">Values and supporting documents are available to an eligible independent Checker after submission.</p>':""}`)+
-    stats([["Fields reviewed",fields.length],["Passed",fields.filter(f=>f.result==="PASS").length],["Exceptions",fields.filter(f=>f.result==="EXCEPTION").length],["Evidence records",r.summary?.documents??0]])+
-    panel("Field comparison",table(columns,fields.map(f=>[meta(f.field),tag(f.result),side(f.expected),side(f.actual),esc((f.checks_run??[]).join(", "))])))+
-    panel("Findings & evidence",findings(r.case_findings)+fields.map(f=>`<details class="detail" ${f.result==="EXCEPTION"?"open":""}><summary>${esc(f.field)} · ${esc(f.result)}</summary>
-    ${findings(f.findings)||'<p>No field exceptions.</p>'}${table(["Evidence reference","Integrity","SHA-256","Source"],(f.evidence??[]).map(e=>[esc(e.document_ref),tag(e.status),meta(e.document_sha256),esc(e.source)]),"No register entries to display.")}
-    <p class="mini">${esc((f.labels??[]).join(" · "))}</p>${info?details("Full field trace",f):""}</details>`).join("")+
-    (info?'<h3>Maker attachments</h3><div id="docs">Loading documents…</div>':""))+
-    panel("Review decision",table(["Staff","Decision","Note","Recorded"],(c.decisions??[]).map(d=>[meta(d.actor),tag(d.choice),esc(d.note),esc(date(d.at))]),"No decisions recorded on this run.")+
-    (c.can_decide?`<form id="decision"><label>Decision note<textarea name="note" maxlength="2000" placeholder="Explain your review. A reason is required to approve an exception."></textarea></label>
-    <div class="row"><button class="primary" value="Approve">Approve case</button><button value="Investigate">Investigate</button></div><p class="feedback" role="alert"></p></form>`:""))+
-    panel("Run record",`<div class="row"><a class="button" href="${esc(casePath(id))}/packet" target="_blank" rel="noopener">Open audit packet</a>
-    <a class="button" href="/workspace/checker/replay?case=${enc(id)}">Suggestions & replay →</a></div>${details("Run, input and ruleset fingerprints",{run:c.run_id,input:c.input_hash,result:c.result_hash,ruleset:c.ruleset_hash,engine:c.engine_hash})}`);
-    listen("decision","submit",async(e,form)=>{
-        const choice=e.submitter.value;
-        await api(casePath(id)+"/decide","POST",{choice,note:form.note.value,run_id:c.run_id,result_hash:c.result_hash});
-        notify("Decision recorded.");await openCase(id);await updates();
+const batchStatuses = ["Waiting for review", "Approved", "Needs correction", "Awaiting comparison", "Investigate"];
+
+function batchStatusChart(counts) {
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    const colors = ["#47738a", "#28745b", "#ab631c", "#746884", "#944b48"];
+    let offset = 0;
+    const segments = counts.map((count, i) => {
+        const start = offset;
+        offset += total ? 100 * count / total : 0;
+        return `${colors[i]} ${start}% ${offset}%`;
     });
-    if(info){
-        const docs=await api(docsPath);if(epoch!==reviewGeneration)return;
-        $("docs").innerHTML=table(["Document","Bytes","SHA-256"],docs.map((d,i)=>[`<a href="${esc(docsPath)}/${i}" download>${esc(d.name)}</a>`,esc(d.size),meta(d.sha256)]),"This validation run has no attached documents.");
+    const ring = total ? `conic-gradient(${segments.join(",")})` : "#e5eae6";
+    const legend = batchStatuses.map((label, i) => `<li><i style="background:${colors[i]}" aria-hidden="true"></i>${label}<b>${counts[i]}</b></li>`).join("");
+    return panel("Batch review status", `<p class="mini">Current status of batches submitted in this period</p>
+        <div class="status-ring" style="background:${ring}"><div><strong>${total}</strong><span>${total === 1 ? "batch" : "batches"}</span></div></div>
+        <ul class="status-legend">${legend}</ul>`);
+}
+
+function drawMakerCharts(batches) {
+    const period = Number($("chart-period").value);
+    const today = new Date();
+    const days = Array.from({length:period}, (_, i) =>
+        new Date(today.getFullYear(), today.getMonth(), today.getDate() - period + 1 + i));
+    const indexes = new Map(days.map((day, i) => [day.getTime(), i]));
+    const counts = days.map(() => 0);
+    const statuses = Object.fromEntries(batchStatuses.map(status => [status, 0]));
+    for (const batch of batches) {
+        const submitted = new Date(batch.at);
+        const i = indexes.get(submitted.setHours(0, 0, 0, 0));
+        if (i === undefined) continue;
+        counts[i]++;
+        statuses[batch.status]++;
+    }
+    $("maker-charts").innerHTML = submissionChart(days, counts) + batchStatusChart(Object.values(statuses));
+}
+
+async function analytics(){
+    if (role === "checker") return checkerAnalytics();
+    const selectedPeriod = $("chart-period")?.value ?? "7";
+    const [d,batches]=await Promise.all([api("/api/analytics/"+role),api("/api/batches")]);
+    const metric=[["Submissions",d.submitted_count],["Distinct cases",d.unique_case_count],["Intake refusals",d.intake_failure_count]];
+    const batchCounts=batchStatuses.map(status=>[status,batches.filter(r=>r.status===status).length]);
+    const charts = `<div class="chart-toolbar"><h2>My CSV batches</h2><div class="chart-filter"><label for="chart-period">Period</label>
+        <select id="chart-period"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></div></div>
+        <div id="maker-charts" class="batch-charts"></div>
+        <details class="all-time-counts"><summary>All-time batch totals</summary>${table(["Review status","Batches"],batchCounts)}</details>`;
+    root.innerHTML=charts+'<details class="all-time-counts"><summary>Cases from other data sources</summary>'+stats(metric)+'<div class="stack">'+
+        breakdown("Cases by review status",Object.entries(d.cases_by_status)) +
+        panel("Submission history",table(["Request","Review status","Verdict","Submitted"],d.submissions.map(r=>[esc(r.request_id),tag(r.status),tag(r.verdict),esc(date(r.submitted_at))]),"You have not submitted any cases."))+
+        panel("Intake refusals",table(["Request","Reason","When"],d.intake_failures.map(r=>[esc(r.request_id),esc(human(r.reason)),esc(date(r.at))]),"No refused submissions."))+"</div></details>";
+    $("chart-period").value = selectedPeriod;
+    drawMakerCharts(batches);
+    listen("chart-period", "change", () => drawMakerCharts(batches));
+}
+async function refreshAuditAlerts() {
+    const region = $("audit-alerts");
+    if (!region) return;
+    try {
+        const {alerts} = await api("/api/audit/alerts");
+        if (!alerts.length) { region.innerHTML = ""; return; }
+        const latest = alerts[0];
+        const content = page === "audit"
+            ? table(["Time", "Reported by", "Error"], alerts.map(a => [esc(date(a.at)), meta(a.staff), esc(a.reason)]))
+            : `<p>Latest failure · ${esc(date(latest.at))} · <a href="/workspace/admin/audit">View audit alerts</a></p>`;
+        region.innerHTML = panel("Audit verification failures", content);
+    } catch (err) {
+        region.innerHTML = panel("Audit verification failures", `<p class="error">${esc(err.message)}</p>`);
     }
 }
-const proposalLink=p=>`<a href="/workspace/${role}/${role==="admin"?"approvals":"replay"}?proposal=${enc(p.proposal_id)}">${esc(p.proposal_id.slice(0,12))}</a>`;
+
+async function audit() {
+    const failureKey = "audit-verification-failure:" + staff;
+    const showFailure = message => {
+        const result = $("integrity");
+        result.className = "verification-failed";
+        result.innerHTML = `<strong>Verification failed</strong> · ${esc(message)}`;
+    };
+    if (!$("verify")) {
+        root.innerHTML = panel(role === "admin" ? "System activity" : "My activity",
+            `<p class="mini">Read-only · newest first</p><div id="audit-events"></div><button id="older-events" hidden>Load older events</button>
+            <div class="row"><button id="verify">Verify audit chain</button><span id="integrity" role="status" aria-atomic="true"></span></div>`);
+        const previousFailure = sessionStorage.getItem(failureKey);
+        if (previousFailure) showFailure(previousFailure);
+        listen("verify", "click", async () => {
+            const result = $("integrity");
+            result.className = "";
+            result.textContent = "Verifying…";
+            try {
+                const d = await api("/api/verify");
+                result.textContent = `${d.entries} entries verified · ${d.head.slice(0,16)}`;
+                sessionStorage.removeItem(failureKey);
+            } catch (err) {
+                const message = err instanceof TypeError ? "Unable to confirm delivery to Admin. Check your connection and retry." : err.message;
+                showFailure(message);
+                sessionStorage.setItem(failureKey, message);
+                if (role === "admin") void refreshAuditAlerts();
+            }
+        });
+    }
+    const history = [];
+    const older = $("older-events");
+    async function loadEvents() {
+      older.disabled = true;
+      try {
+        const cursor = history.length ? "?before=" + history[history.length - 1].seq : "";
+        const {events} = await api("/api/audit" + cursor);
+        history.push(...events);
+        older.hidden = events.length < 100;
+        $("audit-events").innerHTML = table(["Sequence","Time","Staff","Event","Resource","Outcome"], history.map(e =>
+            [esc(e.seq),esc(date(e.at)),meta(e.actor),esc(human(e.operation || e.action)),esc(Object.values(e.resource || {}).join(" / ")),esc(e.status == null ? (e.outcome || "") : "HTTP " + e.status)]));
+      } catch (err) {
+        $("audit-events").insertAdjacentHTML("beforeend", `<p class="error">Activity could not be loaded. ${esc(err.message)}</p>`);
+      } finally {
+        older.disabled = false;
+      }
+    }
+    older.onclick = loadEvents;
+    await loadEvents();
+}
+
+function approvalRequests(rows,selected){
+    const group=(key,label,fold=false)=>{
+        const items=rows.filter(p=>p.review_group===key);
+        if(!items.length)return key==="pending" ? '<p class="inbox-clear">You have no requests to approve.</p>' : "";
+        const list=items.map(p=>{
+            const current=p.proposal_id===selected;
+            const type=p.baseline?"Initial ruleset":p.kind;
+            return `<li><a class="inbox-request" ${current?'aria-current="true"':""}
+                href="?proposal=${enc(p.proposal_id)}"><span><strong>${esc(p.title)}</strong>
+                <small>${esc(type)} · ${esc(date(p.at))}${p.version?" · "+esc(p.version):""}</small></span>
+                ${key==="history"?tag(proposalStatus(p.status)):`<span class="request-action">${key==="pending"?"Review request":"View details"} <b aria-hidden="true">→</b></span>`}</a></li>`;
+        }).join("");
+        const heading=`${esc(label)} (${items.length})`;
+        return fold ? `<details class="inbox-group" ${items.some(p=>p.proposal_id===selected)?"open":""}><summary>${heading}</summary><ul>${list}</ul></details>` :
+            `<section class="inbox-group"><h3>${heading}</h3><ul>${list}</ul></section>`;
+    };
+    return group("pending","Needs your approval")+group("independent","Needs another Admin")+
+        group("stale","Needs a fresh replay",true)+group("history","Decision history",true);
+}
+function proposalStatus(status){
+    const names={pending:"Awaiting Admin review","UNAPPROVED RULESET":"Awaiting Admin review",ruleset_published:"Published",rule_rejected:"Rejected",rule_superseded:"Superseded"};
+    return names[status] ?? human(status);
+}
+function findingReason(f){
+    const reasons=f.replayed_fields.flatMap(field=>{
+        const evidence=field.evidence || [];
+        if(field.status==="Match")return evidence;
+        const descriptions={"Value differs":"Requested and recorded values differ","Missing result":"Requested field is missing from the results","Unrequested result":"Recorded change has no matching request"};
+        return [(descriptions[field.status] || field.status)+" ("+field.field+")",...evidence];
+    });
+    return [...new Set(reasons)].join(". ") || f.finding;
+}
+function impactCases(findings){
+    return findings.map(f=>`<details class="impact-case"><summary><strong>${esc(f.request_id)}</strong>
+        <span>${esc(f.finding==="Resolved"?"Resolved in replay":findingReason(f))}</span></summary>
+        <p class="mini">Customer ${esc(f.customer_id||"—")} · Batch ${meta(f.batch_id)}</p>
+        <div class="impact-comparison"><div><h4>Published rule · ${tag(f.before)}</h4>${replayFields(f.original_fields)}</div>
+        <div><h4>Proposed rule · ${tag(f.after)}</h4>${replayFields(f.replayed_fields)}</div></div></details>`).join("");
+}
+function adminBatchImpact(r){
+    const rate=r.relevant ? (r.resolved/r.relevant).toLocaleString(undefined,{style:"percent",maximumFractionDigits:2}) : "—";
+    const outstanding=r.findings.filter(f=>f.finding!=="Resolved");
+    const resolved=r.findings.filter(f=>f.finding==="Resolved");
+    const mapping=r.kind==="Field alias" ? `<div class="impact-mapping"><div><small>Label in actual results</small><strong>${esc(r.label)}</strong></div>
+        <span aria-hidden="true">→</span><div><small>Approved dictionary field</small><strong>${esc(r.field)}</strong></div></div>` : "";
+    return `<h3>${r.kind==="Field alias"?"Recognize an alternative field name":esc(replayTitle(r))}</h3>${mapping}
+        <section class="impact-outcome"><div><h4>Replay result</h4>
+        <strong class="impact-rate">${esc(rate)}</strong> <span>of relevant exceptions resolved</span>
+        <progress aria-label="Relevant cases resolved" value="${esc(r.resolved)}" max="${esc(r.relevant||1)}"></progress>
+        <p>${esc(r.resolved)} of ${esc(r.relevant)} distinct cases would pass.</p></div>
+        <div><h4>Effect on other checks</h4><strong class="impact-control">${r.regressions ? esc(r.regressions)+" regressions found" : "No new problems found"}</strong>
+        <p>Tested on ${esc(r.cases)} case records across ${esc(r.batches)} uploaded batches.</p></div></section>
+        <p class="mini">Submission requires more than 90% resolved, at least 3 distinct relevant cases and zero regressions.</p>
+        ${outstanding.length ? `<section class="impact-followup"><h4>Still needs review (${esc(outstanding.length)})</h4>${impactCases(outstanding)}</section>` : ""}
+        ${resolved.length ? `<details class="impact-resolved"><summary>View resolved findings (${esc(resolved.length)})</summary>${impactCases(resolved)}</details>` : ""}`;
+}
+function otherProposalImpact(p){
+    const ml=p.alias_suggestion, diff=p.diff||[], g=p.generation;
+    const title=ml ? `Recognize “${ml.label}” as ${ml.selected_field ?? ml.recommended_field}` : p.baseline?"Set the initial validation rules":"Change the validation rules";
+    const changed=diff.filter(row=>row.before!==row.after).length;
+    return `<h3>${esc(title)}</h3>${ml?`<p>${esc(ml.reason)}</p>`:""}
+        ${g?`<p>Generated for ${esc(g.field)}. Replay covered ${esc(g.current_cases)} current cases and ${esc(g.archived_cases)} saved case versions.</p>`:""}
+        <h4>Replay result</h4><p>${diff.length ? `${esc(changed)} of ${esc(diff.length)} affected case records changed verdict.` : "No case verdicts or findings changed."}</p>
+        ${diff.length?`<details><summary>View affected case records (${esc(diff.length)})</summary>${table(["Request","Before","After","Affected fields","Input"],diff.map(d=>[esc(d.request_id),tag(d.before??"New"),tag(d.after),esc(d.fields.map(f=>f.field).join(", ")||"Case findings"),esc(d.saved_snapshot?"Historical":"Current")]))}</details>`:""}`;
+}
 async function proposals(){
     const list=await api("/api/proposals");
     const rows=[...list.proposals].reverse();
-    if(role==="admin")rows.sort((a,b)=>Number(b.status==="pending")-Number(a.status==="pending"));
-    const selected=url.searchParams.get("proposal")??rows[0]?.proposal_id;
-    $("proposal-list").innerHTML=table(["Request","Type","Submitted by","State"],rows.map(p=>[proposalLink(p),esc(p.baseline?"Baseline":p.kind),meta(p.author),tag(p.status)]),"No approval requests have been submitted.");
-    if(!selected)return;
+    const active=rows.find(p=>p.proposal_id===url.searchParams.get("proposal"));
+    const selected=active?.proposal_id;
+    $("proposal-list").closest("section").hidden=Boolean(active);
+    $("admin-settings").hidden=Boolean(active);
+    if(!active){
+        $("proposal-list").innerHTML=approvalRequests(rows);
+        $("proposal-detail").innerHTML=url.searchParams.has("proposal")?empty("This request could not be found. Choose a request from the inbox."):"";
+        return;
+    }
     const p=await api(proposalPath(selected)), pending=p.status==="UNAPPROVED RULESET";
-    const ml=p.alias_suggestion;
-    const canSign=pending&&p.author!==staff&&!p.reviewers.includes(staff)&&!(p.selected_by??[]).includes(staff);
-    const diff=p.diff??[];
-    $("proposal-detail").innerHTML=panel("Proposal impact",`<p>${meta(p.proposal_id)} &nbsp;${tag(p.status)}</p>
-    <h3>${ml?"ML alias mapping":p.baseline?"Baseline ruleset":"Rule change"}</h3>
-    ${p.generation?`<p>Validation proposed ${esc(human(p.generation.kind))} for <strong>${esc(p.generation.field)}</strong> from ${esc(p.generation.case_ids.join(", "))}.</p>
-    <p>Rule Replay checked ${esc(p.generation.current_cases)} current cases and ${esc(p.generation.archived_cases)} saved case versions across ${esc(p.generation.archived_snapshots)} archived snapshots.</p>`:""}
-    ${ml?`<p>${esc(ml.label)} → <strong>${esc(ml.recommended_field)}</strong> · ${esc(ml.source??"All sources")}</p><p>${esc(ml.reason)}</p>${details("Ranking and originating case",ml)}`:""}
-    <p>Submitted by ${meta(p.author)} · ${esc(p.direction)} · ${new Set(diff.map(d=>d.request_id)).size} affected case(s)</p>
-    ${table(["Request","Before","After","Affected fields","Input"],diff.map(d=>[esc(d.request_id),tag(d.before??"New"),tag(d.after),esc(d.fields.map(f=>f.field).join(", ")||"Case findings"),esc(d.saved_snapshot?"Historical":"Current")]),"Replay found no change to case outcomes or findings.")}
-    ${details("Rule changes and replay findings",{changes:p.changes,diff})}${details("Candidate ruleset",p.candidate)}
-    <p>Reviewers · ${esc(p.reviewers.join(", ")||"None yet")}</p>
-    ${role==="admin"&&pending?`<div class="row"><button id="approve" class="primary" ${canSign?"":"disabled"}>Approve proposal</button></div>
-    ${!canSign?'<p class="mini">An independent Admin must sign this request.</p>':""}
-    <form id="reject"><label>Reason for rejection<input name="reason" required maxlength="2000"></label><button>Reject proposal</button><p class="feedback" role="alert"></p></form>`:""}`);
+    document.querySelector(".page-heading h1").textContent=active.title;
+    document.querySelector(".page-heading p").innerHTML='<a class="back-inbox" href="/workspace/admin/approvals">← All approval requests</a>';
+    const canSign=pending&&active.review_group==="pending"&&p.author!==staff&&!p.reviewers.includes(staff)&&!(p.selected_by??[]).includes(staff);
+    const technical=`<details class="impact-technical"><summary>Technical details</summary>
+        <p>Proposal ID · ${meta(p.proposal_id)}</p><p>Submitted by ${meta(p.author)} · Rule classification: ${esc(p.direction)}</p>
+        <p>Reviewers · ${esc(p.reviewers.join(", ")||"None yet")}</p>
+        ${p.batch_replay?.ranking?aliasScores(p.batch_replay.ranking):""}${p.alias_suggestion?details("Alias ranking and source",p.alias_suggestion):""}
+        ${p.generation?details("Generation details",p.generation):""}${details("Rule changes",p.changes)}
+        ${p.diff?.length?details("Replay findings",p.diff):""}${details("Candidate ruleset",p.candidate)}</details>`;
+    const reviewNotice=pending && !canSign ? `<p class="review-notice">${active.review_group==="stale"?"This test result is out of date. The rule needs to be tested again before an Admin can approve it.":"Another Admin must approve this request to keep the review independent."}</p>` : "";
+    const decision=role==="admin" && pending ? `<div class="impact-decision"><h4>Admin decision</h4>
+        ${canSign?`<p>${p.baseline?"The initial ruleset needs two independent Admin signatures.":"Approval publishes this rule for future validations. Saved case decisions keep their original results."}</p>`:""}
+        <div class="row"><button id="approve" class="primary" ${canSign?"":"disabled"}>Approve proposal</button>
+        <button id="show-reject" type="button" aria-expanded="false" aria-controls="reject">Reject proposal</button></div>
+        <form id="reject" hidden><label>Reason for rejection<input name="reason" required maxlength="2000"></label>
+        <button>Submit rejection</button><p class="feedback" role="alert"></p></form></div>` : "";
+    $("proposal-detail").innerHTML=`<section class="panel impact-panel"><header><h2>Proposal impact</h2>
+        <span class="tag ${pending?"warn":p.status==="ruleset_published"?"good":""}">${esc(pending?({pending:"Needs your approval",independent:"Needs another Admin",stale:"Needs a fresh replay"}[active.review_group]||proposalStatus(p.status)):proposalStatus(p.status))}</span></header>
+        ${reviewNotice}${p.batch_replay?adminBatchImpact(p.batch_replay):otherProposalImpact(p)}${decision}${technical}</section>`;
+    listen("show-reject","click",(_,button)=>{
+        const form=$("reject");
+        form.hidden=!form.hidden;
+        button.setAttribute("aria-expanded",String(!form.hidden));
+        if(!form.hidden)form.elements.reason.focus();
+    });
     listen("approve","click",async()=>{const r=await api(proposalPath(selected)+"/approve","POST");notify(human(r.status));await proposals();});
     listen("reject","submit",async(_,f)=>{await api(proposalPath(selected)+"/reject","POST",{reason:f.reason.value});notify("Proposal rejected.");await proposals();});
 }
@@ -265,10 +432,9 @@ function inboxPanels(){return panel(role==="admin"?"Approval requests":"Rule Rep
 async function admin(){
     const state=await api("/api/state");
     root.innerHTML='<div class="stack">'+(!state.startup?.active_ruleset?panel("Initial ruleset",'<p>The first ruleset requires an author and two independent Admin signatures.</p><button id="baseline">Propose configured baseline</button>'):"")+inboxPanels()+
-    panel("Administration",`<details><summary>Ruleset rollback and agent access</summary><form id="rollback"><label><input style="width:auto;display:inline" type="checkbox" required> Confirm revert to the previous manually published ruleset</label><button>Revert ruleset</button></form>
+    `<details id="admin-settings" class="panel"><summary>Advanced administration</summary><form id="rollback"><label><input style="width:auto;display:inline" type="checkbox" required> Confirm revert to the previous manually published ruleset</label><button>Revert ruleset</button></form>
     <form id="issue"><label>Agent token lifetime (minutes)<input name="minutes" type="number" min="1" max="1440" value="60" required></label><button>Issue token</button><output id="issued" class="mono"></output></form>
-    <form id="revoke"><label>Token ID<input name="tokenId" required></label><button>Revoke token</button></form></details>`)+feedPanel()+"</div>";
-    void updates();
+    <form id="revoke"><label>Token ID<input name="tokenId" required></label><button>Revoke token</button></form></details>`+"</div>";
     listen("baseline","click",async()=>{const p=await api("/api/proposals/baseline","POST",{use_inbox:true});setQuery("proposal",p.proposal_id);await admin();});
     listen("rollback","submit",async()=>{await api("/api/rules/revert","POST");notify("Ruleset reverted.");await admin();});
     listen("issue","submit",async(_,f)=>{const d=await api("/api/tokens","POST",{minutes:Number(f.minutes.value)});$("issued").textContent=` ID ${d.token_id} · Token (shown once) ${d.token}`;});
@@ -276,66 +442,97 @@ async function admin(){
     await proposals();
 }
 
+function replayFields(fields){
+    return fields.map(f=>`<div><strong>${esc(f.field)}</strong> · ${esc(f.status)}<br>${esc(f.rule)} ${f.evidence.map(esc).join(" ")}</div>`).join("");
+}
+function replayFindingTable(findings){
+    return table(["Batch", "Request", "Customer", "Before", "After", "Finding"], findings.map(f=>[
+        role==="checker" ? `<a href="/workspace/checker/review?batch=${enc(f.batch_id)}">${esc(f.batch_id.slice(0,8))}</a>` : esc(f.batch_id.slice(0,8)),
+        esc(f.request_id),esc(f.customer_id||"—"),tag(f.before)+replayFields(f.original_fields),tag(f.after)+replayFields(f.replayed_fields),esc(f.finding)
+    ]),"No relevant exceptions.");
+}
+function replayTitle(r){
+    return r.kind==="Field alias" ? `Map “${r.label}” to ${r.field} in actual results` :
+        `Restore leading zeros to ${r.width} digits for ${r.field}`;
+}
+function batchImpact(r){
+    const rate=r.relevant ? (100*r.resolved/r.relevant).toFixed(2)+"%" : "—";
+    const ranking = r.ranking ? `<details><summary>How the field name was suggested</summary>${aliasScores(r.ranking)}</details>` : "";
+    return `<h3>${esc(replayTitle(r))}</h3>${ranking}<p>${esc(r.resolved)} of ${esc(r.relevant)} distinct relevant cases resolved (${esc(rate)}). Regressions: ${esc(r.regressions)}.</p>
+    <details><summary>Case findings (${esc(r.findings.length)})</summary>${replayFindingTable(r.findings)}</details>`;
+}
+function aliasScores(ranking){
+    return table(["Dictionary field","Closest label","Similarity (0–1)"],
+        ranking.candidates.map(c=>[esc(c.field),esc(c.matched_label),esc(c.score)]),"No similar dictionary entry.");
+}
+let displayedReplay="";
 async function suggestions(){
-    const [casesResponse,active,draftResponse]=await Promise.all([api("/api/cases"),api("/api/rules/active"),api("/api/rules/drafts")]);
-    const cases=casesResponse.cases, drafts=draftResponse.drafts;
-    root.innerHTML='<div class="stack">'+panel("Case suggestions",`<label>Validation case<select id="ml-case">${caseOptions(cases,url.searchParams.get("case"))}</select></label>
-    <div id="ml-results"></div><div class="row"><button id="run-replay" ${cases.length?"":"disabled"}>Replay validation run</button><span id="replayed" role="status"></span></div>`)+
-    panel("Rule suggestions",drafts.length?drafts.map((d,i)=>`<div class="detail"><strong>${esc(human(d.kind))}</strong> · ${meta(d.target)}
-    <p>${esc(d.rationale)}</p><p class="mini">${esc(d.case_ids.join(", "))}</p>${d.change&&Object.keys(d.change).length?`<button data-draft="${i}">Review in editor</button>`:""}</div>`).join(""):empty("No rule changes were suggested for the current findings."))+
-    panel("Propose a rule change",`<details id="editor"><summary>Open ruleset editor</summary><form id="rule-form"><label>Candidate ruleset (JSON)<textarea name="candidate" rows="9" required></textarea></label>
-    <button class="primary">Replay and send for approval</button><p class="feedback" role="alert"></p></form></details>`)+
-    inboxPanels()+"</div>";
-    const form=$("rule-form");
-    const edit=raw=>{form.candidate.value=JSON.stringify(raw,null,2);};
-    edit(active.rules);
-    root.querySelectorAll("[data-draft]").forEach(b=>b.onclick=()=>{
-        const draft=drafts[Number(b.dataset.draft)],raw=structuredClone(active.rules);
-        const field=Object.keys(raw.fields).find(name=>draft.target.startsWith("fields."+name+".")&&draft.target.split(".").slice(1,-1).join(".")===name);
-        const spec=raw.fields[field];
-        if(spec&&draft.kind==="zero_pad")spec.normalise=[...(spec.normalise??[]),draft.change.add_step];
-        else if(spec&&draft.kind==="code_table_entry"){
-            const decode=(spec.normalise??[]).find(step=>step?.decode)?.decode;
-            if(!raw.code_tables?.[decode]?.values){notify("Select the target code table in the editor.",true);}
-            else raw.code_tables[decode].values[draft.change.code]=draft.change.meaning;
-        }
-        edit(raw);$("editor").open=true;form.candidate.focus();
-    });
-    async function submitted(p){
-        setQuery("proposal",p.proposal_id);notify("Proposal sent to the Admin inbox.");
-        await proposals();$("proposal-detail").scrollIntoView({block:"start"});
+    if (!$("alias-workbench")) {
+        root.innerHTML = '<div id="batch-report"></div><details><summary>Compare column names manually</summary><div id="alias-workbench"></div></details>';
+        $("alias-workbench").innerHTML = panel("Compare column names", `
+            <form id="alias-compare"><label>Actual audit column<input name="label" required maxlength="128" placeholder="Settlement Rtg"></label>
+            <label>Expected column to compare<input name="comparison" required maxlength="128" placeholder="Settlement Routing"></label>
+            <button>Compare and rank aliases</button><p class="feedback" role="alert"></p></form>
+            <div id="alias-matches" aria-live="polite"></div>`);
+        const form = $("alias-compare"), matches = $("alias-matches");
+        let revision = 0;
+        form.oninput = () => { revision++; matches.replaceChildren(); };
+        listen("alias-compare","submit",async () => {
+            const current = ++revision;
+            matches.replaceChildren();
+            const query = {label:form.elements.label.value.trim(), comparison:form.elements.comparison.value.trim(), source:"change_log"};
+            const result = await api("/api/aliases/suggest","POST",query);
+            if (current !== revision) return;
+            form.querySelector(".feedback").textContent = "";
+            if (!result.can_propose) throw new Error("A published ruleset is required.");
+            matches.innerHTML = `<p>Column-name similarity: <strong>${esc(result.pair_score)}</strong> (0–1)</p>
+                <p>${esc(result.reason)}</p>`;
+            if (!result.candidates.length) return;
+            matches.insertAdjacentHTML("beforeend", `<form id="alias-selection"><fieldset><legend>Select a dictionary field for ${esc(result.label)}</legend>
+                ${result.candidates.map(c=>`<label><input type="radio" name="field" required value="${esc(c.field)}"> ${esc(c.field)} · score ${esc(c.score)} · matched ${esc(c.matched_label)}</label>`).join("")}
+                </fieldset><button>Run replay and send to Admin</button><p class="feedback" role="alert"></p></form>`);
+            listen("alias-selection","submit",async (_,selection)=>{
+                const submitted = await api("/api/aliases/propose","POST",{...query,field:selection.elements.field.value,base_hash:result.base_hash});
+                notify("Alias proposal sent for Admin review.");
+                if (current !== revision) return;
+                matches.textContent = "Replay complete. Awaiting Admin review · " + submitted.proposal_id;
+                const replay = await api(proposalPath(submitted.proposal_id));
+                if (current === revision) matches.insertAdjacentHTML("beforeend", table(["Request","Before","After"],
+                    replay.diff.map(d=>[esc(d.request_id),tag(d.before),tag(d.after)]),"Replay found no changed cases."));
+            });
+        });
     }
-    listen("rule-form","submit",async()=>{
-        await submitted(await api("/api/proposals","POST",{text:form.candidate.value,kind:"json",base_hash:active.hash}));
-    });
-    const select=$("ml-case");
-    async function rank(){
-        const id=select.value,box=$("ml-results");box.textContent="Ranking unmapped fields…";$("replayed").textContent="";setQuery("case",id);
-        const path=casePath(id)+"/aliases";
-        const r=await api(path);
-        if(select.value!==id)return;
-        box.innerHTML=r.suggestions.map((s,i)=>`<div class="detail"><h3>${esc(s.finding_label)}</h3><p>${esc(s.reason)}</p>
-        ${table(["Candidate field","Matched label","Similarity"],s.candidates.map(c=>[meta(c.field),esc(c.matched_label),esc(c.score)]),"No eligible candidates.")}
-        ${s.recommended_field?`<button class="primary" id="ml-${i}">Propose ${esc(s.recommended_field)}</button>`:""}</div>`).join("")||empty("This case has no unmapped audit labels.");
-        r.suggestions.forEach((s,i)=>listen("ml-"+i,"click",async()=>{await submitted(await api(path,"POST",{label:s.finding_label,field:s.recommended_field,run_id:r.run_id,result_hash:r.result_hash}));}));
-    }
-    listen("ml-case","change",rank);
-    listen("run-replay","click",async()=>{
-        const c=cases.find(x=>x.request_id===select.value);
-        const d=await api("/api/runs/"+enc(c.run_id)+"/replay","POST");
-        $("replayed").textContent=d.matches?"Replay matches the saved result.":"Replay differs · "+human(d.status);
-    });
-    await Promise.all([proposals(),cases.length?rank():Promise.resolve()]);
+    const r=await api("/api/batch-replay");
+    const revision=JSON.stringify([r.at,r.pending,r.history]);
+    if(revision===displayedReplay && root.querySelector("#batch-replay-report"))return;
+    displayedReplay=revision;
+    const reasons=Object.entries(r.reasons);
+    const history=r.history.length ? panel("Sent to Admin",table(["Rule","Field","Resolved","Sent","Status"],
+        r.history.map(p=>[esc(p.kind),esc(p.field),esc(p.resolved+" / "+p.relevant),esc(date(p.at)),tag(human(p.status))]))) : "";
+    const statsPanel=panel("Rules tested on uploaded batches",stats([["Batches checked",r.batches],["Cases checked",r.cases],["Cases with exceptions",r.exceptions]])+
+        `<p>${r.pending?"New inputs are awaiting automatic replay.":r.at?"Last checked "+esc(date(r.at))+".":"Waiting for batch submissions."}</p>
+        <p>Admin receives a rule only when it resolves more than 90% of at least ${esc(r.minimum_cases)} distinct relevant cases and introduces zero regressions across the uploaded batches.</p>`);
+    const held=(r.rankings || []).filter(ranking=>!ranking.selected_field).map(ranking=>
+        `<article><h3>${esc(ranking.label)}</h3><p>${esc(ranking.reason)}</p>${aliasScores(ranking)}</article>`).join("");
+    const edits=r.candidates.map(c=>`<article class="detail">${tag(c.status)}${batchImpact(c)}
+        ${c.status==="Withheld" ? `<p>${esc(c.regressions?"Replay found a regression.":c.relevant<r.minimum_cases?"Too few distinct relevant cases.":"The resolution rate did not exceed 90%.")}</p>`:""}</article>`).join("");
+    $("batch-report").innerHTML='<div class="stack" id="batch-replay-report">'+statsPanel+(held?panel("Aliases held before replay",held):"")+panel("Proposed rules",edits||empty("No supported rule change was found in the batches checked."))+
+        panel("Exception findings",table(["Finding","Field occurrences"],reasons.map(([reason,count])=>[esc(reason),esc(count)]),"No exception findings.")+
+        '<p>Review individual exceptions in <a href="/workspace/checker/review">Review a batch</a>. A replay leaves the original decisions in place.</p>')+history+"</div>";
 }
 async function loadPage(){
     if(!root)return;
-    try{await ({intake:batchIntake,review:batchReview,"source-review":review,rules:library,aliases:library,analytics,audit,replay:suggestions,approvals:admin}[page])();}
+    if(role==="admin")void refreshAuditAlerts();
+    try{await ({intake:batchIntake,review:batchReview,rules:library,aliases:library,analytics,audit,replay:suggestions,approvals:admin}[page])();}
     catch(err){root.innerHTML=panel("Unable to load this page",`<p class="error">${esc(err.message)}</p><p>Use Refresh to try again.</p>`);}
 }
 listen("refresh","click",()=>page==="intake" && $("batch-history") ? batchHistory() : loadPage());
 if(root){
     void loadPage();
-    if(["source-review","source-intake","approvals"].includes(page)){
+    if(role==="admin")setInterval(()=>{if(!document.hidden)void refreshAuditAlerts();},30000);
+    if(page==="replay")setInterval(()=>{if(!document.hidden)void loadPage();},15000);
+    if($("updates")){
+        void updates();
         setInterval(()=>{if(!document.hidden)void updates();},30000);
         document.addEventListener("visibilitychange",()=>{if(!document.hidden)void updates();});
     }
