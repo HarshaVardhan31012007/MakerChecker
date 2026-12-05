@@ -40,19 +40,22 @@ def _field_labels(rules, source):
         aliases = rule.get("aliases", [])
         if isinstance(aliases, dict):
             aliases = [*aliases.get("*", []), *aliases.get(source, [])]
-        yield field, sorted({field, *aliases}, key=lambda value: (value.casefold(), value))
+        scoped = rule.get("source_aliases", {})
+        yield field, sorted({*aliases, *scoped.get(source, [])}, key=lambda value: (value.casefold(), value))
 
 
 def suggest_alias(rules, label, source=None):
     """Rank the nearest fields and abstain when the lead is weak or ambiguous."""
     label = _checked_label(label)
-    references = [(field, alias) for field, aliases in _field_labels(rules, source) for alias in aliases]
-    known = sorted({field for field, alias in references if alias.strip().casefold() == label.casefold()})
+    fields = list(_field_labels(rules, source))
+    known = [field for field, aliases in fields if any(alias.strip().casefold() == label.casefold()
+                                                      for alias in (aliases if rules.get("sources") else [field, *aliases]))]
     if known:
         return {"model": MODEL, "label": label, "source": source, "status": "already_mapped" if len(known) == 1 else "abstain",
                 "reason": "The selected dictionary already contains this label." if len(known) == 1 else "The label already has conflicting mappings.",
                 "mapped_fields": known, "recommended_field": None, "candidates": []}
 
+    references = [(field, alias) for field, aliases in fields for alias in dict.fromkeys([field, *aliases])]
     samples = [(field, alias, _grams(alias)) for field, alias in references]
     document_frequency = Counter(gram for _, _, grams in samples for gram in grams.keys())
 
@@ -100,10 +103,7 @@ def propose_alias_change(rules, *, label, source, field):
     candidate = deepcopy(rules)
     rule = candidate["fields"][field]
     if source is not None:
-        aliases = rule.get("aliases")
-        if not isinstance(aliases, dict):
-            raise ValueError("The active ruleset cannot store a source-scoped alias for this field")
-        aliases.setdefault(source, []).append(suggestion["label"])
+        rule.setdefault("source_aliases", {}).setdefault(source, []).append(suggestion["label"])
     else:
         if isinstance(rule.get("aliases"), dict):
             raise ValueError("A source is required for proposing an alias in this ruleset")

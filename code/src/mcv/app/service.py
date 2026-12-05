@@ -9,9 +9,11 @@ import hashlib
 import io
 import json
 import os
+import re
 import secrets
 
-from mcv.app.cases import case_view, current_run, verdict
+from mcv.app.analytics import checker_dashboard, current_cases, maker_dashboard
+from mcv.app.cases import case_view, current_run, unknown_audit_labels, verdict
 from mcv.app.decisions import record_decision
 from mcv.app.intake import capture, read_snapshot
 from mcv.rules.lifecycle import active_ruleset, diff_results, direction, possibly_looser, proposal_state
@@ -33,6 +35,16 @@ class Refused(PermissionError):
 
 class ValidationIncomplete(ValueError):
     pass
+
+
+class UnknownRequest(KeyError):
+    pass
+
+
+class IntakeRefused(ValueError):
+    def __init__(self, reason, message):
+        super().__init__(message)
+        self.reason = reason
 
 
 def attr(value, name, default=None):
@@ -106,14 +118,14 @@ def from_checkout():
     report = loaded["selftest"].run()
     if lock is False or attr(lock, "ok", True) is False or attr(report, "ok", report) is not True:
         raise Unavailable("Core lock or known-answer self-test failed")
-    lock_file = ROOT / "code" / "core.lock"
-    if not lock_file.is_file():
-        raise Unavailable("Core lock file is pending")
+    engine_hash = attr(lock, "engine_hash")
+    if not engine_hash:
+        raise Unavailable("The verified Core lock did not provide an engine fingerprint")
     classifier = optional_module("mcv.rules.direction")
     ports = Ports(loaded["adapters"].load_inputs, loaded["adapters"].load_header,
                   loaded["loader"].load_strict, loaded["schema"].parse, loaded["fingerprint"].ruleset_hash,
                   loaded["engine"].validate, loaded["authz"].authorize, loaded["authz"].check_duty,
-                  hashlib.sha256(lock_file.read_bytes()).hexdigest(), getattr(classifier, "classify", None),
+                  engine_hash, getattr(classifier, "classify", None),
                   exception_type(loaded["adapters"], "InputRejected"), exception_type(loaded["authz"], "Refused"))
     db_path = Path(os.environ.get("MCV_DATA_DIR", ROOT / "handoff-local")) / "mcv.sqlite3"
     configured_input = os.environ.get("MCV_INPUT_DIR")
@@ -191,7 +203,7 @@ class Service:
         if request_id is not None:
             results = [row for row in results if row["request_id"] == request_id]
             if not results:
-                raise KeyError(request_id)
+                raise UnknownRequest(request_id)
         if not results:
             raise ValueError("Validation incomplete: no cases were returned by Core")
         required = self._required_checkers(normalized_inputs, results, self.ports.parse(rules["raw"]))
@@ -249,19 +261,53 @@ class Service:
             run_id, results = self._run(ledger, identity)
             return {"run_id": run_id, "results": results}
 
-    def submit(self, actor, request_id, submission_id):
+    def _submit(self, ledger, identity, request_id, submission_id):
         if not isinstance(submission_id, str) or not submission_id.strip() or len(submission_id) > 128:
-            raise ValueError("A nonblank submission ID of up to 128 characters is required")
+            raise IntakeRefused("invalid_submission_id", "A nonblank submission ID of up to 128 characters is required")
+        for entry in ledger.events("validation"):
+            body = entry["body"]
+            if body["submission_id"] == submission_id:
+                if body["submitter"] != identity or body["request_id"] != request_id:
+                    raise IntakeRefused("submission_id_conflict", "Submission ID already belongs to a different submission")
+                return case_view(ledger, entry, body["results"][0])
+        run_id, results = self._run(ledger, identity, request_id, submission_id)
+        return case_view(ledger, ledger.record("validation", run_id), results[0])
+
+    def submit(self, actor, request_id, submission_id):
         with self.store.transaction(write=True) as ledger:
             identity = self._actor(ledger, actor, "submit", request_id)
-            for entry in ledger.events("validation"):
-                body = entry["body"]
-                if body["submission_id"] == submission_id:
-                    if body["submitter"] != identity or body["request_id"] != request_id:
-                        raise ValueError("Submission ID already belongs to a different submission")
-                    return case_view(ledger, entry, body["results"][0])
-            run_id, results = self._run(ledger, identity, request_id, submission_id)
-            return case_view(ledger, ledger.record("validation", run_id), results[0])
+            try:
+                return self._submit(ledger, identity, request_id, submission_id)
+            except (IntakeRefused, UnknownRequest, ValidationIncomplete, Unavailable) as error:
+                refusal = error
+            reasons = {UnknownRequest: "unknown_request", ValidationIncomplete: "validation_incomplete",
+                       Unavailable: "baseline_unavailable"}
+            reason = refusal.reason if isinstance(refusal, IntakeRefused) else reasons[type(refusal)]
+            safe_request = request_id if isinstance(request_id, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", request_id) else None
+            ledger.append("intake_refused", identity, {"reason": reason, "request_id": safe_request})
+        raise refusal
+
+    def maker_analytics(self, actor):
+        if isinstance(actor, Agent):
+            raise Refused("Maker analytics require a signed-in person")
+        with self.store.transaction() as ledger:
+            identity = self._actor(ledger, actor, "list_cases")
+            return maker_dashboard(ledger, identity)
+
+    def checker_analytics(self, actor):
+        with self.store.transaction() as ledger:
+            identity = self._actor(ledger, actor, "decide")
+            queue = []
+            for request_id, (run, result) in current_cases(ledger).items():
+                view = case_view(ledger, run, result)
+                if view["status"] != "Pending" or any(decision["actor"] == identity for decision in view["decisions"]):
+                    continue
+                try:
+                    self._check_duty(ledger, actor, request_id, run["body"])
+                except Refused:
+                    continue
+                queue.append((result, view, run["at"]))
+            return checker_dashboard(queue, datetime.now(timezone.utc))
 
     def list_cases(self, actor):
         with self.store.transaction() as ledger:
@@ -370,7 +416,7 @@ class Service:
             comparisons.extend({**change, "saved_snapshot": snapshot_hash} for change in diff_results(old, new))
         return comparisons
 
-    def _proposal(self, ledger, actor, text, kind, *, baseline=False, alias_suggestion=None):
+    def _proposal(self, ledger, actor, text, kind, *, baseline=False, alias_suggestion=None, snapshot=None):
         identity = self._actor(ledger, actor, "baseline_import" if baseline else "propose")
         if len(text.encode("utf-8")) > 1024 * 1024:
             raise ValueError("Ruleset exceeds the application size limit")
@@ -382,7 +428,8 @@ class Service:
             raise ValueError("Baseline import is only allowed before the first publication")
         if active and candidate_hash == active["hash"]:
             raise ValueError("Ruleset is already active")
-        snapshot = self._capture()
+        if snapshot is None:
+            snapshot = self._capture()
         change_set = self._replay_rules(ledger, snapshot, active, raw)
         classification, changes = direction(self.ports.classify, self.ports.parse(active["raw"]), candidate) if active else ("LOOSER", [])
         body = {"hash": candidate_hash, "raw": raw, "base_hash": active["hash"] if active else None,
@@ -428,6 +475,54 @@ class Service:
                 raise ValueError("Active rules changed. Request a fresh alias suggestion.")
             candidate, suggestion = propose_alias_change(active["raw"], label=label, source=source, field=field)
             proposal_id, _ = self._proposal(ledger, actor, json.dumps(candidate), "json", alias_suggestion=suggestion)
+            return {"proposal_id": proposal_id, "status": "UNAPPROVED RULESET", "alias_suggestion": suggestion}
+
+    def _case_alias_context(self, ledger, actor, request_id):
+        self._actor(ledger, actor, "get_case", request_id)
+        self._actor(ledger, actor, "propose", request_id)
+        run = current_run(ledger, request_id)
+        body = run["body"]
+        active = self._ruleset(ledger)
+        if body["ruleset_hash"] != active["hash"] or body["engine_hash"] != self.ports.engine_hash:
+            raise ValueError("The case used older rules or engine code. Rerun it before suggesting an alias.")
+        result = next(case for case in body["results"] if case["request_id"] == request_id)
+        if verdict(result) not in {"PASS", "EXCEPTION"}:
+            raise ValueError("Alias suggestions require a completed validation result")
+        origin = {"request_id": request_id, "run_id": run["record_id"],
+                  "result_hash": body["result_hashes"][request_id]}
+        return active, origin, unknown_audit_labels(result), body["snapshot"]
+
+    def suggest_case_aliases(self, actor, request_id):
+        """Suggest mappings for the latest case's unmapped audit fields."""
+        with self.store.transaction() as ledger:
+            active, origin, labels, _ = self._case_alias_context(ledger, actor, request_id)
+            suggestions = []
+            for label, sources in labels.items():
+                try:
+                    suggestion = rank_alias(active["raw"], label, "change_log")
+                except ValueError as error:
+                    suggestion = {"status": "abstain", "reason": str(error),
+                                  "recommended_field": None, "candidates": []}
+                suggestions.append({**suggestion, "finding_label": label, "audit_sources": sources})
+            return {**origin, "ruleset_hash": active["hash"], "suggestions": suggestions}
+
+    def propose_case_alias(self, actor, request_id, label, field, run_id, result_hash):
+        """Create a source-scoped proposal from an actual, current audit finding."""
+        if isinstance(actor, Agent):
+            raise Refused("A signed-in person must select an alias suggestion")
+        with self.store.transaction(write=True) as ledger:
+            active, origin, labels, saved_snapshot = self._case_alias_context(ledger, actor, request_id)
+            if (origin["run_id"], origin["result_hash"]) != (run_id, result_hash):
+                raise ValueError("The reviewed case was superseded. Request suggestions from its latest run.")
+            if label not in labels:
+                raise ValueError("Select an unmapped audit label from this case")
+            snapshot = self._capture()
+            if snapshot != saved_snapshot:
+                raise ValueError("Source files changed. Rerun the case before proposing an alias.")
+            candidate, suggestion = propose_alias_change(active["raw"], label=label, source="change_log", field=field)
+            suggestion["case_origin"] = {**origin, "finding_label": label, "audit_sources": labels[label]}
+            proposal_id, _ = self._proposal(ledger, actor, json.dumps(candidate), "json",
+                                           alias_suggestion=suggestion, snapshot=snapshot)
             return {"proposal_id": proposal_id, "status": "UNAPPROVED RULESET", "alias_suggestion": suggestion}
 
     def replay_proposal(self, actor, proposal_id):

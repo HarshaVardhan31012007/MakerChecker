@@ -40,12 +40,12 @@ def test_known_and_unprintable_label(dictionary):
 
 def test_candidate_cannot_broaden_a_source_scoped_alias(dictionary):
     dictionary["sources"] = {"change_log": {}, "request": {}}
-    with pytest.raises(ValueError, match="cannot store a source-scoped alias"):
-        propose_alias_change(dictionary, label="Settlement Routing", source="change_log", field="settlement_routing")
-    dictionary["fields"]["settlement_routing"]["aliases"] = {"*": ["Setl Rt"], "request": ["Settlement Rate"]}
+    with pytest.raises(ValueError, match="Choose a source"):
+        propose_alias_change(dictionary, label="Settlement Routing", source=None, field="settlement_routing")
     candidate, suggestion = propose_alias_change(dictionary, label="Settlement Routing", source="change_log", field="settlement_routing")
     assert suggestion["source"] == "change_log"
-    assert "change_log" not in dictionary["fields"]["settlement_routing"]["aliases"]
-    assert candidate["fields"]["settlement_routing"]["aliases"]["change_log"] == ["Settlement Routing"]
+    assert candidate["fields"]["settlement_routing"]["aliases"] == dictionary["fields"]["settlement_routing"]["aliases"]
+    assert "source_aliases" not in dictionary["fields"]["settlement_routing"]
+    assert candidate["fields"]["settlement_routing"]["source_aliases"] == {"change_log": ["Settlement Routing"]}
     assert suggest_alias(candidate, "Settlement Routing", "request")["status"] == "suggested"
     assert suggest_alias(candidate, "Settlement Routing", "change_log")["status"] == "already_mapped"

@@ -28,7 +28,8 @@ def build_parser():
     validate.add_argument("--all", action="store_true", required=True)
     validate.add_argument("--preview", action="store_true", help="Run the existing synthetic prototype without saving decisions")
     validate.add_argument("--output", type=Path)
-    for name in ("list-cases", "list-proposals", "propose-inbox", "revert", "export-csv"):
+    for name in ("list-cases", "list-proposals", "propose-inbox", "revert", "export-csv",
+                 "maker-analytics", "checker-analytics"):
         commands.add_parser(name)
     commands.add_parser("issue-agent-token").add_argument("--minutes", type=int, default=60)
     commands.add_parser("revoke-agent-token").add_argument("token_id")
@@ -47,6 +48,14 @@ def build_parser():
     alias.add_argument("--source")
     alias.add_argument("--field", required=True)
     alias.add_argument("--base-hash", required=True)
+    case_suggest = commands.add_parser("suggest-case-aliases", help="Rank aliases for the latest case's unmapped audit labels")
+    case_suggest.add_argument("request_id")
+    case_alias = commands.add_parser("propose-case-alias", help="Replay a selected mapping from a saved audit finding")
+    case_alias.add_argument("request_id")
+    case_alias.add_argument("label", help="Exact finding_label returned by suggest-case-aliases")
+    case_alias.add_argument("--field", required=True)
+    case_alias.add_argument("--run-id", required=True)
+    case_alias.add_argument("--result-hash", required=True)
     decide = commands.add_parser("decide")
     decide.add_argument("request_id")
     decide.add_argument("run_id")
