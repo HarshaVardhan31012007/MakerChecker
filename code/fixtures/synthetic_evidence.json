@@ -1,0 +1,8 @@
+{
+  "description": "Simulated evidence references for the supplied cases. No documents are included. REQ-1005 intentionally has no evidence.",
+  "records": [
+    {"request_id": "REQ-1001", "customer_id": "CUST-9001", "field": "settlement_routing", "reference": "SIM-001", "document_type": "signed_instruction", "status": "verified", "source": "synthetic_document_register"},
+    {"request_id": "REQ-1002", "customer_id": "CUST-9002", "field": "settlement_routing", "reference": "SIM-002", "document_type": "signed_instruction", "status": "verified", "source": "synthetic_document_register"},
+    {"request_id": "REQ-1003", "customer_id": "CUST-9003", "field": "settlement_routing", "reference": "SIM-003", "document_type": "signed_instruction", "status": "verified", "source": "synthetic_document_register"}
+  ]
+}

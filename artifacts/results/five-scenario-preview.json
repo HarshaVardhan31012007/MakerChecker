@@ -1,0 +1,299 @@
+{
+  "mode": "synthetic-preview",
+  "decisions_enabled": false,
+  "results": [
+    {
+      "request_id": "REQ-1001",
+      "verdict": "PASS",
+      "findings": [
+        {
+          "field": "ach_hold",
+          "status": "PASS",
+          "code": "match",
+          "expected": "Y",
+          "actual": "Y",
+          "rule": "exact",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "3",
+          "audit_event_ids": [
+            "3"
+          ],
+          "evidence_reference": null,
+          "check": "value_comparison",
+          "evidence_references": []
+        },
+        {
+          "field": "delivery_method",
+          "status": "PASS",
+          "code": "match",
+          "expected": "Mail",
+          "actual": "01",
+          "rule": "exact + audit code map",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "2",
+          "audit_event_ids": [
+            "2"
+          ],
+          "evidence_reference": null,
+          "check": "value_comparison",
+          "evidence_references": []
+        },
+        {
+          "field": "settlement_routing",
+          "status": "PASS",
+          "code": "match",
+          "expected": "121000248",
+          "actual": "0121000248",
+          "rule": "settlement_padding",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "1",
+          "audit_event_ids": [
+            "1"
+          ],
+          "evidence_reference": "SIM-001",
+          "check": "value_comparison",
+          "evidence_references": [
+            "SIM-001"
+          ]
+        }
+      ]
+    },
+    {
+      "request_id": "REQ-1002",
+      "verdict": "EXCEPTION",
+      "findings": [
+        {
+          "field": "ach_hold",
+          "status": "PASS",
+          "code": "match",
+          "expected": "Y",
+          "actual": "Y",
+          "rule": "exact",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "6",
+          "audit_event_ids": [
+            "6"
+          ],
+          "evidence_reference": null,
+          "check": "value_comparison",
+          "evidence_references": []
+        },
+        {
+          "field": "delivery_method",
+          "status": "PASS",
+          "code": "match",
+          "expected": "Mail",
+          "actual": "01",
+          "rule": "exact + audit code map",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "5",
+          "audit_event_ids": [
+            "5"
+          ],
+          "evidence_reference": null,
+          "check": "value_comparison",
+          "evidence_references": []
+        },
+        {
+          "field": "settlement_routing",
+          "status": "EXCEPTION",
+          "code": "field_mismatch",
+          "expected": "121000248",
+          "actual": "091000019",
+          "rule": "settlement_padding",
+          "reason": "Values differ under the configured rule.",
+          "request_change_id": "4",
+          "audit_event_ids": [
+            "4"
+          ],
+          "evidence_reference": "SIM-002",
+          "check": "value_comparison",
+          "evidence_references": [
+            "SIM-002"
+          ]
+        }
+      ]
+    },
+    {
+      "request_id": "REQ-1003",
+      "verdict": "EXCEPTION",
+      "findings": [
+        {
+          "field": "ach_hold",
+          "status": "PASS",
+          "code": "match",
+          "expected": "Y",
+          "actual": "Y",
+          "rule": "exact",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "9",
+          "audit_event_ids": [
+            "8"
+          ],
+          "evidence_reference": null,
+          "check": "value_comparison",
+          "evidence_references": []
+        },
+        {
+          "field": "delivery_method",
+          "status": "PASS",
+          "code": "match",
+          "expected": "Mail",
+          "actual": "01",
+          "rule": "exact + audit code map",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "8",
+          "audit_event_ids": [
+            "7"
+          ],
+          "evidence_reference": null,
+          "check": "value_comparison",
+          "evidence_references": []
+        },
+        {
+          "field": "settlement_routing",
+          "status": "EXCEPTION",
+          "code": "missing_implementation",
+          "expected": "121000248",
+          "actual": null,
+          "rule": "missing_implementation",
+          "reason": "No matching audit event for the approved field.",
+          "request_change_id": "7",
+          "audit_event_ids": [],
+          "evidence_reference": null
+        }
+      ]
+    },
+    {
+      "request_id": "REQ-1004",
+      "verdict": "EXCEPTION",
+      "findings": [
+        {
+          "field": "ach_hold",
+          "status": "PASS",
+          "code": "match",
+          "expected": "Y",
+          "actual": "Y",
+          "rule": "exact",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "11",
+          "audit_event_ids": [
+            "10"
+          ],
+          "evidence_reference": null,
+          "check": "value_comparison",
+          "evidence_references": []
+        },
+        {
+          "field": "delivery_method",
+          "status": "PASS",
+          "code": "match",
+          "expected": "Mail",
+          "actual": "01",
+          "rule": "exact + audit code map",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "10",
+          "audit_event_ids": [
+            "9"
+          ],
+          "evidence_reference": null,
+          "check": "value_comparison",
+          "evidence_references": []
+        },
+        {
+          "field": "settlement_routing",
+          "status": "EXCEPTION",
+          "code": "unauthorized_change",
+          "expected": null,
+          "actual": "0121000248",
+          "rule": "unauthorized_change",
+          "reason": "The audit field has no approved change.",
+          "request_change_id": null,
+          "audit_event_ids": [
+            "11"
+          ],
+          "evidence_reference": null
+        }
+      ]
+    },
+    {
+      "request_id": "REQ-1005",
+      "verdict": "EXCEPTION",
+      "findings": [
+        {
+          "field": "ach_hold",
+          "status": "PASS",
+          "code": "match",
+          "expected": "Y",
+          "actual": "Y",
+          "rule": "exact",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "14",
+          "audit_event_ids": [
+            "14"
+          ],
+          "evidence_reference": null,
+          "check": "value_comparison",
+          "evidence_references": []
+        },
+        {
+          "field": "delivery_method",
+          "status": "PASS",
+          "code": "match",
+          "expected": "Mail",
+          "actual": "01",
+          "rule": "exact + audit code map",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "13",
+          "audit_event_ids": [
+            "13"
+          ],
+          "evidence_reference": null,
+          "check": "value_comparison",
+          "evidence_references": []
+        },
+        {
+          "field": "settlement_routing",
+          "status": "EXCEPTION",
+          "code": "missing_evidence",
+          "expected": "121000248",
+          "actual": "121000248",
+          "rule": "required_evidence",
+          "reason": "No evidence is linked to this request, customer, and field.",
+          "request_change_id": "12",
+          "audit_event_ids": [
+            "12"
+          ],
+          "evidence_reference": null,
+          "check": "supporting_evidence",
+          "evidence_requirement": {
+            "document_type": "signed_instruction",
+            "allowed_statuses": [
+              "verified"
+            ],
+            "allowed_sources": [
+              "synthetic_document_register"
+            ]
+          },
+          "evidence_records": []
+        },
+        {
+          "field": "settlement_routing",
+          "status": "PASS",
+          "code": "match",
+          "expected": "121000248",
+          "actual": "121000248",
+          "rule": "settlement_padding",
+          "reason": "Values match under the configured rule.",
+          "request_change_id": "12",
+          "audit_event_ids": [
+            "12"
+          ],
+          "evidence_reference": null,
+          "check": "value_comparison",
+          "evidence_references": []
+        }
+      ]
+    }
+  ]
+}

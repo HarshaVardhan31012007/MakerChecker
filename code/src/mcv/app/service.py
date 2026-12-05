@@ -1,0 +1,516 @@
+"""Features-lane application service shared by the UI and CLI."""
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from importlib import import_module
+from pathlib import Path
+import csv
+import hashlib
+import io
+import os
+import secrets
+
+from mcv.app.cases import case_view, current_run, verdict
+from mcv.app.decisions import record_decision
+from mcv.app.intake import capture, read_snapshot
+from mcv.rules.lifecycle import active_ruleset, diff_results, direction, possibly_looser, proposal_state
+from mcv.store import Store, digest, plain
+
+
+ROOT = Path(__file__).resolve().parents[4]
+CONFIG = ROOT / "code" / "config"
+
+
+class Unavailable(RuntimeError):
+    pass
+
+
+class Refused(PermissionError):
+    pass
+
+
+class ValidationIncomplete(ValueError):
+    pass
+
+
+def attr(value, name, default=None):
+    return value.get(name, default) if isinstance(value, dict) else getattr(value, name, default)
+
+
+def staff_id(actor):
+    value = attr(actor, "staff_id")
+    if not isinstance(value, str) or not value.strip():
+        raise Refused("A signed-in staff identity is required")
+    return value
+
+
+def optional_module(name):
+    try:
+        return import_module(name)
+    except ModuleNotFoundError as error:
+        if error.name == name or name.startswith(f"{error.name}."):
+            return None
+        raise
+
+
+@dataclass(frozen=True)
+class Ports:
+    load_inputs: object
+    load_header: object
+    load_strict: object
+    parse: object
+    ruleset_hash: object
+    validate: object
+    authorize: object
+    check_duty: object
+    engine_hash: str
+    classify: object = None
+    input_rejected: tuple = ()
+    authorization_refused: tuple = ()
+
+
+def exception_type(module, name):
+    candidate = getattr(module, name, None)
+    return (candidate,) if isinstance(candidate, type) and issubclass(candidate, Exception) else ()
+
+
+@dataclass(frozen=True)
+class Agent:
+    token: str
+
+
+def from_checkout():
+    modules = {
+        "adapters": ("mcv.adapters", ("load_inputs", "load_header")),
+        "loader": ("mcv.rules.loader", ("load_strict",)),
+        "schema": ("mcv.rules.schema", ("parse",)),
+        "fingerprint": ("mcv.rules.fingerprint", ("ruleset_hash",)),
+        "engine": ("mcv.core.engine", ("validate",)),
+        "keys": ("mcv.app.keys", ("get_key",)),
+        "authz": ("mcv.app.authz", ("authorize", "check_duty")),
+        "selftest": ("mcv.selftest", ("run",)),
+        "corelock": ("mcv.selftest.corelock", ("check",)),
+    }
+    loaded, missing = {}, []
+    for slot, (name, functions) in modules.items():
+        module = optional_module(name)
+        if module is None or any(not callable(getattr(module, func, None)) for func in functions):
+            missing.append(name)
+        else:
+            loaded[slot] = module
+    if missing:
+        raise Unavailable("Pending lane hand-offs: " + ", ".join(missing))
+    lock = loaded["corelock"].check()
+    report = loaded["selftest"].run()
+    if lock is False or attr(lock, "ok", True) is False or attr(report, "ok", report) is not True:
+        raise Unavailable("Core lock or known-answer self-test failed")
+    lock_file = ROOT / "code" / "core.lock"
+    if not lock_file.is_file():
+        raise Unavailable("Core lock file is pending")
+    classifier = optional_module("mcv.rules.direction")
+    ports = Ports(loaded["adapters"].load_inputs, loaded["adapters"].load_header,
+                  loaded["loader"].load_strict, loaded["schema"].parse, loaded["fingerprint"].ruleset_hash,
+                  loaded["engine"].validate, loaded["authz"].authorize, loaded["authz"].check_duty,
+                  hashlib.sha256(lock_file.read_bytes()).hexdigest(), getattr(classifier, "classify", None),
+                  exception_type(loaded["adapters"], "InputRejected"), exception_type(loaded["authz"], "Refused"))
+    db_path = Path(os.environ.get("MCV_DATA_DIR", ROOT / "handoff-local")) / "mcv.sqlite3"
+    data_dir = Path(os.environ.get("MCV_INPUT_DIR", ROOT / "docs" / "Data and FAQs"))
+    service = Service(Store(db_path, loaded["keys"].get_key("audit")), ports, data_dir)
+    service.startup()
+    return service
+
+
+class Service:
+    def __init__(self, store, ports, input_dir, *, automatic_stricter=True):
+        self.store, self.ports, self.input_dir = store, ports, input_dir
+        self.automatic_stricter = automatic_stricter
+
+    def startup(self):
+        with self.store.transaction() as ledger:
+            active = active_ruleset(ledger)
+            if active:
+                parsed = self.ports.parse(active["raw"])
+                if self.ports.ruleset_hash(parsed) != active["hash"]:
+                    raise Unavailable("Active ruleset fingerprint differs from the Core ruleset")
+            return {"audit": ledger.verify(), "active_ruleset": active["hash"] if active else None}
+
+    def _actor(self, ledger, actor, action, obj=None):
+        if isinstance(actor, Agent):
+            if action not in {"list_cases", "run_all", "propose"}:
+                raise Refused("Agent is not authorized for this action")
+            token_hash = hashlib.sha256(actor.token.encode()).hexdigest()
+            issued = next((entry for entry in ledger.events("token_issued")
+                           if secrets.compare_digest(entry["body"]["token_hash"], token_hash)), None)
+            if (issued is None or datetime.fromisoformat(issued["body"]["expires"]) <= datetime.now(timezone.utc)
+                    or any(entry["body"]["token_id"] == issued["record_id"] for entry in ledger.events("token_revoked"))):
+                raise Refused("Agent token is invalid, expired, or revoked")
+            return f"agent:{issued['record_id']} on behalf of {issued['actor']}"
+        actor_id = staff_id(actor)
+        try:
+            if self.ports.authorize(actor, action, obj) is False:
+                raise Refused("Core authorization refused")
+        except self.ports.authorization_refused as error:
+            raise Refused("Core authorization refused") from error
+        return actor_id
+
+    def _ruleset(self, ledger):
+        live = active_ruleset(ledger)
+        if live is None:
+            raise Unavailable("No baseline ruleset has been approved")
+        return live
+
+    def _read(self, input_snapshot, raw):
+        ruleset = self.ports.parse(raw)
+        sources = attr(ruleset, "sources", raw.get("sources"))
+        try:
+            inputs, _ = read_snapshot(input_snapshot, sources, self.ports.load_inputs)
+        except (OSError, ValueError, *self.ports.input_rejected) as error:
+            raise ValidationIncomplete("Validation incomplete: captured source data could not be read") from error
+        results = sorted(plain(list(self.ports.validate(inputs, ruleset))), key=lambda row: row["request_id"])
+        ids = [row["request_id"] for row in results]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Core returned duplicate request IDs")
+        return results, plain(inputs)
+
+    def _run(self, ledger, actor_id, request_id=None, submission_id=None):
+        rules = self._ruleset(ledger)
+        try:
+            snapshot = capture(self.input_dir)
+        except (ValueError, OSError) as error:
+            raise ValidationIncomplete("Validation incomplete: configured source data could not be captured") from error
+        results, normalized_inputs = self._read(snapshot, rules["raw"])
+        if request_id is not None:
+            results = [row for row in results if row["request_id"] == request_id]
+            if not results:
+                raise KeyError(request_id)
+        if not results:
+            raise ValueError("Validation incomplete: no cases were returned by Core")
+        required = self._required_checkers(normalized_inputs, results, self.ports.parse(rules["raw"]))
+        hashes = {row["request_id"]: digest(row) for row in results}
+        submitters = {}
+        for entry in ledger.events("validation"):
+            prior = entry["body"]
+            if prior["submission_id"] and prior["request_id"] in hashes:
+                present_staff = submitters.setdefault(prior["request_id"], [])
+                if prior["submitter"] not in present_staff:
+                    present_staff.append(prior["submitter"])
+        if submission_id and actor_id not in submitters.setdefault(request_id, []):
+            submitters[request_id].append(actor_id)
+        record = {"request_id": request_id, "results": results, "result_hashes": hashes, "snapshot": snapshot,
+                  "input_hash": digest(normalized_inputs), "ruleset_hash": rules["hash"], "ruleset": rules["raw"],
+                  "engine_hash": self.ports.engine_hash, "required_checkers": required,
+                  "submission_id": submission_id, "submitter": actor_id if submission_id else None,
+                  "submitters": submitters}
+        run_id = ledger.append("validation", actor_id, record)
+        return run_id, results
+
+    @staticmethod
+    def _required_checkers(inputs, results, ruleset):
+        policy = attr(ruleset, "min_checkers", attr(attr(ruleset, "policies", {}), "min_checkers", 1))
+        if type(policy) is not int or policy < 1:
+            raise ValueError("Minimum Checker count must be a positive integer")
+        counts = {row["request_id"]: max(policy, int(row.get("min_checkers", row.get("required_checkers", 1))))
+                  for row in results}
+
+        def flags(value):
+            if isinstance(value, list):
+                for item in value:
+                    flags(item)
+            elif isinstance(value, dict):
+                request_id = value.get("request_id")
+                if request_id in counts and (value.get("secondary_approval_required") in (True, 1, "1")
+                                             or value.get("second_approval") in (True, 1, "1")):
+                    counts[request_id] = max(counts[request_id], 2)
+                for item in value.values():
+                    flags(item)
+
+        flags(inputs)
+        return counts
+
+    def run_all(self, actor):
+        if isinstance(actor, Agent):
+            with self.store.transaction() as ledger:
+                self._actor(ledger, actor, "run_all")
+                rules = self._ruleset(ledger)
+                results, _ = self._read(capture(self.input_dir), rules["raw"])
+                return {"mode": "agent-preview", "decisions_enabled": False,
+                        "results": [{"verdict": verdict(row)} for row in results]}
+        with self.store.transaction(write=True) as ledger:
+            identity = self._actor(ledger, actor, "run_all")
+            run_id, results = self._run(ledger, identity)
+            return {"run_id": run_id, "results": results}
+
+    def submit(self, actor, request_id, submission_id):
+        if not isinstance(submission_id, str) or not submission_id.strip() or len(submission_id) > 128:
+            raise ValueError("A nonblank submission ID of up to 128 characters is required")
+        with self.store.transaction(write=True) as ledger:
+            identity = self._actor(ledger, actor, "submit", request_id)
+            for entry in ledger.events("validation"):
+                body = entry["body"]
+                if body["submission_id"] == submission_id:
+                    if body["submitter"] != identity or body["request_id"] != request_id:
+                        raise ValueError("Submission ID already belongs to a different submission")
+                    return case_view(ledger, entry, body["results"][0])
+            run_id, results = self._run(ledger, identity, request_id, submission_id)
+            return case_view(ledger, ledger.record("validation", run_id), results[0])
+
+    def list_cases(self, actor):
+        with self.store.transaction() as ledger:
+            self._actor(ledger, actor, "list_cases")
+            current = {}
+            for entry in ledger.events("validation"):
+                for result in entry["body"]["results"]:
+                    current[result["request_id"]] = case_view(ledger, entry, result)
+            rows = [current[key] for key in sorted(current)]
+            if isinstance(actor, Agent):
+                return [{"verdict": verdict(row["result"]), "status": row["status"]} for row in rows]
+            return rows
+
+    def get_case(self, actor, request_id):
+        with self.store.transaction() as ledger:
+            self._actor(ledger, actor, "get_case", request_id)
+            run = current_run(ledger, request_id)
+            result = next(row for row in run["body"]["results"] if row["request_id"] == request_id)
+            return case_view(ledger, run, result)
+
+    def decide(self, actor, request_id, run_id, result_hash, choice, note=""):
+        rejected = None
+        with self.store.transaction(write=True) as ledger:
+            try:
+                identity = self._actor(ledger, actor, "decide", request_id)
+            except Refused as error:
+                # Invalid or unverified identities cannot add entries to the ledger.
+                if isinstance(actor, Agent):
+                    raise
+                identity = staff_id(actor)
+                rejected = error
+            else:
+                try:
+                    return record_decision(ledger, request_id, run_id, result_hash, choice, note, identity,
+                                           lambda body: self._check_duty(ledger, actor, request_id, body))
+                except (Refused, ValueError, KeyError) as error:
+                    rejected = error
+            ledger.append("decision_refused", identity, {"request_id": request_id, "run_id": run_id})
+        raise rejected
+
+    def _check_duty(self, ledger, actor, request_id, body):
+        submitters = body["submitters"].get(request_id, [])
+        if not submitters:
+            raise Refused("Submit the case before recording a decision")
+        if self._ruleset(ledger)["hash"] != body["ruleset_hash"] or body["engine_hash"] != self.ports.engine_hash:
+            raise Refused("Validation rules or engine changed. Rerun the case before deciding.")
+        sources = attr(self.ports.parse(body["ruleset"]), "sources", body["ruleset"].get("sources"))
+        try:
+            _, headers = read_snapshot(body["snapshot"], sources, self.ports.load_inputs, self.ports.load_header)
+        except (OSError, ValueError, *self.ports.input_rejected) as error:
+            raise Refused("The approved request header is unavailable") from error
+        candidates = [row for row in headers if attr(row, "request_id") == request_id]
+        if len(candidates) != 1:
+            raise Refused("A unique approved request header is required")
+        try:
+            for submitter in submitters:
+                if self.ports.check_duty(actor, candidates[0], submitter) is False:
+                    raise Refused("Core separation of duty refused")
+        except self.ports.authorization_refused as error:
+            raise Refused("Core separation of duty refused") from error
+
+    def verify(self, actor, expected_head=None):
+        with self.store.transaction() as ledger:
+            self._actor(ledger, actor, "verify")
+            return ledger.verify(expected_head)
+
+    def replay(self, actor, run_id):
+        with self.store.transaction() as ledger:
+            self._actor(ledger, actor, "replay", run_id)
+            body = ledger.record("validation", run_id)["body"]
+            if body["engine_hash"] != self.ports.engine_hash:
+                return {"run_id": run_id, "status": "engine_changed", "matches": False}
+            results, inputs = self._read(body["snapshot"], body["ruleset"])
+            if body["request_id"]:
+                results = [row for row in results if row["request_id"] == body["request_id"]]
+            matches = (digest(inputs) == body["input_hash"]
+                       and {row["request_id"]: digest(row) for row in results} == body["result_hashes"])
+            return {"run_id": run_id, "status": "matched" if matches else "different", "matches": matches,
+                    "diff": diff_results(body["results"], results)}
+
+    def _replay_rules(self, ledger, snapshot, current, proposed):
+        before, _ = self._read(snapshot, current["raw"]) if current else ([], None)
+        after, _ = self._read(snapshot, proposed)
+        if not after or any(verdict(row) not in {"PASS", "EXCEPTION"} for row in after):
+            raise ValueError("Rule publication requires a complete validation replay")
+        comparisons = diff_results(before, after)
+        current_hash = digest(snapshot)
+        snapshots_by_case = {}
+        for entry in ledger.events("validation"):
+            body = entry["body"]
+            for row in body["results"]:
+                snapshots_by_case[row["request_id"]] = body["snapshot"]
+        historical = {}
+        for request_id, archived in snapshots_by_case.items():
+            snapshot_hash = digest(archived)
+            if snapshot_hash != current_hash:
+                historical.setdefault(snapshot_hash, (archived, set()))[1].add(request_id)
+        for snapshot_hash, (archived, request_ids) in historical.items():
+            old, _ = self._read(archived, current["raw"])
+            new, _ = self._read(archived, proposed)
+            old = [row for row in old if row["request_id"] in request_ids]
+            new = [row for row in new if row["request_id"] in request_ids]
+            if ({row["request_id"] for row in new} != request_ids
+                    or any(verdict(row) not in {"PASS", "EXCEPTION"} for row in new)):
+                raise ValueError("Rule publication requires a complete replay of saved cases")
+            comparisons.extend({**change, "saved_snapshot": snapshot_hash} for change in diff_results(old, new))
+        return comparisons
+
+    def _proposal(self, ledger, actor, text, kind, *, baseline=False):
+        identity = self._actor(ledger, actor, "baseline_import" if baseline else "propose")
+        if len(text.encode("utf-8")) > 1024 * 1024:
+            raise ValueError("Ruleset exceeds the application size limit")
+        raw = self.ports.load_strict(text, kind)
+        candidate = self.ports.parse(raw)
+        candidate_hash = self.ports.ruleset_hash(candidate)
+        active = active_ruleset(ledger)
+        if baseline != (active is None):
+            raise ValueError("Baseline import is only allowed before the first publication")
+        if active and candidate_hash == active["hash"]:
+            raise ValueError("Ruleset is already active")
+        snapshot = capture(self.input_dir)
+        change_set = self._replay_rules(ledger, snapshot, active, raw)
+        classification, changes = direction(self.ports.classify, self.ports.parse(active["raw"]), candidate) if active else ("LOOSER", [])
+        body = {"hash": candidate_hash, "raw": raw, "base_hash": active["hash"] if active else None,
+                "baseline": baseline, "snapshot": snapshot, "engine_hash": self.ports.engine_hash,
+                "direction": classification, "changes": changes, "diff": change_set, "automated_author": isinstance(actor, Agent)}
+        proposal_id = ledger.append("rule_proposed", identity, body)
+        automatic = (self.automatic_stricter and classification == "STRICTER" and not isinstance(actor, Agent)
+                     and not possibly_looser(change_set))
+        if automatic:
+            self._publish(ledger, proposal_id, body, "system", automatic=True)
+        return (proposal_id, automatic)
+
+    def import_baseline(self, actor, text, kind="yaml"):
+        with self.store.transaction(write=True) as ledger:
+            return self._proposal(ledger, actor, text, kind, baseline=True)[0]
+
+    def propose(self, actor, text, kind="yaml"):
+        with self.store.transaction(write=True) as ledger:
+            proposal_id, automatic = self._proposal(ledger, actor, text, kind)
+            return {"proposal_id": proposal_id, "status": "published" if automatic else "UNAPPROVED RULESET"}
+
+    def propose_inbox(self, actor):
+        with (CONFIG / "ruleset.yaml").open("rb") as source:
+            return self.propose(actor, source.read(1024 * 1024 + 1).decode("utf-8-sig"))
+
+    def replay_proposal(self, actor, proposal_id):
+        with self.store.transaction() as ledger:
+            self._actor(ledger, actor, "replay_proposal", proposal_id)
+            entry, status = proposal_state(ledger, proposal_id)
+            return {"proposal_id": proposal_id, "status": "UNAPPROVED RULESET" if status == "pending" else status,
+                    **{key: entry["body"][key] for key in ("hash", "base_hash", "baseline", "direction", "changes", "diff")}}
+
+    def list_proposals(self, actor):
+        with self.store.transaction() as ledger:
+            self._actor(ledger, actor, "list_proposals")
+            return [{"proposal_id": entry["record_id"], "author": entry["actor"],
+                     "hash": entry["body"]["hash"], "baseline": entry["body"]["baseline"],
+                     "status": proposal_state(ledger, entry["record_id"])[1]} for entry in ledger.events("rule_proposed")]
+
+    @staticmethod
+    def _publish(ledger, proposal_id, proposal, actor, *, automatic=False, reviewers=()):
+        ledger.append("ruleset_published", actor, {"proposal_id": proposal_id, "hash": proposal["hash"],
+                      "raw": proposal["raw"], "automatic": automatic, "reviewers": list(reviewers)})
+
+    def approve_proposal(self, actor, proposal_id):
+        with self.store.transaction(write=True) as ledger:
+            identity = self._actor(ledger, actor, "approve_proposal", proposal_id)
+            entry, status = proposal_state(ledger, proposal_id)
+            if status != "pending" or identity == entry["actor"]:
+                raise Refused("Only a different person may approve a pending proposal")
+            proposal = entry["body"]
+            active = active_ruleset(ledger)
+            if ((active["hash"] if active else None) != proposal["base_hash"]
+                    or proposal["engine_hash"] != self.ports.engine_hash
+                    or digest(capture(self.input_dir)) != digest(proposal["snapshot"])):
+                raise ValueError("Proposal preview is stale. Create a fresh proposal for review.")
+            if self._replay_rules(ledger, proposal["snapshot"], active, proposal["raw"]) != proposal["diff"]:
+                raise ValueError("Saved cases changed the replay. Create a fresh proposal for review.")
+            reviewers = [entry["actor"] for entry in ledger.events("rule_reviewed")
+                         if entry["body"]["proposal_id"] == proposal_id]
+            if identity in reviewers:
+                raise Refused("This reviewer has already signed the proposal")
+            reviewers.append(identity)
+            ledger.append("rule_reviewed", identity, {"proposal_id": proposal_id})
+            if proposal["baseline"] and len(reviewers) < 2:
+                return {"status": "awaiting_second_reviewer", "reviewers": reviewers}
+            self._publish(ledger, proposal_id, proposal, identity, reviewers=reviewers)
+            return {"status": "published", "ruleset_hash": proposal["hash"]}
+
+    def reject_proposal(self, actor, proposal_id, reason):
+        if not isinstance(reason, str) or not reason.strip() or len(reason) > 2000:
+            raise ValueError("Provide a rejection reason of 1 to 2000 characters")
+        with self.store.transaction(write=True) as ledger:
+            identity = self._actor(ledger, actor, "reject_proposal", proposal_id)
+            _, status = proposal_state(ledger, proposal_id)
+            if status != "pending":
+                raise ValueError("Proposal is no longer pending")
+            ledger.append("rule_rejected", identity, {"proposal_id": proposal_id, "reason": reason.strip()})
+            return {"status": "rejected"}
+
+    def revert(self, actor):
+        with self.store.transaction(write=True) as ledger:
+            identity = self._actor(ledger, actor, "revert")
+            active = self._ruleset(ledger)
+            target = next((entry["body"] for entry in reversed(ledger.events("ruleset_published"))
+                           if not entry["body"]["automatic"] and entry["body"]["hash"] != active["hash"]), None)
+            if not target:
+                raise ValueError("No previous human-approved ruleset is available")
+            self._publish(ledger, None, target, identity, reviewers=target["reviewers"])
+            return {"status": "reverted", "ruleset_hash": target["hash"]}
+
+    def issue_agent_token(self, actor, minutes=60):
+        if type(minutes) is not int or not 1 <= minutes <= 1440:
+            raise ValueError("Token duration must be between 1 and 1440 minutes")
+        with self.store.transaction(write=True) as ledger:
+            identity = self._actor(ledger, actor, "issue_agent_token")
+            token = secrets.token_urlsafe(32)
+            expires = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).isoformat()
+            token_id = ledger.append("token_issued", identity, {"token_hash": hashlib.sha256(token.encode()).hexdigest(), "expires": expires})
+            return {"token_id": token_id, "token": token, "expires": expires}
+
+    def revoke_agent_token(self, actor, token_id):
+        with self.store.transaction(write=True) as ledger:
+            identity = self._actor(ledger, actor, "revoke_agent_token", token_id)
+            ledger.record("token_issued", token_id)
+            ledger.append("token_revoked", identity, {"token_id": token_id})
+
+    def export_csv(self, actor):
+        def cell(value):
+            value = str(value)
+            return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")) else value
+
+        with self.store.transaction(write=True) as ledger:
+            identity = self._actor(ledger, actor, "export_csv")
+            current = {}
+            for entry in ledger.events("validation"):
+                for result in entry["body"]["results"]:
+                    current[result["request_id"]] = case_view(ledger, entry, result)
+            out = io.StringIO(newline="")
+            writer = csv.writer(out)
+            writer.writerow(["request_id", "verdict", "status", "approvals", "required_checkers"])
+            for request_id, row in sorted(current.items()):
+                writer.writerow(map(cell, (request_id, verdict(row["result"]), row["status"], row["approvals"], row["required_checkers"])))
+            ledger.append("csv_exported", identity, {"cases": len(current), "audit_head_before_export": ledger.head})
+            return out.getvalue()
+
+
+def preview_results():
+    """Public UI fixture feed until the lane hand-offs exist, never stored or decidable."""
+    import json
+    import validator
+
+    sample_dir = ROOT / "code" / "contracts" / "samples"
+    sample_paths = [sample_dir / f"REQ-{case}.json" for case in range(1001, 1006)]
+    if all(path.is_file() for path in sample_paths):
+        results = [json.loads(path.read_text(encoding="utf-8-sig")) for path in sample_paths]
+    else:
+        results = validator.run(validator.DATA / "source-request.md", validator.DATA / "actual-changes-done.md",
+                                validator.RULES, validator.EVIDENCE)["requests"]
+    return {"mode": "synthetic-preview", "decisions_enabled": False, "results": results}
