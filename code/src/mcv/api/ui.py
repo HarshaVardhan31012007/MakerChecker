@@ -68,7 +68,7 @@ def landing(role=None):
 <h1>{role.title()} sign in</h1><p>{DESCRIPTIONS[role]}</p>
 <form id="login"><label>Username<input name="username" autocomplete="username" required maxlength="64" autofocus></label>
 <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
-<button class="primary">Sign in to {role.title()} <span>→</span></button><p class="feedback" role="alert"></p></form></div></main>"""
+<button class="primary">Sign in to {role.title()} {icon("arrow")}</button><p class="feedback" role="alert"></p></form></div></main>"""
         return shell(role.title() + " sign in", header + content, role, "signin")
     cards = "".join(f"""<a class="role-card {r}" href="/signin/{r}"><span class="role-icon {r}">{icon(r)}</span>
 <h2>{r.title()}</h2><p>{DESCRIPTIONS[r]}</p><span class="card-link">Sign in as {r.title()} <b>↗</b></span></a>""" for r in PAGES)
