@@ -13,6 +13,7 @@ from dataclasses import dataclass
 try:  # pragma: no cover - wired automatically once Core merges mcv.core.model
     from mcv.core.model import (  # type: ignore[import-not-found]
         ChangeEvent,
+        DocumentFile,
         EvidenceRow,
         HeaderRow,
         Inputs,
@@ -79,6 +80,13 @@ except ImportError:
         source_row: int = 0
 
     @dataclass(frozen=True)
+    class DocumentFile:
+        """The fingerprint of a document file as actually read (hex SHA-256 of its bytes)."""
+
+        document_ref: str
+        sha256: str
+
+    @dataclass(frozen=True)
     class Inputs:
         """All parsed inputs passed into the pure validation core."""
 
@@ -86,10 +94,12 @@ except ImportError:
         change_events: tuple[ChangeEvent, ...]
         evidence: tuple[EvidenceRow, ...]
         input_fingerprint: str = ""
+        documents: tuple[DocumentFile, ...] = ()
 
 
 __all__ = [
     "ChangeEvent",
+    "DocumentFile",
     "EvidenceRow",
     "HeaderRow",
     "Inputs",
