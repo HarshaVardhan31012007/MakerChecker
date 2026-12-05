@@ -198,3 +198,6 @@ details[open]>summary::before{transform:rotate(45deg)}
 .detail>summary:hover{background:color-mix(in srgb,var(--sheet) 75%,transparent)}
 .detail[open]>summary{border-bottom:1px dashed var(--rule)}
 .detail .table-scroll{padding:6px 0 14px 20px}
+#batch-rows .tag{font-size:.82rem}
+td .mini{font-family:var(--sans);color:var(--faint)}
+td>div{font-family:var(--mono);font-size:.86rem}
