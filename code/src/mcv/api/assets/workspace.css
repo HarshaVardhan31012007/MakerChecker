@@ -120,3 +120,7 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .hero h1 em{font-style:italic;font-weight:400;color:var(--teal)}
 .hero p{font-size:1.08rem;max-width:40ch;margin-top:22px;color:var(--ink-soft)}
 .diagram{border:0;border-radius:2px;height:290px;background:var(--paper-deep);background-image:repeating-linear-gradient(to bottom,transparent 0 27px,color-mix(in srgb,var(--rule) 60%,transparent) 27px 28px);box-shadow:inset 0 0 0 1px var(--rule)}
+.paper{background:var(--sheet);border:1px solid var(--rule);border-radius:1px;box-shadow:0 1px 1px rgba(27,43,44,.05),0 10px 24px -8px rgba(27,43,44,.18)}
+.paper small{font:500 .66rem var(--mono);letter-spacing:.12em;color:var(--muted)}
+.paper i{background:var(--rule)}
+.paper.back{background:var(--teal-wash)}
