@@ -80,7 +80,7 @@ On first start the app generates its keys into the data folder. It then imports 
 
 | Account | Role | Staff ID | Shows |
 |---|---|---|---|
-| `maker1` | Operator | NAC800 | submits cases |
+| `maker1`–`maker5` | Operator | NAC800–NAC804 | Makers. Each has one SIMULATED customer request to fill in; `maker2` and `maker4` start with entries that all match, the others each carry one exception |
 | `checker1`, `checker2` | Operator | NAC905, NAC906 | independent Checkers (two for two-Checker cases) |
 | `requestor101` | Operator | NAC101 | requested REQ-1001, so is refused as its Checker |
 | `approver0` | Operator | NAC900 | approved REQ-1001, so is refused as its Checker |
@@ -98,7 +98,9 @@ Browser sessions expire after eight hours. Sign-out revokes the session on the s
 
 **Web workspaces.** Open `/` and choose the sign-in page for your assigned desk.
 
-**Batch comparison is the default workflow.** The Maker sends exactly two UTF-8 CSVs per batch. **Source requests** contains the customer’s requested values and **Actual results** contains the Maker’s recorded values. Select **Use sample CSVs** to preview the original request and audit-event layouts, including both case-distinct request ID headers and the original zero-padded values. File names may vary. Both files together can total up to 4 MiB, with up to 25,000 field values per file.
+**Maker details form.** The Maker desk opens on **Update customer details**: the Maker's assigned request, with the current value, the approved new value and an input for the value they entered. **Send to Checker** turns the entries into the two CSVs below and submits them as a batch.
+
+**Batch comparison is the default workflow.** The Maker sends exactly two UTF-8 CSVs per batch (or uses the form above). **Source requests** contains the customer’s requested values and **Actual results** contains the Maker’s recorded values. Select **Use sample CSVs** to preview the original request and audit-event layouts, including both case-distinct request ID headers and the original zero-padded values. File names may vary. Both files together can total up to 4 MiB, with up to 25,000 field values per file.
 
 - **One row per field:** use `request_id,customer_id,field,requested_value` in the request CSV and `request_id,customer_id,field,actual_value` in the results CSV. The exported project feeds also support `field_code/requested_value` and `updated column/new_value` with `company_id`.
 - **One row per request:** use `request_id,customer_id` followed by business-field columns such as `email,delivery_method`. Customer ID can be omitted from both files. Rows may occur in any order. A request may contain multiple different fields.
@@ -126,9 +128,9 @@ docker run --rm -it -e DEMO_PASSWORD=demo-only-uc01 uc01 python -m mcv --help
 Exit codes: `0` OK · `1` completed with exceptions · `2` usage error · `3` refused · `4` input rejected or incomplete · `5` integrity failure.
 
 ## Tech stack
-- **Frontend:** server-rendered pages from FastAPI (autoescaped), with a small JSON API behind them
+- **Frontend:** server-rendered role workspaces from FastAPI (escaped HTML plus small static scripts) over a JSON API; an optional React + TypeScript client in `frontend/` (Vite, run separately)
 - **Backend:** Python 3.12, FastAPI, uvicorn; a pure validation core using only the standard library
-- **Database:** SQLite (WAL); append-only tables protected by triggers; HMAC-SHA256 audit chain
+- **Database:** SQLite (rollback journal, `BEGIN IMMEDIATE`, 15 s busy timeout); append-only tables protected by triggers; HMAC-SHA256 audit chain
 - **Other:** PyYAML (`BaseLoader` plus duplicate-key, tag and anchor checks), `hashlib` scrypt (passwords), HMAC-SHA256 (audit chain, session cookies), AES-256-GCM (new ledger records), pytest and Hypothesis. **No external or LLM APIs.** The alias assistant is an offline character n-gram TF-IDF ranker whose output is only a proposal, never part of a verdict.
 
 ## Security
@@ -140,7 +142,7 @@ Exit codes: `0` OK · `1` completed with exceptions · `2` usage error · `3` re
 - **Data:** synthetic data only. The evidence register is labelled **SIMULATED** and the delivery code table **INFERRED**. Ignored columns are dropped at parse time; values are masked in lists and logs. The answer columns in `expected-results.md` are never read, and a test scrambles them to prove it.
 
 ## Team
-Team T01, use case UC01 (see [`submission.yaml`](submission.yaml)). Each lane owns its files outright; see [`AGENTS.md`](AGENTS.md) section 15.
+Team T01, use case UC01 (see [`submission.yaml`](submission.yaml)). Work was split into four lanes, and each lane owned its files outright.
 - [Ad1th](https://github.com/Ad1th): Core and security: validation engine, ruleset schema, permissions, separation of duty, self-test, `core.lock`
 - [ritwin82](https://github.com/ritwin82): Features and app: application service, store and audit chain, CLI, rule lifecycle, Docker
 - [Jaidev-cr7](https://github.com/Jaidev-cr7): Data and evidence: adapters, strict loader, baseline ruleset, simulated evidence
