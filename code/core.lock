@@ -1,7 +1,7 @@
 # Frozen roots and their fingerprints (AGENTS.md 6.1). Update ONLY with the core-change
 # procedure: python -m mcv.selftest.corelock --write, reviewed by a second person.
-code/src/mcv/core sha256:f61aba3a9c520c4a1c9bcf33be02579115f2826c3f9103913715b40e35387e2e
-code/src/mcv/rules/schema.py sha256:0758c7b24d5f85f20ed40075ee5069c39e893d22c4486437340891bf826fcbc1
+code/src/mcv/core sha256:3f8bb220624c0e20272f4a50ad59962ebb0484b7db5b953aeed8e0bf7ba5a870
+code/src/mcv/rules/schema.py sha256:491093c0ffdc42882f751b3ac737bceb1e15bcfdffce87732ec73a2a487194ff
 code/src/mcv/rules/fingerprint.py sha256:9261ba6c4fa6b1d668949ba0a73bb4a023390099290aca3992f12fc3b21f8f35
 code/src/mcv/rules/direction.py sha256:2e9df121fbe79b84bd4829596cd989c18da4bb76bd1198e1f867b9b25f3f69d8
 code/src/mcv/selftest sha256:3250f4372a702c357c1f2b07e9c30c99e7e0444c08c57e335d5056b4c595c905

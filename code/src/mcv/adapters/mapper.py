@@ -500,6 +500,14 @@ def _map_evidence(table: RawTable, source_spec: Mapping[str, Any]) -> tuple[Evid
                 request_id=row[request_id_col],  # type: ignore[index]
                 line_id=row[line_id_col],  # type: ignore[index]
                 document_ref=row[document_ref_col],  # type: ignore[index]
+                file_format=row[cols["file_format"]] if "file_format" in cols else "",
+                extracted_value=row[cols["extracted_value"]] if "extracted_value" in cols else "",
+                doc_customer_id=row[cols["doc_customer_id"]] if "doc_customer_id" in cols else "",
+                expires_at=row[cols["expires_at"]] if "expires_at" in cols else "",
+                signature_verified=row[cols["signature_verified"]] if "signature_verified" in cols else "",
+                document_status=row[cols["document_status"]] if "document_status" in cols else "",
+                document_type=row[cols["document_type"]] if "document_type" in cols else "",
+                uploaded_at=row[cols["uploaded_at"]] if "uploaded_at" in cols else "",
                 document_sha256=row[document_sha256_col],  # type: ignore[index]
                 source_file=table.source_name,
                 source_row=idx,

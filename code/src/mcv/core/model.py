@@ -58,6 +58,14 @@ class EvidenceRow:
     document_sha256: str
     source_file: str = ""
     source_row: int = 0
+    file_format: str = ""
+    extracted_value: str = ""
+    doc_customer_id: str = ""
+    expires_at: str = ""
+    signature_verified: str = ""
+    document_status: str = ""
+    document_type: str = ""
+    uploaded_at: str = ""
 
 
 @dataclass(frozen=True)

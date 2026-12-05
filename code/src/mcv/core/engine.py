@@ -63,6 +63,10 @@ class _Context:
         self.line_col = columns("request", "line_id", "line_id")
         self.event_col = columns("change_log", "event_id", "event_id")
         evidence_source = ruleset.sources.get("evidence") or {}
+        self.evidence_columns = evidence_source.get("columns", {})
+        self.evidence_hash_keys = set(self.evidence_columns) | {
+            "request_id", "line_id", "document_ref", "document_sha256", "source_file", "source_row"
+        }
         self.evidence_simulated = evidence_source.get("status") == "simulated"
         self.documents: dict[str, set[str]] | None = None
         if inputs.documents is not None:     # None: not checked; () : checked, none found
@@ -176,7 +180,8 @@ def _case(rid: str, rows: list[RequestRow], events: list[ChangeEvent], evidence:
         labels.append("UNKNOWN REQUEST: change events with no approved request")
 
     # Stage 8: verdict. PASS only when no field and no case has a finding.
-    if any(f["code"] == INPUT_REJECTED for f in case_findings):
+    if any(f["code"] == INPUT_REJECTED for f in case_findings) or any(
+            f["code"] == INPUT_REJECTED for field in fields for f in field["findings"]):
         verdict = INCOMPLETE
     elif case_findings or any(f["findings"] for f in fields):
         verdict = EXCEPTION
@@ -206,7 +211,8 @@ def _case(rid: str, rows: list[RequestRow], events: list[ChangeEvent], evidence:
             # Canonical row order, so the order rows arrive in never changes the fingerprint.
             "requests": sorted((asdict(r) for r in rows), key=lambda r: (_natural(r["line_id"]), _canon(r))),
             "change_events": sorted((asdict(e) for e in events), key=lambda e: (e["at"], _natural(e["event_id"]), _canon(e))),
-            "evidence": sorted((asdict(e) for e in case_evidence), key=_canon),
+            "evidence": sorted(({k: v for k, v in asdict(e).items() if k in ctx.evidence_hash_keys}
+                                for e in case_evidence), key=_canon),
             "documents": sorted([d.document_ref, sorted(h)] for d, h in _docs(ctx, referenced)),
         }),
     }
@@ -234,7 +240,7 @@ def _requested_field(rule: FieldRule, rows: list[RequestRow], events: list[Chang
     if not events:
         findings.append(finding(NOT_IMPLEMENTED, f"{name}.match", msgs,
                                 detail=f"requested in {ctx.line(row)}; no change event for this field"))
-        listed = _evidence_for(rows, evidence, ctx)[0] if evidence_asked else []
+        listed = _evidence_for(rows, evidence, ctx, rule, None)[0] if evidence_asked else []
         return (field_result(name, checks_run=["value"], findings=findings, expected=expected, actual=None,
                              steps=steps, labels=labels, evidence=listed), 0,
                 sum(1 for d in listed if d["status"] == "valid"))
@@ -302,9 +308,15 @@ def _requested_field(rule: FieldRule, rows: list[RequestRow], events: list[Chang
     listed: list[dict[str, Any]] = []
     if evidence_asked:
         checks.append("evidence")
-        listed, problems = _evidence_for(rows, evidence, ctx)
+        listed, problems, failed_rules = _evidence_for(rows, evidence, ctx, rule, event.at)
         documents = sum(1 for d in listed if d["status"] == "valid")
-        if not documents:
+        if "unsupported_document_format" in failed_rules:
+            findings.append(finding(INPUT_REJECTED, "evidence.file_format", msgs, detail="Unsupported evidence file format"))
+        elif not documents:
+            for failed_rule in sorted(failed_rules):
+                code = {"wrong_customer": KEY_CONFLICT, "routing_value_mismatch": VALUE_MISMATCH}.get(failed_rule)
+                if code:
+                    findings.append(finding(code, f"evidence.{failed_rule}", msgs, detail=failed_rule.replace("_", " ")))
             rule_name = f"{name}.evidence_required" if rule.evidence_required else "request.evidence_required"
             findings.append(finding(EVIDENCE_MISSING, rule_name, msgs,
                                     detail="; ".join(problems) or "no document in the evidence register"))
@@ -331,9 +343,65 @@ def _unrequested_field(rule: FieldRule, events: list[ChangeEvent], ctx: _Context
         steps=[s.label() for s in rule.normalise], labels=_table_labels(rule, ctx))
 
 
-def _evidence_for(rows: list[RequestRow], evidence: list[EvidenceRow], ctx: _Context) -> tuple[list[dict], list[str]]:
-    lines = {_ident(r.line_id) for r in rows}
+def _timestamp(value):
+    """Compare recorded RFC 3339 instants using only Gregorian calendar arithmetic."""
+    match = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})", value, re.ASCII)
+    if not match:
+        raise ValueError("Expected a timestamp with timezone")
+    year, month, day, hour, minute, second = map(int, match.groups()[:6])
+    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+    months = (31, 28 + leap, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+    if not year or not 1 <= month <= 12 or not 1 <= day <= months[month - 1] or hour > 23 or minute > 59 or second > 59:
+        raise ValueError("Invalid calendar date or time")
+    previous = year - 1
+    days = previous * 365 + previous // 4 - previous // 100 + previous // 400 + sum(months[:month - 1]) + day - 1
+    zone = match[8]
+    offset = 0
+    if zone != "Z":
+        hours, minutes = map(int, zone[1:].split(":"))
+        if hours > 23 or minutes > 59:
+            raise ValueError("Invalid timezone offset")
+        offset = (hours * 60 + minutes) * (1 if zone[0] == "+" else -1)
+    return (((days * 24 + hour) * 60 + minute - offset) * 60 + second) * 1000000 + int((match[7] or "").ljust(6, "0"))
+
+
+def _document_problem(item, row, ctx, rule, at):
+    columns = ctx.evidence_columns
+    routing = rule.name == "settlement_routing"
+    if "file_format" in columns:
+        if item.file_format not in {"PDF", "CSV", "TSV", "XLSX", "DOCX", "EML", "JSON", "JSONL", "TXT"}:
+            return "unsupported_document_format"
+        if item.file_format == "EML" and item.document_status != "ACCEPTED_DOMAIN_VERIFIED":
+            return "sender_domain_unverified"
+    if "extracted_value" in columns and routing:
+        value, error = _norm(item.extracted_value, rule, ctx)
+        expected, expected_error = _norm(row.new_value, rule, ctx)
+        if not item.extracted_value.strip() or error or expected_error or value != expected:
+            return "routing_value_mismatch"
+    if "doc_customer_id" in columns and (not item.doc_customer_id.strip() or _ident(item.doc_customer_id) != _ident(row.customer_id)):
+        return "wrong_customer"
+    if "signature_verified" in columns and item.signature_verified != "Y":
+        return "signature_unverified"
+    if "document_status" in columns and item.document_status not in {"ACCEPTED", "ACCEPTED_DOMAIN_VERIFIED"}:
+        return "document_unaccepted"
+    if routing and "document_type" in columns and item.document_type != "SETTLEMENT_INSTRUCTION_LETTER" and not (
+            "file_format" in columns and item.file_format == "XLSX" and item.document_type == "SETTLEMENT_INSTRUCTION_SHEET"):
+        return "wrong_document_type"
+    if at is not None:
+        try:
+            if "expires_at" in columns and _timestamp(item.expires_at) < _timestamp(at):
+                return "document_expired"
+            if "uploaded_at" in columns and _timestamp(item.uploaded_at) > _timestamp(at):
+                return "late_upload"
+        except ValueError:
+            return "invalid_document_timestamp"
+    return ""
+
+
+def _evidence_for(rows: list[RequestRow], evidence: list[EvidenceRow], ctx: _Context, rule: FieldRule, at: str | None) -> tuple[list[dict], list[str], set[str]]:
+    lines = {_ident(r.line_id): r for r in rows}
     listed, problems = [], []
+    failed_rules = set()
     for item in evidence:
         if _ident(item.line_id) not in lines:
             continue
@@ -344,6 +412,9 @@ def _evidence_for(rows: list[RequestRow], evidence: list[EvidenceRow], ctx: _Con
             status, why = "refused", f"document reference {item.document_ref!r} is not a plain document ID"
         elif not _SHA256.fullmatch(sha):
             status, why = "refused", f"{ref}: register fingerprint is not a SHA-256"
+        elif problem := _document_problem(item, lines[_ident(item.line_id)], ctx, rule, at):
+            failed_rules.add(problem)
+            status, why = "refused", f"{ref}: {problem}"
         elif ctx.documents is not None and sha not in ctx.documents.get(ref, set()):
             status, why = "altered", (f"{ref}: document altered (fingerprint differs from the register)"
                                       if ref in ctx.documents else f"{ref}: document file not found")
@@ -353,7 +424,7 @@ def _evidence_for(rows: list[RequestRow], evidence: list[EvidenceRow], ctx: _Con
             problems.append(why)
         listed.append({"document_ref": item.document_ref, "document_sha256": item.document_sha256,
                        "status": status, "source": f"{item.source_file} row {item.source_row}".strip()})
-    return listed, problems
+    return listed, problems, failed_rules
 
 
 # --- helpers --------------------------------------------------------------------------------------

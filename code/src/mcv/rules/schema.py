@@ -32,7 +32,7 @@ SOURCE_NAMES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "change_log": (("event_id", "request_id", "customer_id", "field", "action", "old_value", "new_value", "at"),
                    ("request_ref", "executor", "screen")),
     "request_header": (("request_id", "customer_id", "requestor", "approver"), ("executor",)),
-    "evidence": (("request_id", "line_id", "document_ref", "document_sha256"), ()),
+    "evidence": (("request_id", "line_id", "document_ref", "document_sha256"), ('file_format', 'extracted_value', 'doc_customer_id', 'expires_at', 'signature_verified', 'document_status', 'document_type', 'uploaded_at')),
 }
 SOURCE_KEYS_REQUIRED = ("file", "format", "columns")
 SOURCE_KEYS_OPTIONAL = ("layout", "ignore", "actions", "encoding", "delimiter", "status")
