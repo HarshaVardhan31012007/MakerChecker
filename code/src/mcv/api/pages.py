@@ -471,6 +471,7 @@ def get_state(request: Request):
     return {
         "health": health,
         "source_status": getattr(request.app.state, "source_status", None),
+        "workspace": workspace_for(actor) if actor else None,
         "service_available": service is not None and health["status"] != "failed",
         "startup": startup_info if actor else None,
         "actor": {"user": actor.user, "staff_id": actor.staff_id, "role": actor.role} if actor else None,

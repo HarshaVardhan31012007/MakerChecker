@@ -19,6 +19,7 @@ export interface DemoUser {
 }
 
 export interface AppStateResponse {
+  workspace?: 'maker' | 'checker' | 'admin' | null;
   health: HealthState;
   source_status?: Record<string, unknown> | null;
   service_available: boolean;
@@ -329,48 +330,40 @@ export interface IssuedTokenResponse {
 
 export interface BatchCsvPreview {
   name: string;
-  columns: string[];
+  headers: string[];
   rows: string[][];
-  total_rows?: number;
+  count: number;
 }
 
 export interface BatchSummary {
   id: string;
-  submission_id: string;
-  actor: string;
-  submitted_at: string;
+  maker: string;
+  at: string;
   status: string;
-  note?: string;
-  checked_by?: string;
-  checked_at?: string;
-  files?: Array<{ name: string; size?: number }>;
+  note: string;
+  names: string[];
 }
 
 export interface BatchComparisonCase {
   request_id: string;
-  customer_id?: string | null;
+  customer_id: string;
   matches: boolean;
   fields: Array<{
     field: string;
-    matches: boolean;
-    flag?: string | null;
-    expected?: string | null;
-    actual?: string | null;
-    expected_row?: number | null;
-    actual_row?: number | null;
+    status: string;
+    reason?: string;
+    findings?: Array<{reason: string; detail: string; rule: string; side?: string; row?: number}>;
   }>;
-}
-
-export interface BatchComparisonResult {
-  id: string;
-  ruleset_hash?: string;
-  requests: number;
-  exceptions: number;
-  cases: BatchComparisonCase[];
 }
 
 export interface BatchDetail extends BatchSummary {
   tables: BatchCsvPreview[];
-  comparison?: BatchComparisonResult;
-  compared_by?: string;
+  comparison?: {
+    case_review_version?: number;
+    requests: number;
+    exceptions: number;
+    cases: BatchComparisonCase[];
+  };
+  comparison_id?: string;
+  case_decisions: Array<{request_id: string; customer_id: string; choice: string; note: string}>;
 }

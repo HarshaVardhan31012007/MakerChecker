@@ -2,7 +2,6 @@ import type {
   AliasSuggestionResponse,
   AppStateResponse,
   AuditEventItem,
-  BatchComparisonResult,
   BatchCsvPreview,
   BatchDetail,
   BatchSummary,
@@ -180,14 +179,10 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getBatch: (key: string) => requestJson<BatchDetail>(`/api/batches/${encodeURIComponent(key)}`),
-  compareBatch: (key: string) =>
-    requestJson<BatchComparisonResult>(`/api/batches/${encodeURIComponent(key)}/compare`, {
-      method: 'POST',
-    }),
-  decideBatch: (key: string, status: 'Approved' | 'Needs correction', note: string) =>
-    requestJson<BatchSummary>(`/api/batches/${encodeURIComponent(key)}/decision`, {
-      method: 'POST',
-      body: JSON.stringify({ status, note }),
-    }),
+  decideBatchCase: (key: string, decision: {
+    comparison_id: string; request_id: string; customer_id: string; choice: 'Approve' | 'Investigate'; note: string;
+  }) => requestJson<BatchSummary>('/api/batches/' + encodeURIComponent(key) + '/case-decisions', {
+    method: 'POST', body: JSON.stringify(decision),
+  }),
   getActiveRules: () => requestJson<{ rules: Record<string, unknown>; hash: string }>('/api/rules/active'),
 };

@@ -8,11 +8,11 @@ import { RulesPage } from '../pages/Rules/RulesPage';
 import { WorkbenchProvider, useWorkbench } from './providers';
 
 function ActiveScreen() {
-  const { activeTab } = useWorkbench();
+  const { activeTab, appState } = useWorkbench();
 
   switch (activeTab) {
     case 'batches':
-      return <BatchesPage />;
+      return <BatchesPage key={appState?.actor?.staff_id} />;
     case 'analytics':
       return <AnalyticsPage />;
     case 'rules':

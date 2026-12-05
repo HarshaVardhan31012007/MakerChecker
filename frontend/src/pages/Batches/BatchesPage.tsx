@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Play, Upload } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import { useWorkbench } from '../../app/providers';
 import { api } from '../../services/api';
-import type { BatchCsvPreview, BatchDetail, BatchSummary } from '../../types/api';
+import type { BatchComparisonCase, BatchCsvPreview, BatchDetail, BatchSummary } from '../../types/api';
 import { Badge, Button, StatusBadge } from '../../components/ui/Primitives';
 
 async function fileToBase64(file: File): Promise<string> {
@@ -19,11 +19,11 @@ export function BatchesPage() {
   const { appState, showError, pushToast } = useWorkbench();
   const [batches, setBatches] = useState<BatchSummary[]>([]);
   const [selectedBatch, setSelectedBatch] = useState<BatchDetail | null>(null);
-  const [submissionId, setSubmissionId] = useState(() => `batch-${Date.now().toString().slice(-6)}`);
+  const [submissionId, setSubmissionId] = useState(() => `batch-${crypto.randomUUID()}`);
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [actualFile, setActualFile] = useState<File | null>(null);
   const [previewTables, setPreviewTables] = useState<BatchCsvPreview[] | null>(null);
-  const [decisionNote, setDecisionNote] = useState('');
+  const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
   const actor = appState?.actor;
@@ -53,7 +53,7 @@ export function BatchesPage() {
     }
     const [srcB64, actB64] = await Promise.all([fileToBase64(sourceFile), fileToBase64(actualFile)]);
     return {
-      submission_id: submissionId.trim() || `batch-${Date.now().toString().slice(-6)}`,
+      submission_id: submissionId.trim() || `batch-${crypto.randomUUID()}`,
       files: [
         { name: sourceFile.name, purpose: 'source_request' as const, content: srcB64 },
         { name: actualFile.name, purpose: 'actual_results' as const, content: actB64 },
@@ -82,9 +82,9 @@ export function BatchesPage() {
     try {
       const payload = await buildPayload();
       const created = await api.submitBatch(payload);
-      pushToast(`Batch ${created.submission_id} submitted`, 'ok');
+      pushToast(`Batch ${created.id} submitted`, 'ok');
       setPreviewTables(null);
-      setSubmissionId(`batch-${Date.now().toString().slice(-6)}`);
+      setSubmissionId(`batch-${crypto.randomUUID()}`);
       await loadBatches();
     } catch (err) {
       showError(err instanceof Error ? err.message : 'Batch submission failed');
@@ -99,7 +99,7 @@ export function BatchesPage() {
     try {
       const detail = await api.getBatch(key);
       setSelectedBatch(detail);
-      setDecisionNote(detail.note || '');
+      setDecisionNotes({});
     } catch (err) {
       showError(err instanceof Error ? err.message : 'Unable to load batch details');
     } finally {
@@ -107,29 +107,20 @@ export function BatchesPage() {
     }
   };
 
-  const handleCompare = async (key: string) => {
+  const handleDecision = async (batch: BatchDetail, item: BatchComparisonCase, choice: 'Approve' | 'Investigate') => {
+    if (!batch.comparison_id) return;
+    const identity = JSON.stringify([item.request_id, item.customer_id]);
+    const note = (decisionNotes[identity] || '').trim();
+    if (!note) { showError('Enter a reason for this decision.'); return; }
+    setBusy('decide');
     showError('');
-    setBusy('compare');
     try {
-      await api.compareBatch(key);
-      pushToast('Batch comparison complete', 'ok');
-      await openBatch(key);
+      await api.decideBatchCase(batch.id, {
+        comparison_id: batch.comparison_id, request_id: item.request_id, customer_id: item.customer_id, choice, note,
+      });
+      setSelectedBatch(await api.getBatch(batch.id));
       await loadBatches();
-    } catch (err) {
-      showError(err instanceof Error ? err.message : 'Comparison failed');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleDecision = async (key: string, status: 'Approved' | 'Needs correction') => {
-    showError('');
-    setBusy(`decide-${status}`);
-    try {
-      await api.decideBatch(key, status, decisionNote);
-      pushToast(`Batch marked ${status}`, 'ok');
-      await openBatch(key);
-      await loadBatches();
+      pushToast('Case decision recorded', 'ok');
     } catch (err) {
       showError(err instanceof Error ? err.message : 'Decision refused');
     } finally {
@@ -144,20 +135,19 @@ export function BatchesPage() {
           CSV Batch Comparison
         </h1>
         <p className="mt-1 max-w-2xl text-[13px] text-ink-muted">
-          Submit paired Source Requests and Actual Results CSVs as a Maker, or run rule-based comparison and record a
-          batch disposition as an independent Checker.
+          Submit paired Source Requests and Actual Results CSVs as a Maker, or review individual exceptions as an independent Checker. Matching cases are approved automatically.
         </p>
       </header>
 
       {!actor || !isOperator ? (
         <div className="pb-5 mb-6 border-b border-hairline text-[13px] text-ink-secondary">
-          Sign in as a Maker (<code className="font-mono">maker1</code> / <code className="font-mono">requestor101</code>)
+          Sign in as a Maker (<code className="font-mono">maker1</code>)
           or Checker (<code className="font-mono">checker1</code> / <code className="font-mono">checker2</code>) to
           submit or review CSV batches.
         </div>
       ) : (
         <>
-          {/* Maker Upload & Preview Section */}
+          {appState?.workspace === 'maker' && (
           <div className="pb-6 mb-6 border-b border-hairline">
             <h2 className="text-[14px] font-semibold text-ink mb-3">Submit Two-CSV Batch</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end mb-3">
@@ -221,7 +211,7 @@ export function BatchesPage() {
                     <table className="w-full border-collapse text-[12px]">
                       <thead>
                         <tr className="border-b border-hairline text-ink-muted">
-                          {tbl.columns.map((c) => (
+                          {tbl.headers.map((c) => (
                             <th key={c} className="py-1.5 pr-3 text-left font-medium">
                               {c}
                             </th>
@@ -245,6 +235,8 @@ export function BatchesPage() {
               </div>
             )}
           </div>
+
+          )}
 
           {/* Batch Queue */}
           <div className="pb-6 mb-6 border-b border-hairline">
@@ -271,15 +263,14 @@ export function BatchesPage() {
                     batches.map((b) => (
                       <tr
                         key={b.id}
-                        onClick={() => void openBatch(b.id)}
                         className="border-b last:border-b-0 border-hairline hover:bg-[var(--surface-hover)] cursor-pointer"
                       >
-                        <td className="py-2.5 pr-3 font-mono font-semibold text-ink">{b.submission_id}</td>
-                        <td className="py-2.5 px-3 font-mono text-ink-secondary">{b.actor}</td>
+                        <td className="py-2.5 pr-3 font-mono font-semibold text-ink">{b.id}</td>
+                        <td className="py-2.5 px-3 font-mono text-ink-secondary">{b.maker}</td>
                         <td className="py-2.5 px-3">
                           <StatusBadge status={b.status} />
                         </td>
-                        <td className="py-2.5 px-3 font-mono text-ink-muted">{b.submitted_at}</td>
+                        <td className="py-2.5 px-3 font-mono text-ink-muted">{b.at}</td>
                         <td className="py-2.5 pl-3 text-right">
                           <Button size="sm" onClick={() => void openBatch(b.id)}>
                             Open
@@ -299,25 +290,13 @@ export function BatchesPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-hairline">
                 <div>
                   <h2 className="text-[15px] font-semibold text-ink">
-                    Batch <span className="font-mono">{selectedBatch.submission_id}</span>
+                    Batch <span className="font-mono">{selectedBatch.id}</span>
                   </h2>
                   <div className="text-[12px] text-ink-muted mt-0.5">
-                    Submitted by <span className="font-mono">{selectedBatch.actor}</span> ·{' '}
+                    Submitted by <span className="font-mono">{selectedBatch.maker}</span> ·{' '}
                     <StatusBadge status={selectedBatch.status} />
                   </div>
                 </div>
-                {!selectedBatch.comparison && selectedBatch.actor !== actor.staff_id && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    busy={busy === 'compare'}
-                    busyLabel="Comparing…"
-                    onClick={() => void handleCompare(selectedBatch.id)}
-                  >
-                    <Play className="w-3.5 h-3.5" />
-                    <span>Run Comparison</span>
-                  </Button>
-                )}
               </div>
 
               {selectedBatch.comparison && (
@@ -340,51 +319,34 @@ export function BatchesPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {selectedBatch.comparison.cases.map((c) => (
-                          <tr key={c.request_id} className="border-b last:border-b-0 border-hairline">
-                            <td className="py-2.5 pr-3 font-mono font-semibold text-ink">{c.request_id}</td>
-                            <td className="py-2.5 px-3">
-                              <Badge tone={c.matches ? 'pass' : 'exc'}>{c.matches ? 'Match' : 'Exception'}</Badge>
-                            </td>
-                            <td className="py-2.5 pl-3 text-ink-secondary">
-                              {c.fields
-                                .filter((f) => !f.matches)
-                                .map((f) => `${f.field} (${f.flag || 'differs'}: ${f.expected ?? '—'} vs ${f.actual ?? '—'})`)
-                                .join('; ') || 'All fields matched'}
-                            </td>
-                          </tr>
-                        ))}
+                        {selectedBatch.comparison.cases.map((item) => {
+                          const key = JSON.stringify([item.request_id, item.customer_id]);
+                          const saved = selectedBatch.case_decisions.find(d => d.request_id === item.request_id && d.customer_id === item.customer_id);
+                          return <tr key={key} className="border-b border-hairline">
+                            <td className="py-2 pr-3">{item.request_id}<br />{item.customer_id}</td>
+                            <td className="px-3"><Badge tone={item.matches ? 'pass' : 'exc'}>{item.matches ? 'PASS' : 'EXCEPTION'}</Badge>
+                              {saved && <p>{saved.choice} {saved.note}</p>}</td>
+                            <td className="py-2 pl-3">
+                              {item.fields.map(field => <div key={field.field}><strong>{field.field}</strong>
+                                {field.findings?.length ? <ol className="list-decimal pl-5">{field.findings.map((f,i) =>
+                                  <li key={i}>{f.reason} · {f.detail} {f.row && <small>{f.side} row {f.row}</small>}</li>)}</ol>
+                                  : <p>{field.reason || field.status}</p>}</div>)}
+                              {appState?.workspace === 'checker' && selectedBatch.comparison?.case_review_version === 2
+                                && selectedBatch.status === 'Waiting for review' && !item.matches && !saved &&
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                  <label>Decision note <input maxLength={600} value={decisionNotes[key] || ''}
+                                    onChange={e => setDecisionNotes({...decisionNotes, [key]: e.target.value})} /></label>
+                                  {(['Approve','Investigate'] as const).map(choice => <Button key={choice} size="sm"
+                                    disabled={Boolean(busy) || !decisionNotes[key]?.trim()}
+                                    onClick={() => void handleDecision(selectedBatch, item, choice)}>{choice}</Button>)}
+                                </div>}
+                            </td></tr>;
+                        })}
                       </tbody>
                     </table>
                   </div>
 
-                  {selectedBatch.actor !== actor.staff_id && selectedBatch.status === 'Awaiting check' && (
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <input
-                        value={decisionNote}
-                        onChange={(e) => setDecisionNote(e.target.value)}
-                        placeholder="Decision note (required for Needs correction)…"
-                        className="flex-1 min-w-[240px] h-8 px-2.5 border border-hairline-strong rounded-sm bg-surface text-[12.5px] focus:outline-none focus:border-accent"
-                      />
-                      <Button
-                        variant="success"
-                        size="sm"
-                        disabled={selectedBatch.comparison.exceptions > 0}
-                        busy={busy === 'decide-Approved'}
-                        onClick={() => void handleDecision(selectedBatch.id, 'Approved')}
-                      >
-                        Approve Batch
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        busy={busy === 'decide-Needs correction'}
-                        onClick={() => void handleDecision(selectedBatch.id, 'Needs correction')}
-                      >
-                        Needs Correction
-                      </Button>
-                    </div>
-                  )}
+
                 </div>
               )}
             </div>
