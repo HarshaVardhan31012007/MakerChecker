@@ -77,3 +77,5 @@ input[type=file]::file-selector-button{font:500 .85rem var(--sans);background:tr
 table{font-size:.9rem}
 th{background:transparent;color:var(--muted);font:500 .7rem var(--sans);letter-spacing:.09em;text-transform:uppercase;border-bottom:1px solid var(--ink);padding:9px 14px 9px 0}
 td{border-bottom:1px solid var(--rule-soft);padding:13px 14px 13px 0;vertical-align:baseline}
+tbody tr{transition:background-color .15s var(--ease-out)}
+tbody tr:hover{background:color-mix(in srgb,var(--paper-deep) 55%,transparent)}
