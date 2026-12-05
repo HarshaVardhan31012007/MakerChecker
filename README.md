@@ -86,6 +86,12 @@ On first start the app generates its keys into the data folder. It then imports 
 | `approver0` | Operator | NAC900 | approved REQ-1001, so is refused as its Checker |
 | `admin1`, `admin2`, `admin3` | Admin | NAC950–NAC952 | rule approvals; admins never decide cases |
 
+**Workbench workflow.** Sign in as `maker1`, submit a request and open **My analytics → Maker submissions**. Sign in as `checker1` and open **Checker queue** to inspect its expected and actual values. The server checks the source snapshot again before saving the decision. A full validation refreshes changed inputs approximately every 15 seconds. Requests removed from a full feed leave the active queue and remain in submission history.
+
+For an unmapped audit label, open the case and choose **Review mapping suggestions**. A proposal keeps the finding, audit rows, run ID and result fingerprint together. In **Ruleset Lifecycle**, an independent Admin can replay the change across current and archived snapshots, inspect the affected fields and publish it. **Audit & Admin** shows recent activity. **Results JSON** and **Export CSV** download the current queue.
+
+Use a named Docker volume (`-v uc01-data:/app/data`) to keep the ledger and generated keys across container replacements. If the packaged approval record does not match the ruleset, import the baseline and collect two independent Admin approvals through the workbench.
+
 **CLI** (signs in as a person, JSON output, stable exit codes):
 
 ```bash
@@ -99,9 +105,10 @@ Exit codes: `0` OK · `1` completed with exceptions · `2` usage error · `3` re
 - **Frontend:** server-rendered pages from FastAPI (autoescaped), with a small JSON API behind them
 - **Backend:** Python 3.12, FastAPI, uvicorn; a pure validation core using only the standard library
 - **Database:** SQLite (WAL); append-only tables protected by triggers; HMAC-SHA256 audit chain
-- **Other:** PyYAML (`BaseLoader` plus duplicate-key, tag and anchor checks), `hashlib` scrypt, `cryptography` (AES-256-GCM for portable handoff files), pytest and Hypothesis. **No external or LLM APIs.** The alias assistant is an offline character n-gram TF-IDF ranker whose output is only a proposal, never part of a verdict.
+- **Other:** PyYAML (`BaseLoader` plus duplicate-key, tag and anchor checks), `hashlib` scrypt, `cryptography` (AES-256-GCM for new ledger records and portable handoff files), pytest and Hypothesis. **No external or LLM APIs.** The alias assistant is an offline character n-gram TF-IDF ranker whose output is only a proposal, never part of a verdict.
 
 ## Security
+- **Stored records:** new ledger bodies, including snapshots and decision notes, use AES-256-GCM with a fresh nonce and a domain-separated key derived from the audit secret. The reader supports earlier plaintext records. Keep the original keys with the data volume when backing up or restoring.
 - **Secrets:** none are committed. `AUDIT_HMAC_KEY` and `SESSION_SECRET` are left empty in `.env.example`; the app then generates them at first start into the data folder (mode 0600), outside the database. `DEMO_PASSWORD` is a labelled demo-only value for the SIMULATED accounts.
 - **Access:** one permission check guards every action from the web, the CLI or an agent, and denies by default. A Checker who requested, approved or submitted a case is refused, compared by **staff ID**. Admins and AI agents can never decide a case. Approving an exception needs a written note.
 - **Integrity:** append-only tables and an HMAC chain, so a single changed byte fails `verify`. Every result carries three fingerprints. `code/core.lock` fingerprints the frozen engine; any change fails the build until a second person reviews the new lock.
