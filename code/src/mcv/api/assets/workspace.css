@@ -63,3 +63,4 @@ button:active:not(:disabled){transform:translateY(1px)}
 input,select{background:transparent;border:0;border-bottom:1px solid var(--ink-soft);border-radius:0;padding:9px 2px 7px;color:var(--ink);font-family:var(--sans);transition:border-color .2s var(--ease-out),box-shadow .2s var(--ease-out)}
 input:hover,select:hover{border-bottom-color:var(--ink)}
 input:focus,select:focus{outline:none;border-bottom-color:var(--teal);box-shadow:0 1px 0 var(--teal)}
+input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
