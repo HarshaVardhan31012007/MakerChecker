@@ -142,3 +142,4 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .back{display:inline-flex;align-items:center;gap:8px;color:var(--ink-soft);font-size:.86rem}
 .back svg{width:16px;height:16px;transform:scaleX(-1);transition:transform .3s var(--ease-out)}
 .back:hover svg{transform:scaleX(-1) translateX(4px)}
+.login{margin-top:22px;padding:36px 38px 34px;background:var(--sheet);border:1px solid var(--rule);border-radius:2px;box-shadow:0 1px 1px rgba(27,43,44,.04),0 24px 48px -24px rgba(27,43,44,.25)}
