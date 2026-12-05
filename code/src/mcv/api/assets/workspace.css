@@ -51,3 +51,5 @@ html{scrollbar-color:var(--rule) transparent;scrollbar-width:thin}
 a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{color:var(--teal-ink)}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.button:focus-within{outline:2px solid var(--amber);outline-offset:3px;border-radius:2px}
+.mono,pre,code{font-family:var(--mono);font-size:.82rem;letter-spacing:0}
+td,.stat strong,.distribution strong{font-variant-numeric:tabular-nums}
