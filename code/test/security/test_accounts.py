@@ -20,7 +20,16 @@ SEEDED = [
     {"username": "approver0", "staff_id": "NAC900", "role": "operator"},
     {"username": "admin1", "staff_id": "NAC950", "role": "admin"},
     {"username": "admin2", "staff_id": "NAC951", "role": "admin"},
+    {"username": "admin3", "staff_id": "NAC952", "role": "admin"},
 ]
+
+
+def test_seeded_admins_can_publish_the_baseline():
+    # The service publishes the baseline only after two admins review it, neither of them its
+    # author: one admin imports, two others approve. With fewer than three distinct admin staff
+    # IDs the app could never get a ruleset, so it could never validate a case.
+    admins = {u["staff_id"] for u in load_users(USERS_FILE) if u["role"] == "admin"}
+    assert len(admins) >= 3
 
 GOOD = """# SIMULATED demo accounts
 label: SIMULATED
