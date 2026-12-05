@@ -223,6 +223,7 @@ def test_combined_workbench_bootstrap_and_live_actions(live_environment, monkeyp
         login("admin3")
         assert post(baseline_approval)["status"] == "published"
         assert client.get("/health").json() == {"status": "ok", "ready": True}
+        assert client.get("/api/state").json()["health"]["ready"]
 
         login("maker1")
         expected = run()

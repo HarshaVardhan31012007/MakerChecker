@@ -1310,7 +1310,9 @@ def render_workbench_html() -> str:
       $('proposeCardTitle').textContent = hasRuleset ? 'Propose Ruleset Change' : 'Import Baseline Ruleset (Admin Only)';
 
       const gb = $('globalBanner');
-      if (!service_available) {
+      if (health.status === 'failed') {
+        gb.textContent = 'Integrity or storage check failed. Live operations are unavailable.';
+      } else if (!service_available) {
         gb.innerHTML = '<div class="banner banner-warn"><div><strong>Synthetic Preview Mode:</strong> Core/Data handoffs are pending. Displaying the 5 synthetic scenarios. Maker submissions and Checker decisions are disabled.</div></div>';
       } else if (!hasRuleset) {
         gb.innerHTML = `<div class="banner banner-warn"><div><strong>Baseline Ruleset Pending:</strong> Import and approve a baseline ruleset before running live validations. ${isAdmin ? 'Open <strong>Ruleset Lifecycle</strong> to import <code>ruleset.yaml</code>.' : 'Sign in as an Admin to import the baseline.'}</div><button class="btn btn-sm" onclick="switchTab('rules')">Open Ruleset Lifecycle</button></div>`;

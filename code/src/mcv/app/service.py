@@ -118,10 +118,10 @@ def from_checkout():
     lock = loaded["corelock"].check()
     report = loaded["selftest"].run()
     if lock is False or attr(lock, "ok", True) is False or attr(report, "ok", report) is not True:
-        raise Unavailable("Core lock or known-answer self-test failed")
+        raise ValueError("Core lock or known-answer self-test failed")
     engine_hash = attr(lock, "engine_hash")
     if not engine_hash:
-        raise Unavailable("The verified Core lock did not provide an engine fingerprint")
+        raise ValueError("The verified Core lock did not provide an engine fingerprint")
     classifier = optional_module("mcv.rules.direction")
     ports = Ports(loaded["adapters"].load_inputs, loaded["adapters"].load_header,
                   loaded["loader"].load_strict, loaded["schema"].parse, loaded["fingerprint"].ruleset_hash,

@@ -111,10 +111,12 @@ def _raise_mapped(error: Exception):
         raise HTTPException(status_code=503, detail=str(error)) from error
     if isinstance(error, KeyError):
         raise HTTPException(status_code=404, detail=f"Not found: {error.args[0] if error.args else 'resource'}") from error
-    if isinstance(error, (ValueError, ValidationIncomplete)):
-        raise HTTPException(status_code=400, detail=str(error)) from error
     if isinstance(error, (IntegrityError, sqlite3.DatabaseError, OSError)):
         raise HTTPException(status_code=500, detail="Application storage or integrity check failed") from error
+    if isinstance(error, ValidationIncomplete):
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    if isinstance(error, ValueError):
+        raise HTTPException(status_code=400, detail=str(error)) from error
     raise error
 
 
@@ -194,8 +196,10 @@ def get_state(request: Request):
     if service is not None:
         try:
             startup_info = service.startup()
-        except Exception as error:
-            startup_info = {"error": str(error)}
+            ready = bool(startup_info["active_ruleset"])
+            health = {"status": "ok" if ready else "baseline_pending", "ready": ready}
+        except (Unavailable, IntegrityError, sqlite3.DatabaseError, ValueError, OSError):
+            health = {"status": "failed", "ready": False}
     demo_configured = bool(os.environ.get("DEMO_PASSWORD", "").strip())
     demo_users = []
     try:
@@ -204,7 +208,8 @@ def get_state(request: Request):
         demo_users = []
     return {
         "health": health,
-        "service_available": service is not None,
+        "source_status": getattr(request.app.state, "source_status", None),
+        "service_available": service is not None and health["status"] != "failed",
         "startup": startup_info,
         "actor": {"user": actor.user, "staff_id": actor.staff_id, "role": actor.role} if actor else None,
         "demo_password_configured": demo_configured,
