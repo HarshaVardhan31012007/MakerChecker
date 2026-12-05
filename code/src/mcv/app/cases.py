@@ -1,6 +1,19 @@
 """Read models used by the case list and Checker screen."""
 
 
+def unknown_audit_labels(result):
+    """Extract alias candidates from structured audit-side findings, without raw values."""
+    labels = {}
+    for field in result.get("fields", []):
+        actual = field.get("actual")
+        if not actual or not any(finding.get("code") == "UNKNOWN_FIELD" and finding.get("side") == "actual"
+                                 for finding in field.get("findings", [])):
+            continue
+        label = field["field"]
+        labels.setdefault(label, set()).add(actual["source"])
+    return {label: sorted(sources) for label, sources in sorted(labels.items())}
+
+
 def verdict(result):
     return result.get("verdict", result.get("result", "INCOMPLETE"))
 

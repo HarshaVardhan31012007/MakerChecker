@@ -1,0 +1,2 @@
+# These fixture bytes are referenced by SHA-256 in the simulated evidence register.
+code/data/simulated/docs/**/*.txt text eol=lf
