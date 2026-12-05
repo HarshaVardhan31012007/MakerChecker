@@ -100,16 +100,13 @@ export function AuditAdminPage() {
 
   return (
     <section aria-labelledby="adminHeading">
-      <header className="pb-4 mb-5 border-b border-hairline">
-        <div className="font-mono text-[10.5px] font-semibold uppercase tracking-widest text-ink-muted mb-1">
-          Cryptographic Assurance · Access Control
-        </div>
-        <h1 id="adminHeading" className="text-[18px] font-semibold tracking-tight text-ink">
+      <header className="pb-5 mb-6 border-b border-hairline">
+        <h1 id="adminHeading" className="text-[20px] font-semibold tracking-tight text-ink">
           Audit &amp; Governance
         </h1>
         <p className="mt-1 max-w-2xl text-[13px] text-ink-muted">
           Verify tamper-evident ledger seals across the append-only SQLite store and administer time-bounded
-          credentials for read-only / proposal-scoped automation agents.
+          credentials for read-only and proposal-scoped agents.
         </p>
       </header>
 
@@ -143,43 +140,31 @@ export function AuditAdminPage() {
             </p>
           ) : (
             <div>
-              <div
-                className="mb-3 px-3 py-2 border rounded-sm flex items-center justify-between gap-2 text-[12.5px]"
-                style={{ background: 'var(--pass-bg)', color: 'var(--pass-fg)', borderColor: 'var(--pass-bd)' }}
-              >
-                <strong>HMAC Audit Chain Verified</strong>
+              <div className="mb-3 pb-2 border-b border-hairline flex items-center justify-between gap-2 text-[12.5px]">
+                <Badge tone="pass">HMAC Audit Chain Verified</Badge>
                 {verifyInfo.head && (
                   <button
                     type="button"
                     onClick={() => void copyText(verifyInfo.head!, 'Chain head copied')}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 border border-current rounded-xs text-[11px]"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 border border-hairline-strong rounded-xs text-[11px] text-ink-secondary hover:text-ink cursor-pointer"
                   >
                     <Copy className="w-3 h-3" /> Copy Head
                   </button>
                 )}
               </div>
-              <div className="flex items-center gap-2 overflow-x-auto py-1 font-mono text-[12px]">
-                <div
-                  className="px-3 py-2 border rounded-sm shrink-0"
-                  style={{ background: 'var(--pass-bg)', color: 'var(--pass-fg)', borderColor: 'var(--pass-bd)' }}
-                >
-                  <div className="text-[10px] opacity-75">GENESIS</div>
+              <div className="flex items-center gap-4 overflow-x-auto py-1 font-mono text-[12px] text-ink">
+                <div className="shrink-0">
+                  <div className="text-[10px] text-ink-muted">GENESIS</div>
                   <strong>SEAL #0</strong>
                 </div>
-                <span className="text-ink-muted">──▶</span>
-                <div
-                  className="px-3 py-2 border rounded-sm shrink-0"
-                  style={{ background: 'var(--pass-bg)', color: 'var(--pass-fg)', borderColor: 'var(--pass-bd)' }}
-                >
-                  <div className="text-[10px] opacity-75">ENTRIES</div>
+                <span className="text-ink-muted">→</span>
+                <div className="shrink-0">
+                  <div className="text-[10px] text-ink-muted">ENTRIES</div>
                   <strong className="tabular-nums">{verifyInfo.entries ?? verifyInfo.count ?? 'VALID'}</strong>
                 </div>
-                <span className="text-ink-muted">──▶</span>
-                <div
-                  className="px-3 py-2 border rounded-sm shrink-0"
-                  style={{ background: 'var(--pass-bg)', color: 'var(--pass-fg)', borderColor: 'var(--pass-bd)' }}
-                >
-                  <div className="text-[10px] opacity-75">HEAD SEAL</div>
+                <span className="text-ink-muted">→</span>
+                <div className="shrink-0">
+                  <div className="text-[10px] text-ink-muted">HEAD SEAL</div>
                   <strong>{verifyInfo.head ? `${verifyInfo.head.slice(0, 14)}…` : 'VERIFIED'}</strong>
                 </div>
               </div>
@@ -272,18 +257,15 @@ export function AuditAdminPage() {
           </div>
 
           {issuedToken && (
-            <div
-              className="mb-3 p-3 border rounded-sm"
-              style={{ background: 'var(--pass-bg)', color: 'var(--pass-fg)', borderColor: 'var(--pass-bd)' }}
-            >
+            <div className="mb-4 pb-3 border-b border-hairline">
               <div className="flex items-center justify-between mb-1">
-                <strong className="text-[12.5px]">Token Issued (shown once)</strong>
+                <Badge tone="pass">Token Issued (shown once)</Badge>
                 <Button size="sm" onClick={() => void copyText(issuedToken.token, 'Token copied')}>
                   Copy Token
                 </Button>
               </div>
-              <div className="font-mono text-[12px] break-all my-1">{issuedToken.token}</div>
-              <div className="font-mono text-[11px] opacity-80">
+              <div className="font-mono text-[12px] break-all my-1 text-ink">{issuedToken.token}</div>
+              <div className="font-mono text-[11px] text-ink-muted">
                 ID: {issuedToken.token_id} · Expires: {issuedToken.expires}
               </div>
             </div>

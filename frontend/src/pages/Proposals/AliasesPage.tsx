@@ -67,22 +67,18 @@ export function AliasesPage() {
 
   return (
     <section aria-labelledby="aliasesHeading">
-      <header className="pb-4 mb-5 border-b border-hairline">
-        <div className="font-mono text-[10.5px] font-semibold uppercase tracking-widest text-ink-muted mb-1">
-          Schema Reconciliation · Offline TF-IDF
-        </div>
-        <h1 id="aliasesHeading" className="text-[18px] font-semibold tracking-tight text-ink">
+      <header className="pb-5 mb-6 border-b border-hairline">
+        <h1 id="aliasesHeading" className="text-[20px] font-semibold tracking-tight text-ink">
           Alias Dictionary &amp; Ranker
         </h1>
         <p className="mt-1 max-w-2xl text-[13px] text-ink-muted">
           Evaluate unmapped source column headers against canonical field definitions using local character n-gram
-          similarity. Ambiguous matches automatically abstain; confirmed mappings enter Rule Replay as human-reviewed
-          proposals.
+          similarity. Ambiguous matches automatically abstain; confirmed mappings enter Rule Replay for review.
         </p>
       </header>
 
-      {/* Full-Width Query Bar */}
-      <div className="p-4 bg-surface border border-hairline rounded mb-5">
+      {/* Query Bar (flat, no outer box) */}
+      <div className="pb-6 mb-6 border-b border-hairline">
         <div className="grid grid-cols-1 md:grid-cols-[1.6fr_0.8fr_auto] gap-3 items-end">
           <div>
             <label htmlFor="reactAliasLabel" className="block mb-1 text-[12px] font-semibold text-ink-secondary">
@@ -163,12 +159,9 @@ export function AliasesPage() {
             <p className="text-[13px] text-ink-secondary mb-3">{result.reason}</p>
 
             {result.recommended_field && (
-              <div
-                className="mb-4 px-3.5 py-2.5 border rounded-sm flex items-center justify-between flex-wrap gap-2 text-[12.5px]"
-                style={{ background: 'var(--pass-bg)', color: 'var(--pass-fg)', borderColor: 'var(--pass-bd)' }}
-              >
-                <span>
-                  Recommended field: <strong className="font-mono">{result.recommended_field}</strong>
+              <div className="mb-4 pb-3 border-b border-hairline flex items-center justify-between flex-wrap gap-2 text-[12.5px]">
+                <span className="text-ink-secondary">
+                  Recommended field: <strong className="font-mono text-ink">{result.recommended_field}</strong>
                   {typeof result.score_margin === 'number' && ` (lead margin ${result.score_margin})`}
                 </span>
                 {result.can_propose && result.base_hash && (

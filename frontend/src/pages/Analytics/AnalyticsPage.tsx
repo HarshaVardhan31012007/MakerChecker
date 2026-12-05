@@ -52,12 +52,9 @@ export function AnalyticsPage() {
 
   return (
     <section aria-labelledby="analyticsHeading">
-      <header className="flex flex-wrap items-end justify-between gap-4 pb-4 mb-5 border-b border-hairline">
+      <header className="flex flex-wrap items-end justify-between gap-4 pb-5 mb-6 border-b border-hairline">
         <div>
-          <div className="font-mono text-[10.5px] font-semibold uppercase tracking-widest text-ink-muted mb-1">
-            Operational Telemetry · Role-Scoped
-          </div>
-          <h1 id="analyticsHeading" className="text-[18px] font-semibold tracking-tight text-ink">
+          <h1 id="analyticsHeading" className="text-[20px] font-semibold tracking-tight text-ink">
             My Analytics
           </h1>
           <p className="mt-1 max-w-2xl text-[13px] text-ink-muted">
