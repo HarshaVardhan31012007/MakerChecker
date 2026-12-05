@@ -103,7 +103,11 @@ def test_refused_approve_on_incomplete(env):
     _assert_refused(env, rh, "refused: approve incomplete", note="I looked at it anyway")
 
 
-@pytest.mark.parametrize("note", [None, "", "   ", "\n\t ", " "])
+BLANK_NOTES = [None, "", "   ", "\n\t ", "\u00a0", "\u200b", "\ufeff", "\u3000", "\u2028", "\u2029", "\u0085",
+               "\u2060", "\u200d", "\u180e", "\u1680", "\u202f", "\u205f", " \u200b\u00a0\u3000 "]
+
+
+@pytest.mark.parametrize("note", BLANK_NOTES)
 def test_refused_exception_approval_without_note(env, note):
     rh = env.decidable(verdict="EXCEPTION", findings=EXC)
     _assert_refused(env, rh, "refused: exception needs note", note=note)
@@ -498,3 +502,8 @@ def test_latest_cannot_move_back_to_a_reviewed_result(env):
             conn.execute("UPDATE cases SET latest_result_hash = ?, status = 'PENDING'", (old,))
     finally:
         conn.close()
+
+
+def test_a_real_note_wrapped_in_invisible_characters_is_accepted(env):
+    rh = env.decidable(verdict="EXCEPTION", findings=EXC)
+    assert env.decide(rh, note="\u200b Confirmed by phone \u00a0") == "APPROVED"

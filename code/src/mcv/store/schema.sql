@@ -511,11 +511,13 @@ BEGIN
     SELECT RAISE(ABORT, 'refused: approve incomplete')
      WHERE NEW.decision = 'APPROVE'
        AND (SELECT verdict FROM results WHERE result_hash = NEW.result_hash) = 'INCOMPLETE';
-    -- I11: blank means NULL, empty, or only spaces, tabs, newlines or no-break spaces
+    -- I11: blank means NULL, empty, or only whitespace and invisible characters: ASCII whitespace,
+    -- NEL, no-break spaces, the U+2000 spaces, zero-width space/joiners, line and paragraph
+    -- separators, word joiner, ideographic space and the BOM.
     SELECT RAISE(ABORT, 'refused: exception needs note')
      WHERE NEW.decision = 'APPROVE'
        AND (SELECT verdict FROM results WHERE result_hash = NEW.result_hash) = 'EXCEPTION'
-       AND (NEW.note IS NULL OR trim(NEW.note, char(32, 9, 10, 11, 12, 13, 160)) = '');
+       AND (NEW.note IS NULL OR trim(NEW.note, char(9, 10, 11, 12, 13, 32, 133, 160, 5760, 6158, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8203, 8204, 8205, 8232, 8233, 8239, 8287, 8288, 12288, 65279)) = '');
     -- I10: agents never decide; AGENTS.md 11.1: Admins never decide cases
     SELECT RAISE(ABORT, 'refused: agent cannot decide')
      WHERE (SELECT actor_type FROM users WHERE user_id = NEW.checker_id) IS NOT 'person';
