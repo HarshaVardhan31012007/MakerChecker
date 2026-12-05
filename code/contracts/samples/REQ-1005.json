@@ -54,8 +54,7 @@
         "zero_pad 9"
       ],
       "labels": [
-        "SIMULATED: evidence register",
-        "UNVERIFIED: document files not checked"
+        "SIMULATED: evidence register"
       ],
       "evidence": []
     },
@@ -133,8 +132,7 @@
   "case_findings": [],
   "labels": [
     "INFERRED: delivery_codes",
-    "SIMULATED: evidence register",
-    "UNVERIFIED: document files not checked"
+    "SIMULATED: evidence register"
   ],
   "engine_version": "1.0.0",
   "ruleset_version": "2026-12-05.1",
