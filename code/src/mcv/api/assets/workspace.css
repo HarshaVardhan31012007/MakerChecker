@@ -59,3 +59,4 @@ button.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 button.primary:hover{background:var(--teal-ink);border-color:var(--teal-ink)}
 button:disabled,button:disabled:hover{opacity:1;background:transparent;color:var(--faint);border-color:var(--rule);border-style:dashed;cursor:not-allowed}
 button.primary:disabled{background:var(--paper-deep);color:var(--faint)}
+button:active:not(:disabled){transform:translateY(1px)}
