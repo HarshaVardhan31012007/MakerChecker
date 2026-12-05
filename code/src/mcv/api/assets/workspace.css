@@ -87,3 +87,7 @@ aside{background:var(--paper-deep);color:var(--ink);border-right:1px solid var(-
 .brand{font:600 1.5rem/1 var(--serif);letter-spacing:-.02em;gap:11px;color:var(--ink)}
 .mark{transform:none;grid-template-columns:repeat(2,7px);gap:3px}
 .mark i{width:7px;height:22px;background:var(--teal);border-radius:1px}.mark i+i{background:var(--amber);transform:translateY(4px)}
+.desk{border-block:1px solid var(--rule);padding:16px 6px;margin:22px 0 14px}
+.desk .role-icon{display:none}
+.desk small,.account small{color:var(--muted);font:500 .68rem var(--sans);letter-spacing:.1em;text-transform:uppercase}
+.desk strong{font:500 1.2rem/1.2 var(--serif);color:var(--ink)}
