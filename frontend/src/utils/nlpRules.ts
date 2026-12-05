@@ -6,7 +6,7 @@ export interface NlpConversionResult {
 
 function createBaselineRulesetObject(): Record<string, unknown> {
   return {
-    schema_version: 1,
+    schema_version: '1',
     ruleset_version: new Date().toISOString().slice(0, 10) + '.nlp',
     sources: {
       request: {
@@ -89,10 +89,10 @@ function createBaselineRulesetObject(): Record<string, unknown> {
     fields: {
       settlement_routing: {
         aliases: ['Settlement Rate', 'Setl Rt'],
-        normalise: ['trim', 'digits_only', { zero_pad: 9 }],
+        normalise: ['trim', 'digits_only', { zero_pad: '9' }],
         compare: 'exact',
         format: 'aba_routing',
-        evidence_required: true,
+        evidence_required: 'true',
       },
       delivery_method: {
         aliases: ['DELIVERY_METHOD', 'Delivery Method'],
@@ -115,8 +115,8 @@ function createBaselineRulesetObject(): Record<string, unknown> {
       },
     },
     policies: {
-      old_value_must_match: true,
-      min_checkers: 1,
+      old_value_must_match: 'true',
+      min_checkers: '1',
     },
   };
 }
@@ -146,51 +146,53 @@ export function convertNaturalLanguageToRulesetJson(promptText: string): NlpConv
   const lower = text.toLowerCase();
 
   // 1. Checker count (min_checkers)
-  const checkerMatch = lower.match(/(?:require|min(?:imum)?\s*checkers?(?:\s*to)?|need)\s*(\d+)\s*checkers?/i)
-    || lower.match(/min_checkers\s*[:=]\s*(\d+)/i);
+  const checkerMatch =
+    lower.match(/(?:require|set|min(?:imum)?\s*checkers?(?:\s*to)?|need)?\s*(\d+)\s*checkers?/i) ||
+    lower.match(/min_checkers\s*[:=]\s*(\d+)/i);
   if (checkerMatch) {
     const count = Math.max(1, Math.min(5, Number(checkerMatch[1])));
-    policies.min_checkers = count;
+    policies.min_checkers = String(count);
     applied.push(`policies.min_checkers = ${count}`);
   } else if (/\bdual\s+checker\b|\btwo\s+checkers?\b/.test(lower)) {
-    policies.min_checkers = 2;
+    policies.min_checkers = '2';
     applied.push('policies.min_checkers = 2');
   } else if (/\bsingle\s+checker\b|\bone\s+checker\b/.test(lower)) {
-    policies.min_checkers = 1;
+    policies.min_checkers = '1';
     applied.push('policies.min_checkers = 1');
   }
 
   // 2. Old value matching policy
   if (/(?:ignore|skip|allow|disable)\s+old[\s_]value|old[\s_]value\s+(?:optional|not\s+required)/i.test(lower)) {
-    policies.old_value_must_match = false;
+    policies.old_value_must_match = 'false';
     applied.push('policies.old_value_must_match = false');
   } else if (/old[\s_]value\s+(?:must\s+match|required)/i.test(lower)) {
-    policies.old_value_must_match = true;
+    policies.old_value_must_match = 'true';
     applied.push('policies.old_value_must_match = true');
   }
 
-  // 3. Evidence requirement (per-field or global)
+  // 3. Evidence requirement (per-field or settlement_routing default)
   const knownFields = Object.keys(fields);
   const mentionedField = knownFields.find((f) => lower.includes(f));
 
   if (/evidence\s+(?:optional|not\s+required|false)|(?:disable|skip|no)\s+evidence/i.test(lower)) {
     const target = mentionedField || 'settlement_routing';
-    fields[target].evidence_required = false;
+    fields[target].evidence_required = 'false';
     applied.push(`fields.${target}.evidence_required = false`);
   } else if (/(?:require|mandatory|enable)\s+evidence|evidence\s+(?:required|true)/i.test(lower)) {
     const target = mentionedField || 'settlement_routing';
-    fields[target].evidence_required = true;
+    fields[target].evidence_required = 'true';
     applied.push(`fields.${target}.evidence_required = true`);
   }
 
-  // 4. Add alias: add alias "X" to <field> / map "X" to <field>
-  const aliasRegex = /(?:add\s+alias|map)\s+["']([^"']+)["']\s+(?:to|for)\s+([a-z_][a-z0-9_]*)/gi;
+  // 4. Add alias: add alias "X" to <field> OR add alias X to <field>
+  const aliasRegex = /(?:add\s+alias|map)\s+(?:["']([^"']+)["']|([A-Za-z0-9 _-]{1,40}?))\s+(?:to|for)\s+([a-z_][a-z0-9_]*)/gi;
   let aliasMatch: RegExpExecArray | null;
   while ((aliasMatch = aliasRegex.exec(text)) !== null) {
-    const label = aliasMatch[1].trim();
-    const fieldName = aliasMatch[2].toLowerCase();
+    const label = (aliasMatch[1] || aliasMatch[2] || '').trim();
+    const fieldName = aliasMatch[3].toLowerCase();
+    if (!label) continue;
     if (!fields[fieldName]) {
-      fields[fieldName] = { aliases: [], normalise: ['trim'], compare: 'exact' };
+      fields[fieldName] = { aliases: [fieldName], normalise: ['trim'], compare: 'exact' };
     }
     const list = Array.isArray(fields[fieldName].aliases) ? (fields[fieldName].aliases as string[]) : [];
     if (!list.includes(label)) list.push(label);
@@ -215,8 +217,8 @@ export function convertNaturalLanguageToRulesetJson(promptText: string): NlpConv
     const target = mentionedField || 'settlement_routing';
     const norm = Array.isArray(fields[target].normalise) ? [...(fields[target].normalise as unknown[])] : ['trim'];
     const idx = norm.findIndex((x) => typeof x === 'object' && x !== null && 'zero_pad' in x);
-    if (idx >= 0) norm[idx] = { zero_pad: padLen };
-    else norm.push({ zero_pad: padLen });
+    if (idx >= 0) norm[idx] = { zero_pad: String(padLen) };
+    else norm.push({ zero_pad: String(padLen) });
     fields[target].normalise = norm;
     applied.push(`fields.${target}.normalise zero_pad = ${padLen}`);
   }
@@ -227,7 +229,7 @@ export function convertNaturalLanguageToRulesetJson(promptText: string): NlpConv
   while ((fieldMatch = addFieldRegex.exec(text)) !== null) {
     const fname = fieldMatch[1].toLowerCase();
     if (!fields[fname]) {
-      fields[fname] = { normalise: ['trim'], compare: 'exact' };
+      fields[fname] = { aliases: [fname], normalise: ['trim'], compare: 'exact' };
       applied.push(`Added field rule fields.${fname}`);
     }
   }

@@ -280,8 +280,9 @@ describe('Maker–Checker React Workbench', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Convert to JSON' }));
     const editor = screen.getByLabelText('Ruleset definition') as HTMLTextAreaElement;
     const parsed = JSON.parse(editor.value);
-    expect(parsed.policies.min_checkers).toBe(2);
-    expect(parsed.fields.settlement_routing.evidence_required).toBe(false);
+    expect(parsed.schema_version).toBe('1');
+    expect(parsed.policies.min_checkers).toBe('2');
+    expect(parsed.fields.settlement_routing.evidence_required).toBe('false');
 
     fireEvent.click(screen.getByText('Alias Dictionary'));
     fireEvent.click(screen.getByRole('button', { name: 'Settlement Rtg' }));
