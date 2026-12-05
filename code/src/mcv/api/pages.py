@@ -21,6 +21,7 @@ from mcv.app.masking import mask
 from mcv.app.views import masked_case
 from mcv.app.service import CONFIG, Refused, Unavailable, ValidationIncomplete, optional_module, preview_alias
 from mcv.store import IntegrityError
+from mcv.app.address import AddressReviews
 from mcv.app.batches import BatchReviews
 from mcv.api.access import TTL as SESSION_TTL_SECONDS, end_session, session_actor, start_session
 from mcv.api.uploads import read_documents
@@ -219,6 +220,48 @@ def batch_decision(key: str, body: ReviewDecision, request: Request):
     actor = require_workspace(request, "checker")
     try:
         return BatchReviews(require_service(request)).decide(actor.staff_id, key, body.status, body.note)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/address-updates")
+def address_queue(request: Request):
+    actor = require_workspace(request, "maker", "checker")
+    try:
+        return AddressReviews(require_service(request).store).queue(actor.staff_id, workspace_for(actor))
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/address-updates/{key}")
+def address_review(key: str, request: Request):
+    actor = require_workspace(request, "checker")
+    try:
+        return AddressReviews(require_service(request).store).review(actor.staff_id, key)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/address-updates/{key}/files/{purpose}")
+def address_file(key: str, purpose: Literal["expected", "actual", "proof"], request: Request):
+    actor = require_workspace(request, "checker")
+    try:
+        file, mime = AddressReviews(require_service(request).store).file(actor.staff_id, key, purpose)
+        disposition = "inline" if purpose == "proof" else "attachment"
+        return Response(base64.b64decode(file["content"]), media_type=mime, headers={
+            "Content-Disposition": disposition + "; filename*=UTF-8''" + quote(file["name"], safe=""),
+            "Content-Security-Policy": "sandbox; default-src 'none'; frame-ancestors 'self'",
+            "X-Frame-Options": "SAMEORIGIN",
+        })
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.post("/api/address-updates/{key}/decision")
+def address_decision(key: str, body: ReviewDecision, request: Request):
+    actor = require_workspace(request, "checker")
+    try:
+        return AddressReviews(require_service(request).store).decide(actor.staff_id, key, body.status, body.note)
     except Exception as error:
         _raise_mapped(error)
 
