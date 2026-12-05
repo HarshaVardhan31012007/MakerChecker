@@ -89,7 +89,7 @@ def test_landing_has_role_sign_ins_and_preview_works():
         page = client.get("/")
         assert page.status_code == 200
         assert "Maker–Checker" in page.text
-        assert "SIMULATED" in page.text
+        assert "SIMULATED" not in page.text
         assert all(f'href="/signin/{role}"' in page.text for role in ("maker", "checker", "admin"))
         assert "https://" not in page.text
         assert "http://" not in page.text

@@ -35,7 +35,7 @@ async function batchIntake(){
     <div class="row"><a download href="/assets/source_request.csv">source_request.csv</a><a download href="/assets/actual_results.csv">actual_results.csv</a></div></details>
     <div class="row"><button id="send-batch" class="primary" disabled>Send batch to Checker</button><button id="sample-batch" type="button">Use sample CSVs</button></div>
     <p class="feedback" role="alert"></p><div id="batch-receipt" role="status"></div></form>`)+
-    '<div class="stack" id="file-preview"></div>'+panel("My batches",'<div id="batch-history">Loading batches…</div>')+'<div class="stack" id="batch-detail"></div></div>';
+    '<div class="stack" id="file-preview"></div><details class="panel"><summary>Enter an assigned customer update</summary><div id="details-panel"></div></details>'+panel("My batches",'<div id="batch-history">Loading batches…</div>')+'<div class="stack" id="batch-detail"></div></div>';
     const form=$("batch-form");
     let key=crypto.randomUUID();
     async function payload(){
@@ -99,7 +99,53 @@ async function batchIntake(){
             $("send-batch").disabled=!purposes.every(p=>form.elements[p].files.length);
         }
     });
+    await detailsForm();
     await batchHistory();
+}
+
+const csvCell=v=>/[",\r\n]/.test(v)?`"${String(v).replaceAll('"','""')}"`:String(v);
+const csvText=(headers,rows)=>[headers,...rows].map(r=>r.map(csvCell).join(",")).join("\r\n")+"\r\n";
+const base64Text=text=>{let bin="";for(const b of new TextEncoder().encode(text))bin+=String.fromCharCode(b);return btoa(bin);};
+const DETAIL_CHOICES={CODE:["Mail","Email"],BOOLEAN:["Y","N"]};
+
+function detailCsvs(req,entries){
+    const requestRows=req.fields.map((f,i)=>[i+1,req.request_id,req.customer_id,f.section_name,f.field_code,f.field_label,"UPDATE",
+        f.current_value,f.requested_value,f.data_type,1,0,f.supporting_document_required,i+1]);
+    const at=new Date().toISOString().replace(/\.\d+Z$/,"Z");
+    const resultRows=req.fields.map((f,i)=>[f,entries[i]]).filter(([,v])=>v!=="")
+        .map(([f,v],i)=>[i+1,req.request_id,req.customer_id,at,"CHANGE",f.log_column,f.current_value,v]);
+    const stamp=at.replace(/[-:TZ]/g,"").slice(0,14);
+    return [
+        {purpose:"source_request",name:`${req.request_id}-request-${stamp}.csv`,content:base64Text(csvText(
+            ["request_change_id","request_id","customer_id","section_name","field_code","field_label","change_action","current_value",
+             "requested_value","data_type","is_required","secondary_approval_required","supporting_document_required","sequence_number"],requestRows))},
+        {purpose:"actual_results",name:`${req.request_id}-entered-${stamp}.csv`,content:base64Text(csvText(
+            ["audit_event_id","request_id","company_id","event_timestamp","action_type","updated column","old_value","new_value"],resultRows))}];
+}
+
+async function detailsForm(){
+    const box=$("details-panel");
+    let req;
+    try{req=await api("/api/maker/request");}
+    catch(err){box.innerHTML=panel("Customer details",empty(err.message+" Use the CSV upload above."));return;}
+    const input=(f,i)=>DETAIL_CHOICES[f.data_type]
+        ?`<select name="entry-${i}" aria-label="New ${esc(f.field_label)}"><option value="">(not changed)</option>${DETAIL_CHOICES[f.data_type].map(o=>`<option${o===f.entered_value?" selected":""}>${esc(o)}</option>`).join("")}</select>`
+        :`<input name="entry-${i}" aria-label="New ${esc(f.field_label)}" value="${esc(f.entered_value)}" maxlength="64" placeholder="(not changed)" autocomplete="off">`;
+    box.innerHTML=panel("Customer details",`<p>${esc(req.customer_name)} · ${meta(req.customer_id)} · approved request ${meta(req.request_id)}</p>
+        <p class="mini">Enter each value as you updated it in the system. A Checker compares what you enter with the approved request.</p>
+        <form id="details-form">${table(["Field","Current value","Approved new value","Value you entered"],
+            req.fields.map((f,i)=>[esc(f.field_label),meta(f.current_value),meta(f.requested_value),input(f,i)]))}
+        <div class="row"><button class="primary">Send to Checker</button><button id="details-reset" type="button">Reset to my entries</button></div>
+        <p class="feedback" role="alert"></p><div id="details-receipt" role="status"></div></form>`);
+    listen("details-reset","click",()=>detailsForm());
+    listen("details-form","submit",async(_,form)=>{
+        form.querySelector(".feedback").textContent="";
+        const entries=req.fields.map((_,i)=>form.elements["entry-"+i].value.trim());
+        if(entries.every(v=>v===""))throw new Error("Enter at least one updated value.");
+        const batch=await api(batchesApi,"POST",{submission_id:crypto.randomUUID(),files:detailCsvs(req,entries)});
+        $("details-receipt").textContent="Submitted · "+batch.status;
+        await batchHistory();await batchDetail(batch.id);
+    });
 }
 
 async function batchReview(selected){

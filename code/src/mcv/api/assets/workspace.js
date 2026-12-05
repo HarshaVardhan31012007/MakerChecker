@@ -5,7 +5,7 @@ const enc = encodeURIComponent;
 const esc = v => String(v ?? "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const date = v => new Date(v).toLocaleString();
 const human = s => String(s ?? "").replaceAll("_"," ");
-const tag = v => `<span class="tag ${["PASS","Approved","ruleset_published","published","valid"].includes(v)?"good":["EXCEPTION","Investigate","rule_rejected","rejected"].includes(v)?"warn":""}">${esc(human(v))}</span>`;
+const tag = v => `<span class="tag ${["PASS","Approved","ruleset_published","published","valid","Match","Matched"].includes(v)?"good":["EXCEPTION","Investigate","rule_rejected","rejected","Value differs","Invalid value","Needs correction"].includes(v)?"warn":""}">${esc(human(v))}</span>`;
 const meta = v => `<span class="mono">${esc(v)}</span>`;
 const empty = message => `<p class="empty">${esc(message)}</p>`;
 const panel = (title, content) => `<section class="panel"><h2>${esc(title)}</h2>${content}</section>`;
@@ -52,12 +52,9 @@ if(page==="signin")listen("login","submit",async (_,form)=>{
 });
 listen("logout","click",async()=>{await api("/api/auth/logout","POST");location.replace("/");});
 const root=$("page-content");
-const casePath=id=>"/api/cases/"+enc(id);
 const proposalPath=id=>"/api/proposals/"+enc(id);
-const replayLink=id=>`<a href="/workspace/checker/replay?case=${enc(id)}">${esc(id)}</a>`;
 const url=new URL(location.href);
 const setQuery=(key,value)=>{url.searchParams.set(key,value);history.replaceState(null,"",url);};
-const caseOptions=(cases,selected)=>cases.map(c=>`<option ${c.request_id===selected?"selected":""} value="${esc(c.request_id)}">${esc(c.request_id)} · ${esc(c.result.verdict)}</option>`).join("");
 async function updates(){
     const box=$("updates");if(!box)return;
     try{
@@ -442,6 +439,101 @@ async function admin(){
     await proposals();
 }
 
+/* Admin rules editor: edit one rule at a time, or import a whole JSON/YAML rule set (like an env-var editor). */
+const stepText=s=>typeof s==="string"?s:Object.entries(s).map(([k,v])=>`${k}: ${v}`).join("");
+const stepParse=t=>{const [k,...v]=t.split(":");return v.length?{[k.trim()]:v.join(":").trim()}:k.trim();};
+const listText=a=>(a??[]).join(", ");
+const listParse=t=>t.split(",").map(x=>x.trim()).filter(Boolean);
+function flatRules(obj,prefix="",out={}){
+    for(const [k,v] of Object.entries(obj??{})){
+        const path=prefix?prefix+"."+k:k;
+        if(v&&typeof v==="object"&&!Array.isArray(v))flatRules(v,path,out);else out[path]=JSON.stringify(v);
+    }
+    return out;
+}
+function ruleChanges(before,after){
+    const a=flatRules(before),b=flatRules(after);
+    return [...new Set([...Object.keys(a),...Object.keys(b)])].sort().filter(k=>a[k]!==b[k]).map(k=>({path:k,from:a[k],to:b[k]}));
+}
+async function rulesEditor(){
+    const {rules:active,hash}=await api("/api/rules/active");
+    let draft=structuredClone(active),editing=null;
+    root.innerHTML='<div class="stack"><div id="rules-panel"></div><div id="rules-changes"></div></div>';
+    function render(){
+        const changed=new Set(ruleChanges(active,draft).map(c=>c.path.split(".").slice(0,2).join(".")));
+        const row=(key,name,summary,form)=>`<div class="env-row${changed.has(key)?" changed":""}">
+            <div class="env-key">${meta(name)}${changed.has(key)?' <span class="tag warn">Modified</span>':""}</div>
+            <div class="env-value">${summary}</div>
+            <div class="env-actions">${editing===key?"":`<button type="button" data-edit="${esc(key)}">Edit</button>`}</div>
+            ${editing===key?`<form class="env-form" id="env-form">${form}<div class="row"><button class="primary">Save</button><button type="button" id="env-cancel">Cancel</button></div><p class="feedback" role="alert"></p></form>`:""}</div>`;
+        const fields=Object.entries(draft.fields??{}).map(([name,f])=>row("fields."+name,name,
+            `<div>${(f.normalise??[]).map(st=>`<span class="chip">${esc(stepText(st))}</span>`).join('<span class="mini"> → </span>')}</div>
+             <div class="mini">compare ${esc(f.compare??"exact")}${f.format?` · format ${esc(f.format)}`:""}${f.evidence_required==="true"?" · evidence required":""} · aliases: ${esc(listText(f.aliases))}</div>`,
+            `<label>Aliases (comma-separated)<input name="aliases" value="${esc(listText(f.aliases))}"></label>
+             <label>Normalise steps, in order (comma-separated, e.g. trim, digits_only, zero_pad: 9)<input name="normalise" value="${esc((f.normalise??[]).map(stepText).join(", "))}"></label>
+             <label>Compare<input name="compare" value="${esc(f.compare??"exact")}"></label>
+             <label>Format check (blank for none)<input name="format" value="${esc(f.format??"")}"></label>
+             <label class="check"><input type="checkbox" name="evidence" ${f.evidence_required==="true"?"checked":""}> Supporting document required</label>`)).join("");
+        const pol=draft.policies??{};
+        const policies=row("policies","policies",`<div class="mini">old value must match: ${esc(pol.old_value_must_match??"false")} · minimum Checkers: ${esc(pol.min_checkers??"1")}</div>`,
+            `<label class="check"><input type="checkbox" name="old" ${pol.old_value_must_match==="true"?"checked":""}> Old value must match the request's current value</label>
+             <label>Minimum Checkers<input name="min" type="number" min="1" max="5" value="${esc(pol.min_checkers??"1")}"></label>`);
+        const tables=Object.entries(draft.code_tables??{}).map(([name,t])=>row("code_tables."+name,name,
+            `<div class="mini">${esc(Object.entries(t.values??{}).map(([k,v])=>`${k} = ${v}`).join(" · "))}</div>`,
+            `<label>Codes (comma-separated, e.g. 01=Mail, 03=Email)<input name="codes" value="${esc(Object.entries(t.values??{}).map(([k,v])=>`${k}=${v}`).join(", "))}"></label>`)).join("");
+        $("rules-panel").innerHTML=panel("Validation rules",`<div class="row env-toolbar">
+            <label class="button">Import .json / .yaml<input id="rules-file" type="file" accept=".json,.yaml,.yml,application/json,application/yaml" hidden></label>
+            <button type="button" id="demo-set-1">Load rule set 1 (JSON)</button><button type="button" id="demo-set-2">Load rule set 2 (YAML)</button>
+            <span class="mini">Live: ${esc(draft===active?active.ruleset_version:active.ruleset_version)} · ${meta(hash.slice(0,19))}</span></div>
+            <p class="mini">Draft version ${meta(draft.ruleset_version)}. Nothing changes until an independent Admin approves the replayed proposal.</p>
+            <h3>Fields</h3><div class="env-list">${fields}</div><h3>Policies</h3><div class="env-list">${policies}</div>
+            <h3>Code tables</h3><div class="env-list">${tables}</div>
+            <details><summary>Edit as JSON</summary><textarea id="rules-raw" rows="14">${esc(JSON.stringify(draft,null,2))}</textarea>
+            <div class="row"><button type="button" id="rules-raw-apply">Apply JSON</button></div></details>`);
+        const changes=ruleChanges(active,draft);
+        $("rules-changes").innerHTML=panel(`Pending changes (${changes.length})`,changes.length?
+            table(["Rule","Live","Draft"],changes.map(c=>[meta(c.path),esc(c.from??"—"),`<strong>${esc(c.to??"(removed)")}</strong>`]))+
+            `<div class="row"><button class="primary" id="rules-submit">Replay and send for approval</button><button type="button" id="rules-discard">Discard changes</button></div>`:
+            empty("No changes yet. Edit a rule, or import a rule set."));
+        root.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{editing=b.dataset.edit;render();});
+        listen("env-cancel","click",()=>{editing=null;render();});
+        listen("env-form","submit",async(_,form)=>{
+            const next=structuredClone(draft),[group,name]=editing.split(".");
+            if(group==="fields"){
+                const f=next.fields[name];
+                f.aliases=listParse(form.aliases.value);f.normalise=listParse(form.normalise.value).map(stepParse);
+                f.compare=form.compare.value.trim()||"exact";
+                if(form.format.value.trim())f.format=form.format.value.trim();else delete f.format;
+                if(form.evidence.checked)f.evidence_required="true";else delete f.evidence_required;
+            } else if(group==="policies"){
+                next.policies={...next.policies,old_value_must_match:form.old.checked?"true":"false",min_checkers:String(form.min.value)};
+            } else {
+                next.code_tables[name].values=Object.fromEntries(listParse(form.codes.value).map(x=>x.split("=").map(y=>y.trim())));
+            }
+            await api("/api/rules/preview","POST",{text:JSON.stringify(next),kind:"json"});
+            draft=next;editing=null;render();
+        });
+        listen("rules-raw-apply","click",()=>load($("rules-raw").value,"json"));
+        listen("demo-set-1","click",async()=>load(await (await fetch("/assets/rules-set-1.json")).text(),"json","Rule set 1"));
+        listen("demo-set-2","click",async()=>load(await (await fetch("/assets/rules-set-2.yaml")).text(),"yaml","Rule set 2"));
+        listen("rules-file","change",async(_,input)=>{
+            const file=input.files[0];if(!file)return;
+            await load(await file.text(),/\.json$/i.test(file.name)?"json":"yaml",file.name);
+        });
+        listen("rules-discard","click",()=>{draft=structuredClone(active);editing=null;render();});
+        listen("rules-submit","click",async()=>{
+            const p=await api("/api/proposals","POST",{text:JSON.stringify(draft,null,2),kind:"json",base_hash:hash});
+            location.assign("/workspace/admin/approvals?proposal="+enc(p.proposal_id));
+        });
+    }
+    async function load(text,kind,label){
+        const {rules}=await api("/api/rules/preview","POST",{text,kind});
+        draft=rules;editing=null;render();
+        if(label)notify(`${label} loaded. Review the pending changes below.`);
+    }
+    render();
+}
+
 function replayFields(fields){
     return fields.map(f=>`<div><strong>${esc(f.field)}</strong> · ${esc(f.status)}<br>${esc(f.rule)} ${f.evidence.map(esc).join(" ")}</div>`).join("");
 }
@@ -523,7 +615,7 @@ async function suggestions(){
 async function loadPage(){
     if(!root)return;
     if(role==="admin")void refreshAuditAlerts();
-    try{await ({intake:batchIntake,review:batchReview,rules:library,aliases:library,analytics,audit,replay:suggestions,approvals:admin}[page])();}
+    try{await ({intake:batchIntake,review:batchReview,rules:library,aliases:library,analytics,audit,replay:suggestions,approvals:admin,ruleset:rulesEditor}[page])();}
     catch(err){root.innerHTML=panel("Unable to load this page",`<p class="error">${esc(err.message)}</p><p>Use Refresh to try again.</p>`);}
 }
 listen("refresh","click",()=>page==="intake" && $("batch-history") ? batchHistory() : loadPage());

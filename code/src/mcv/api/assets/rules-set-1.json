@@ -1,0 +1,159 @@
+{
+  "code_tables": {
+    "delivery_codes": {
+      "status": "inferred",
+      "values": {
+        "01": "Mail",
+        "03": "Email"
+      }
+    }
+  },
+  "fields": {
+    "ach_hold": {
+      "aliases": [
+        "ACH_HOLD",
+        "ACH Hold"
+      ],
+      "compare": "exact",
+      "normalise": [
+        "trim",
+        "upper"
+      ]
+    },
+    "delivery_method": {
+      "aliases": [
+        "DELIVERY_METHOD",
+        "Delivery Method"
+      ],
+      "compare": "exact",
+      "normalise": [
+        "trim",
+        {
+          "decode": "delivery_codes"
+        }
+      ]
+    },
+    "settlement_routing": {
+      "aliases": [
+        "Settlement Rate",
+        "Setl Rt"
+      ],
+      "compare": "exact",
+      "evidence_required": "true",
+      "format": "aba_routing",
+      "normalise": [
+        "trim",
+        "digits_only",
+        {
+          "zero_pad": "9"
+        }
+      ]
+    }
+  },
+  "match_key": [
+    "request_id",
+    "customer_id"
+  ],
+  "policies": {
+    "min_checkers": "1",
+    "old_value_must_match": "true"
+  },
+  "ruleset_version": "2026-12-05.1",
+  "schema_version": "1",
+  "sources": {
+    "change_log": {
+      "actions": {
+        "CHANGE": "UPDATE"
+      },
+      "columns": {
+        "action": "action_type",
+        "at": "event_timestamp",
+        "customer_id": "company_id",
+        "event_id": "audit_event_id",
+        "field": "updated column",
+        "new_value": "new_value",
+        "old_value": "old_value",
+        "request_id": "request_id",
+        "request_ref": "Request_id"
+      },
+      "file": "actual-changes-done.md",
+      "format": "markdown",
+      "ignore": [
+        "report_process_date",
+        "location_code",
+        "company_name",
+        "screen_code"
+      ],
+      "layout": "long"
+    },
+    "evidence": {
+      "columns": {
+        "document_ref": "document_ref",
+        "document_sha256": "sha256",
+        "line_id": "request_change_id",
+        "request_id": "request_id"
+      },
+      "file": "evidence_register.csv",
+      "format": "csv",
+      "ignore": [
+        "expected_sha256",
+        "document_type",
+        "file_format",
+        "extracted_value",
+        "signature_verified",
+        "document_status",
+        "doc_customer_id",
+        "uploaded_at",
+        "expires_at",
+        "hash_verified",
+        "synthetic_flag"
+      ],
+      "layout": "long",
+      "status": "simulated"
+    },
+    "request": {
+      "columns": {
+        "action": "change_action",
+        "customer_id": "customer_id",
+        "data_type": "data_type",
+        "evidence_required": "supporting_document_required",
+        "field": [
+          "field_code",
+          "field_label"
+        ],
+        "line_id": "request_change_id",
+        "new_value": "requested_value",
+        "old_value": "current_value",
+        "order": "sequence_number",
+        "request_id": "request_id",
+        "required": "is_required",
+        "second_approval": "secondary_approval_required"
+      },
+      "file": "source-request.md",
+      "format": "markdown",
+      "ignore": [
+        "section_name"
+      ],
+      "layout": "long"
+    },
+    "request_header": {
+      "columns": {
+        "approver": "approver_id",
+        "customer_id": "customer_id",
+        "request_id": "request_id",
+        "requestor": "requestor_id"
+      },
+      "file": "expected-results.md",
+      "format": "markdown",
+      "ignore": [
+        "requestor_name",
+        "request_status",
+        "scenario_key",
+        "scenario_title",
+        "scenario_description",
+        "approved_at"
+      ],
+      "layout": "long"
+    }
+  }
+}

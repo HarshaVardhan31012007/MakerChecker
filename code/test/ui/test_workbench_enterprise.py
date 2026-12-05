@@ -109,7 +109,7 @@ def test_accessibility_landmarks_and_print_compliance_styles():
         assert 'aria-live="polite"' in html
         assert all(f'href="/signin/{role}"' in html for role in ("maker", "checker", "admin"))
         assert "@media print" in client.get("/assets/workspace.css").text
-        assert "SIMULATED" in html
+        assert "SIMULATED" not in html
         assert "Choose your" in html
 
 

@@ -232,14 +232,20 @@ def workspace_page(request: Request, role: str, page: str):
     return ui.workspace(actor, role, page)
 
 
+FONTS = ("newsreader.woff2", "newsreader-italic.woff2", "plex-sans.woff2", "plex-mono-400.woff2", "plex-mono-500.woff2")
+
+
 @router.get("/assets/{name}", include_in_schema=False)
 def workspace_asset(name: str):
     types = {"workspace.css": "text/css", "workspace.js": "text/javascript", "batch.js": "text/javascript",
              "checker-analytics.js": "text/javascript",
-             "source_request.csv": "text/csv", "actual_results.csv": "text/csv"}
+             "source_request.csv": "text/csv", "actual_results.csv": "text/csv",
+             "rules-set-1.json": "application/json", "rules-set-2.yaml": "application/yaml",
+             **{font: "font/woff2" for font in FONTS}}
     if name not in types:
         raise HTTPException(404)
-    return Response((Path(__file__).parent / "assets" / name).read_bytes(), media_type=types[name])
+    headers = {"Cache-Control": "public, max-age=604800, immutable"} if name in FONTS else None
+    return Response((Path(__file__).parent / "assets" / name).read_bytes(), media_type=types[name], headers=headers)
 
 
 class ReviewDecision(BaseModel):
@@ -264,6 +270,27 @@ async def submit_batch(request: Request):
         return await run_in_threadpool(reviews.submit, actor.staff_id, submission_id, files)
     except Exception as error:
         _raise_mapped(error)
+
+
+MAKER_REQUESTS = Path(__file__).with_name("maker_requests.json")
+
+
+def _unique_keys(pairs):
+    keys = [k for k, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise ValueError("duplicate key in maker_requests.json")
+    return dict(pairs)
+
+
+@router.get("/api/maker/request")
+def maker_request(request: Request):
+    """The SIMULATED customer request assigned to the signed-in Maker, for the details form."""
+    actor = require_workspace(request, "maker")
+    data = json.loads(MAKER_REQUESTS.read_text(encoding="utf-8"), object_pairs_hook=_unique_keys)
+    assigned = data["makers"].get(actor.user)
+    if assigned is None:
+        raise HTTPException(404, "No customer request is assigned to this Maker")
+    return {"label": data["label"], **assigned}
 
 
 @router.get("/api/batches")
@@ -809,7 +836,8 @@ def import_baseline(body: ProposeBody, request: Request):
 
 @router.post("/api/proposals")
 def propose_ruleset(body: ProposeBody, request: Request):
-    actor = require_workspace(request, "checker", "admin")
+    # Only the rules Admin edits rules; a second, independent Admin still signs looser changes (I6).
+    actor = require_workspace(request, "admin")
     service = require_service(request)
     try:
         if body.base_hash is not None:
@@ -817,6 +845,20 @@ def propose_ruleset(body: ProposeBody, request: Request):
         if body.use_inbox:
             return service.propose_inbox(actor)
         return service.propose(actor, body.text, body.kind)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+class RulesetPreviewBody(BaseModel):
+    text: str = Field(..., min_length=1, max_length=1024 * 1024)
+    kind: Literal["json", "yaml", "yml"] = "yaml"
+
+
+@router.post("/api/rules/preview")
+def preview_ruleset(body: RulesetPreviewBody, request: Request):
+    actor = require_workspace(request, "admin")
+    try:
+        return require_service(request).preview_ruleset(actor, body.text, body.kind)
     except Exception as error:
         _raise_mapped(error)
 

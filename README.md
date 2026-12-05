@@ -41,16 +41,16 @@ Every finding states the expected and actual values (raw and normalised), the so
 - anything that could loosen a result needs a second person who isn't the author.
 
 ## Architecture
-Diagram and NFR map: [`artifacts/arch/`](artifacts/arch/), with page 1 as a PNG and the full three-page PDF.
+Diagrams and NFR map: [`artifacts/arch/`](artifacts/arch/). Four line diagrams drawn from the code (system map, validation and decision path, rule changes, start-up and integrity), page 1 as a PNG, and the NFR matrix with the invariants.
 
 One container, one process, one SQLite database, fully offline. The layers only call downward:
 
-- **Front ends:** web pages and the CLI. Presentation only.
+- **Front ends:** the workbench page served at `/`, the optional React frontend in `frontend/` (run separately, not in the image) and the CLI. Presentation only.
 - **Application service** (`mcv.app`): the single door. One `authorize` call denies by default, and separation of duty is checked by staff ID.
 - **Rule lifecycle** (`mcv.rules`): a strict YAML loader, schema v1, fingerprints, proposals, Rule Replay and the stricter-or-looser table.
 - **Constant core** (`mcv.core`): pure Python using only the standard library. No clock, network or files; a test enforces this. Same inputs, rules and engine give byte-identical results.
-- **Store** (`mcv.store`): SQLite in WAL mode with append-only tables and an HMAC-chained audit log.
-- **Adapters** (`mcv.adapters`): strict readers for markdown, CSV/TSV, JSON/JSONL, XML and fixed-width files.
+- **Store** (`mcv.store`): one SQLite file with append-only tables, every record encrypted with AES-256-GCM, and an HMAC-chained audit log.
+- **Adapters** (`mcv.adapters`): strict readers for markdown, CSV/TSV, JSON/JSONL, XML, Excel and fixed-width files.
 
 Every result carries `engine_hash`, `ruleset_hash` and `input_hash`. A decision binds to the exact `result_hash` the Checker saw, and `replay <run_id>` reproduces any past result.
 
@@ -80,7 +80,7 @@ On first start the app generates its keys into the data folder. It then imports 
 
 | Account | Role | Staff ID | Shows |
 |---|---|---|---|
-| `maker1` | Operator | NAC800 | submits cases |
+| `maker1`–`maker5` | Operator | NAC800–NAC804 | Makers. Each has one SIMULATED customer request to fill in; `maker2` and `maker4` start with entries that all match, the others each carry one exception |
 | `checker1`, `checker2` | Operator | NAC905, NAC906 | independent Checkers (two for two-Checker cases) |
 | `requestor101` | Operator | NAC101 | requested REQ-1001, so is refused as its Checker |
 | `approver0` | Operator | NAC900 | approved REQ-1001, so is refused as its Checker |
@@ -98,14 +98,16 @@ Browser sessions expire after eight hours. Sign-out revokes the session on the s
 
 **Web workspaces.** Open `/` and choose the sign-in page for your assigned desk.
 
-**Batch comparison is the default workflow.** The Maker sends exactly two UTF-8 CSVs per batch. **Source requests** contains the customer’s requested values and **Actual results** contains the Maker’s recorded values. Select **Use sample CSVs** to preview the original request and audit-event layouts, including both case-distinct request ID headers and the original zero-padded values. File names may vary. Both files together can total up to 4 MiB, with up to 25,000 field values per file.
+**Maker details form.** On **Submit a batch**, expand **Enter an assigned customer update** to see the current value, approved value and an input for each change. **Send to Checker** turns the entries into the two CSVs below and submits them as a batch.
+
+**Batch comparison is the default workflow.** The Maker sends exactly two UTF-8 CSVs per batch (or uses the form above). **Source requests** contains the customer’s requested values and **Actual results** contains the Maker’s recorded values. Select **Use sample CSVs** to preview the original request and audit-event layouts, including both case-distinct request ID headers and the original zero-padded values. File names may vary. Both files together can total up to 4 MiB, with up to 25,000 field values per file.
 
 - **One row per field:** use `request_id,customer_id,field,requested_value` in the request CSV and `request_id,customer_id,field,actual_value` in the results CSV. The exported project feeds also support `field_code/requested_value` and `updated column/new_value` with `company_id`.
 - **One row per request:** use `request_id,customer_id` followed by business-field columns such as `email,delivery_method`. Customer ID can be omitted from both files. Rows may occur in any order. A request may contain multiple different fields.
 - **Checker comparison.** On submission the server stores the two CSVs and records the result under the audit identity `checker-service`. Rows pair by request ID, customer ID (when supplied) and field using the published rules. When the request or field rule requires evidence, the service looks up the request ID and request change ID in the configured register and checks the referenced document fingerprint. Missing, ambiguous or invalid evidence produces EXCEPTION even when the values match. The supplied register is simulated. The Maker uploads only the two CSVs.
 - **Review.** Each field and case receives PASS or EXCEPTION. The Checker service automatically approves every PASS case and records the approval against its saved comparison. An all-PASS batch closes as **Approved** at submission. An independent Checker records **Approve** or **Investigate** with a reason for each EXCEPTION. A mixed batch stays in **Waiting for review** until the exceptions have decisions, then shows **Investigate** if any case needs investigation or **Approved** otherwise. The Maker can read the decisions and notes under **My batches**.
 
-Additional configured-feed tools are available under **More tools**.
+Use the workspace sidebar to open analytics, replay, or the audit log.
 
 - **Checker** — Use **Review a batch** to decide exceptions. **Suggestions & replay** shows automatic rule tests on uploaded CSV batches, reasons for withholding a candidate, and the proposals sent to Admin.
 - **Admin** — In **Approval inbox**, inspect a rule or ML mapping, its author, reviewers and before/after results on current and historical inputs. Approve the pending proposal or reject it with a reason. Baseline publication requires two independent reviewers. **Audit log** shows system activity.
@@ -126,9 +128,9 @@ docker run --rm -it -e DEMO_PASSWORD=demo-only-uc01 uc01 python -m mcv --help
 Exit codes: `0` OK · `1` completed with exceptions · `2` usage error · `3` refused · `4` input rejected or incomplete · `5` integrity failure.
 
 ## Tech stack
-- **Frontend:** server-rendered pages from FastAPI (autoescaped), with a small JSON API behind them
+- **Frontend:** server-rendered role workspaces from FastAPI (escaped HTML plus small static scripts) over a JSON API; an optional React + TypeScript client in `frontend/` (Vite, run separately)
 - **Backend:** Python 3.12, FastAPI, uvicorn; a pure validation core using only the standard library
-- **Database:** SQLite (WAL); append-only tables protected by triggers; HMAC-SHA256 audit chain
+- **Database:** SQLite (rollback journal, `BEGIN IMMEDIATE`, 15 s busy timeout); append-only tables protected by triggers; HMAC-SHA256 audit chain
 - **Other:** PyYAML (`BaseLoader` plus duplicate-key, tag and anchor checks), `hashlib` scrypt (passwords), HMAC-SHA256 (audit chain, session cookies), AES-256-GCM (new ledger records), pytest and Hypothesis. **No external or LLM APIs.** The alias assistant is an offline character n-gram TF-IDF ranker whose output is only a proposal, never part of a verdict.
 
 ## Security
@@ -140,7 +142,7 @@ Exit codes: `0` OK · `1` completed with exceptions · `2` usage error · `3` re
 - **Data:** synthetic data only. The evidence register is labelled **SIMULATED** and the delivery code table **INFERRED**. Ignored columns are dropped at parse time; values are masked in lists and logs. The answer columns in `expected-results.md` are never read, and a test scrambles them to prove it.
 
 ## Team
-Team T01, use case UC01 (see [`submission.yaml`](submission.yaml)). Each lane owns its files outright; see [`AGENTS.md`](AGENTS.md) section 15.
+Team T01, use case UC01 (see [`submission.yaml`](submission.yaml)). Work was split into four lanes, and each lane owned its files outright.
 - [Ad1th](https://github.com/Ad1th): Core and security: validation engine, ruleset schema, permissions, separation of duty, self-test, `core.lock`
 - [ritwin82](https://github.com/ritwin82): Features and app: application service, store and audit chain, CLI, rule lifecycle, Docker
 - [Jaidev-cr7](https://github.com/Jaidev-cr7): Data and evidence: adapters, strict loader, baseline ruleset, simulated evidence
