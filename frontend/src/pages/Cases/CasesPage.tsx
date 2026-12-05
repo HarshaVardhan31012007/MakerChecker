@@ -248,7 +248,7 @@ export function CasesPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 px-4 py-2.5 bg-recessed border-t border-hairline text-[12px]">
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-3 flex-wrap lg:pr-4 lg:border-r border-hairline">
             <span className="font-semibold text-ink-secondary">Verdict ratio</span>
             <div className="flex-1 min-w-[120px] h-1.5 rounded-[2px] bg-hairline overflow-hidden flex gap-[1px]">
               {metrics.total > 0 && (
@@ -371,7 +371,7 @@ export function CasesPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search request ID or customer…"
               aria-label="Search cases"
-              className="w-full h-7 pl-8 pr-2.5 border border-hairline-strong rounded-sm bg-surface text-[12.5px]"
+              className="w-full h-7 pl-8 pr-2.5 border border-hairline-strong rounded-sm bg-surface text-[12.5px] focus:outline-none focus:border-accent"
             />
           </div>
 
@@ -382,7 +382,7 @@ export function CasesPage() {
               setKpiKey(null);
               setVerdictFilter(e.target.value);
             }}
-            className="h-7 px-2.5 border border-hairline-strong rounded-sm bg-surface text-[12.5px]"
+            className="h-7 px-2.5 border border-hairline-strong rounded-sm bg-surface text-[12.5px] cursor-pointer focus:outline-none focus:border-accent"
           >
             <option value="ALL">Verdict: All</option>
             <option value="PASS">PASS</option>
@@ -397,7 +397,7 @@ export function CasesPage() {
               setKpiKey(null);
               setStatusFilter(e.target.value);
             }}
-            className="h-7 px-2.5 border border-hairline-strong rounded-sm bg-surface text-[12.5px]"
+            className="h-7 px-2.5 border border-hairline-strong rounded-sm bg-surface text-[12.5px] cursor-pointer focus:outline-none focus:border-accent"
           >
             <option value="ALL">Status: All</option>
             <option value="Pending">Pending</option>
