@@ -148,6 +148,61 @@ def test_live_core_and_approved_scoped_alias(live_environment):
     assert exercise_live_alias()["after"] == "PASS"
 
 
+def test_individual_sign_in_and_permissions_for_each_desk(live_environment, monkeypatch, tmp_path):
+    from mcv.app import provision
+    from mcv import cli
+
+    people = {name: secrets.token_urlsafe(24) for name in ("maker1", "checker1", "admin1", "admin2", "admin3")}
+    answers = iter(p for password in people.values() for p in (password, password))
+    monkeypatch.setattr(provision, "getpass", lambda _: next(answers))
+    credentials = tmp_path / "accounts.json"
+    provision.main(["--output", str(credentials), *people])
+    monkeypatch.setenv("MCV_WEB_PASSWORDS_FILE", str(credentials))
+    monkeypatch.setenv("SESSION_SECRET", secrets.token_hex(32))
+    desks = {"maker": ("maker1", "intake"), "checker": ("checker1", "review"), "admin": ("admin1", "approvals")}
+
+    with TestClient(create_app()) as client:
+        def login(username, desk, password=None):
+            return client.post("/api/auth/login", json={"username": username, "workspace": desk,
+                                                        "password": people[username] if password is None else password})
+
+        assert client.get("/api/cases").status_code == 401
+        for desk, (name, page) in desks.items():
+            assert login(name, desk, os.environ["DEMO_PASSWORD"]).status_code == 401
+            for other in desks.keys() - {desk}:
+                assert login(name, other).status_code == 401
+            assert login(name, desk).status_code == 200
+            assert client.get(f"/workspace/{desk}/{page}").status_code == 200
+            for other in desks.keys() - {desk}:
+                assert client.get(f"/workspace/{other}/{desks[other][1]}").status_code == 403
+
+        baseline = client.post("/api/proposals/baseline", json={"use_inbox": True}).json()["proposal_id"]
+        for name in ("admin2", "admin3"):
+            assert login(name, "admin").status_code == 200
+            assert client.post(f"/api/proposals/{baseline}/approve").status_code == 200
+        submit = "/api/cases/REQ-1001/submit"
+        assert client.post(submit, json={"submission_id": "from-admin"}).status_code == 403
+        assert login("maker1", "maker").status_code == 200
+        submitted = client.post(submit, json={"submission_id": "from-maker"}).json()
+        decision = {"run_id": submitted["run_id"], "result_hash": submitted["result_hash"], "choice": "Approve"}
+        decide = "/api/cases/REQ-1001/decide"
+        assert client.post(decide, json=decision).status_code == 403
+        assert login("checker1", "checker").status_code == 200
+        assert client.post(submit, json={"submission_id": "from-checker"}).status_code == 403
+        assert client.post(f"/api/proposals/{baseline}/approve").status_code == 403
+        assert client.post(decide, json=decision).json()["status"] == "Approved"
+
+    monkeypatch.setattr(cli, "getpass", lambda _: os.environ["DEMO_PASSWORD"])
+    with pytest.raises(SystemExit) as failed:
+        cli.main(["--user", "admin1", "list-cases"])
+    assert failed.value.code == 2
+    monkeypatch.setattr(cli, "getpass", lambda _: people["maker1"])
+    cli.main(["--user", "maker1", "maker-analytics"])
+    with pytest.raises(SystemExit) as forbidden:
+        cli.main(["--user", "maker1", "checker-analytics"])
+    assert forbidden.value.code == 2
+
+
 def test_sessions_restart_signout_password_rotation_and_disabling(live_environment, monkeypatch, tmp_path):
     from mcv.app.accounts import hash_password
     from mcv.api.pages import SESSION_COOKIE
@@ -382,7 +437,7 @@ def test_combined_workbench_bootstrap_and_live_actions(live_environment, monkeyp
         assert expected == {"REQ-1001": "PASS", **{f"REQ-{i}": "EXCEPTION" for i in range(1002, 1006)}}
         case = post("/api/cases/REQ-1001/submit", {"submission_id": "http-smoke-1001"})
         assert client.get("/api/analytics/maker").json()["submitted_count"] == 1
-        assert not client.get("/api/analytics/checker").json()["queue"]
+        assert client.get("/api/analytics/checker").status_code == 403
         own_case = client.get("/api/cases/REQ-1001").json()
         assert not own_case["can_decide"] and "expected" not in own_case["result"]["fields"][0]
         decision = {"run_id": case["run_id"], "result_hash": case["result_hash"], "choice": "Approve", "note": "Checked the approved request"}
