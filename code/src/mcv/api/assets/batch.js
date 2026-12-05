@@ -97,7 +97,7 @@ async function detailsForm(){
     const input=(f,i)=>DETAIL_CHOICES[f.data_type]
         ?`<select name="entry-${i}" aria-label="New ${esc(f.field_label)}"><option value="">(not changed)</option>${DETAIL_CHOICES[f.data_type].map(o=>`<option${o===f.entered_value?" selected":""}>${esc(o)}</option>`).join("")}</select>`
         :`<input name="entry-${i}" aria-label="New ${esc(f.field_label)}" value="${esc(f.entered_value)}" maxlength="64" placeholder="(not changed)" autocomplete="off">`;
-    box.innerHTML=panel("Customer details",`<p>${tag(req.label)} ${esc(req.customer_name)} · ${meta(req.customer_id)} · approved request ${meta(req.request_id)}</p>
+    box.innerHTML=panel("Customer details",`<p>${esc(req.customer_name)} · ${meta(req.customer_id)} · approved request ${meta(req.request_id)}</p>
         <p class="mini">Enter each value as you updated it in the system. A Checker compares what you enter with the approved request.</p>
         <form id="details-form">${table(["Field","Current value","Approved new value","Value you entered"],
             req.fields.map((f,i)=>[esc(f.field_label),meta(f.current_value),meta(f.requested_value),input(f,i)]))}
