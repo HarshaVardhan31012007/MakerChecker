@@ -174,3 +174,8 @@ details>summary{cursor:pointer}
 .role-row .card-link{border-top:0;padding-top:0;margin-top:0}
 .page-heading{border-bottom:0;padding-bottom:0}
 td input,td select{font-family:var(--mono);font-size:.92rem}
+details>summary{list-style:none;display:inline-flex;align-items:center;gap:10px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .25s var(--ease-out)}
+details[open]>summary::before{transform:rotate(45deg)}
+.more-tools>summary::before{display:none}
