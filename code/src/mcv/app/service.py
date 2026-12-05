@@ -11,7 +11,7 @@ import json
 import os
 import secrets
 
-from mcv.app.cases import case_view, current_run, verdict
+from mcv.app.cases import case_view, current_run, unknown_audit_labels, verdict
 from mcv.app.decisions import record_decision
 from mcv.app.intake import capture, read_snapshot
 from mcv.rules.lifecycle import active_ruleset, diff_results, direction, possibly_looser, proposal_state
@@ -370,7 +370,7 @@ class Service:
             comparisons.extend({**change, "saved_snapshot": snapshot_hash} for change in diff_results(old, new))
         return comparisons
 
-    def _proposal(self, ledger, actor, text, kind, *, baseline=False, alias_suggestion=None):
+    def _proposal(self, ledger, actor, text, kind, *, baseline=False, alias_suggestion=None, snapshot=None):
         identity = self._actor(ledger, actor, "baseline_import" if baseline else "propose")
         if len(text.encode("utf-8")) > 1024 * 1024:
             raise ValueError("Ruleset exceeds the application size limit")
@@ -382,7 +382,8 @@ class Service:
             raise ValueError("Baseline import is only allowed before the first publication")
         if active and candidate_hash == active["hash"]:
             raise ValueError("Ruleset is already active")
-        snapshot = self._capture()
+        if snapshot is None:
+            snapshot = self._capture()
         change_set = self._replay_rules(ledger, snapshot, active, raw)
         classification, changes = direction(self.ports.classify, self.ports.parse(active["raw"]), candidate) if active else ("LOOSER", [])
         body = {"hash": candidate_hash, "raw": raw, "base_hash": active["hash"] if active else None,
@@ -428,6 +429,54 @@ class Service:
                 raise ValueError("Active rules changed. Request a fresh alias suggestion.")
             candidate, suggestion = propose_alias_change(active["raw"], label=label, source=source, field=field)
             proposal_id, _ = self._proposal(ledger, actor, json.dumps(candidate), "json", alias_suggestion=suggestion)
+            return {"proposal_id": proposal_id, "status": "UNAPPROVED RULESET", "alias_suggestion": suggestion}
+
+    def _case_alias_context(self, ledger, actor, request_id):
+        self._actor(ledger, actor, "get_case", request_id)
+        self._actor(ledger, actor, "propose", request_id)
+        run = current_run(ledger, request_id)
+        body = run["body"]
+        active = self._ruleset(ledger)
+        if body["ruleset_hash"] != active["hash"] or body["engine_hash"] != self.ports.engine_hash:
+            raise ValueError("The case used older rules or engine code. Rerun it before suggesting an alias.")
+        result = next(case for case in body["results"] if case["request_id"] == request_id)
+        if verdict(result) not in {"PASS", "EXCEPTION"}:
+            raise ValueError("Alias suggestions require a completed validation result")
+        origin = {"request_id": request_id, "run_id": run["record_id"],
+                  "result_hash": body["result_hashes"][request_id]}
+        return active, origin, unknown_audit_labels(result), body["snapshot"]
+
+    def suggest_case_aliases(self, actor, request_id):
+        """Suggest mappings for the latest case's unmapped audit fields."""
+        with self.store.transaction() as ledger:
+            active, origin, labels, _ = self._case_alias_context(ledger, actor, request_id)
+            suggestions = []
+            for label, sources in labels.items():
+                try:
+                    suggestion = rank_alias(active["raw"], label, "change_log")
+                except ValueError as error:
+                    suggestion = {"status": "abstain", "reason": str(error),
+                                  "recommended_field": None, "candidates": []}
+                suggestions.append({**suggestion, "finding_label": label, "audit_sources": sources})
+            return {**origin, "ruleset_hash": active["hash"], "suggestions": suggestions}
+
+    def propose_case_alias(self, actor, request_id, label, field, run_id, result_hash):
+        """Create a source-scoped proposal from an actual, current audit finding."""
+        if isinstance(actor, Agent):
+            raise Refused("A signed-in person must select an alias suggestion")
+        with self.store.transaction(write=True) as ledger:
+            active, origin, labels, saved_snapshot = self._case_alias_context(ledger, actor, request_id)
+            if (origin["run_id"], origin["result_hash"]) != (run_id, result_hash):
+                raise ValueError("The reviewed case was superseded. Request suggestions from its latest run.")
+            if label not in labels:
+                raise ValueError("Select an unmapped audit label from this case")
+            snapshot = self._capture()
+            if snapshot != saved_snapshot:
+                raise ValueError("Source files changed. Rerun the case before proposing an alias.")
+            candidate, suggestion = propose_alias_change(active["raw"], label=label, source="change_log", field=field)
+            suggestion["case_origin"] = {**origin, "finding_label": label, "audit_sources": labels[label]}
+            proposal_id, _ = self._proposal(ledger, actor, json.dumps(candidate), "json",
+                                           alias_suggestion=suggestion, snapshot=snapshot)
             return {"proposal_id": proposal_id, "status": "UNAPPROVED RULESET", "alias_suggestion": suggestion}
 
     def replay_proposal(self, actor, proposal_id):
