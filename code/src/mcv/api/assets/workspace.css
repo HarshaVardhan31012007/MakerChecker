@@ -27,3 +27,9 @@ svg{height:21px;width:21px;flex:none}.roles{border-top:1px solid var(--line);pad
 .env-row.changed{background:#fdf6ea;box-shadow:inset 3px 0 0 var(--amber)}.env-key .mono{font-size:.88rem;font-weight:650}.env-actions{justify-self:end}
 .env-form{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:6px}.chip{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--mint);color:#195843;font:600 .8rem ui-monospace,Consolas,monospace}
 label.check{display:flex;align-items:center;gap:8px}label.check input{width:auto;margin:0}#rules-raw{font:.8rem ui-monospace,Consolas,monospace}
+/* ===== Ledger paper: a calm back-office look that matches the flow diagram ===== */
+@font-face{font-family:"Newsreader";src:url(/assets/newsreader.woff2) format("woff2");font-weight:400 600;font-style:normal;font-display:swap}
+@font-face{font-family:"Newsreader";src:url(/assets/newsreader-italic.woff2) format("woff2");font-weight:400 500;font-style:italic;font-display:swap}
+@font-face{font-family:"IBM Plex Sans";src:url(/assets/plex-sans.woff2) format("woff2");font-weight:400 600;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(/assets/plex-mono-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(/assets/plex-mono-500.woff2) format("woff2");font-weight:500;font-display:swap}
