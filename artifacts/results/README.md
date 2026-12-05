@@ -35,3 +35,18 @@ When the live Core and Data handoffs and approved ruleset are available, run `mc
 For a source-aware ruleset, pass `--source request` or `--source change_log` to both alias commands. The proposed name is added to `fields.<field>.source_aliases.<source>` and the existing `aliases` list still applies to both sources. Core rejects collisions within each source and leaves an audit-only alias unrecognized on the request side.
 
 The live integration test starts the actual Core service against a fresh database and copies the synthetic inputs before renaming an audit field. It signs in with the Core lane's simulated accounts, approves the baseline with two separate reviewers, then verifies that a source-scoped alias changes the seeded verdict only after independent approval. Run `python -m pytest -q code/test/app/test_live_core_integration.py` for this test. For a manually configured Windows demo, supply `MCV_DATA_DIR`, a process-local `DEMO_PASSWORD`, and an `AUDIT_HMAC_KEY` of at least 32 bytes. Core's private key-file fallback uses POSIX file permissions.
+
+### Live suggestions from a case
+
+After validating the source files, start from a case with an `UNKNOWN_FIELD` audit finding:
+
+```powershell
+python -m mcv --user YOUR_USER suggest-case-aliases REQ-1001
+python -m mcv --user YOUR_USER propose-case-alias REQ-1001 'Settlement Rtg' --field settlement_routing --run-id RUN --result-hash HASH
+python -m mcv --user REVIEWER replay-proposal PROPOSAL_ID
+python -m mcv --user REVIEWER approve-proposal PROPOSAL_ID
+```
+
+Use the exact `finding_label`, `run_id`, and `result_hash` returned by the first command. The example label appears in the integration test's modified synthetic audit input. The suggestion includes audit event references and excludes underlying values. A superseded run, changed source snapshot, or label absent from the selected finding requires another validation. A proposal records the originating case, result fingerprint, and audit events so the independent reviewer can see where it came from.
+
+UI callers can use `service.suggest_case_aliases(actor, request_id)` and `service.propose_case_alias(actor, request_id, label, field, run_id, result_hash)` with the signed-in actor. These calls cover audit labels. Request-side aliases still go through the separate manual review path.
