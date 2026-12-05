@@ -46,3 +46,5 @@ h3{font-family:var(--sans);font-weight:600;font-size:.95rem;letter-spacing:0}
 ::selection{background:var(--teal-wash);color:var(--teal-ink)}
 input,textarea{caret-color:var(--teal)}
 :root{accent-color:var(--teal)}
+html{scrollbar-color:var(--rule) transparent;scrollbar-width:thin}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--rule);border:3px solid var(--paper);border-radius:10px}::-webkit-scrollbar-track{background:transparent}
