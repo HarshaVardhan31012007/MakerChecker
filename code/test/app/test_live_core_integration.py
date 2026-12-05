@@ -1,6 +1,7 @@
 """Exercise the checked-in Core and adapters through real app authorization and persistence."""
 
 from dataclasses import replace
+from concurrent.futures import ThreadPoolExecutor
 import os
 import json
 from pathlib import Path
@@ -194,6 +195,57 @@ def test_session_expires_after_eight_hours(live_environment, monkeypatch):
         assert client.get("/api/proposals").status_code == 200
         now += 1
         assert client.get("/api/proposals").status_code == 401
+
+
+def test_validation_auto_replay_inbox_to_approval_across_restart(live_environment, monkeypatch):
+    monkeypatch.setenv("SESSION_SECRET", secrets.token_hex(32))
+    service = from_checkout()
+    password = os.environ["DEMO_PASSWORD"]
+    admins = [sign_in(name, password) for name in ("admin1", "admin2", "admin3")]
+    baseline = service.import_baseline(admins[0], (CONFIG / "ruleset.yaml").read_text("utf-8-sig"))
+    for admin in admins[1:]:
+        service.approve_proposal(admin, baseline)
+    maker = sign_in("maker1", password)
+    # Control when snapshots become archived in this test.
+    monkeypatch.setattr(type(service), "refresh_sources", lambda self: None)
+    audit = service.input_dir / "actual-changes-done.md"
+    original = audit.read_text("utf-8-sig")
+    audit.write_text(original.replace("| Setl Rt |", "| Settlement Rtg |", 1), encoding="utf-8")
+    service.submit(maker, "REQ-1001", "archive-one-case")
+    old, = [p for p in service.list_proposals(admins[0]) if p["status"] == "pending"]
+    audit.write_text(audit.read_text("utf-8") + "\n", encoding="utf-8")
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        runs = list(workers.map(lambda _: service.run_all(maker), range(2)))
+    assert all(r["results"][0]["verdict"] == "EXCEPTION" for r in runs)
+
+    with TestClient(create_app()) as client:
+        def login(name):
+            assert client.post("/api/auth/login", json={"username": name, "password": password}).status_code == 200
+
+        login("admin1")
+        inbox = client.get("/api/proposals").json()["proposals"]
+        pending, = [p for p in inbox if p["status"] == "pending"]
+        assert any("Rule Replay is ready" in event["message"] for event in client.get("/api/updates").json()["updates"])
+        assert len(inbox) == 3  # Baseline, superseded preview and one pending proposal.
+        old_path = "/api/proposals/" + old["proposal_id"]
+        assert client.get(old_path).json()["status"] == "rule_superseded"
+        assert client.post(old_path + "/approve").status_code == 403
+        path = "/api/proposals/" + pending["proposal_id"]
+        replay = client.get(path).json()
+        assert replay["author"] == "system:validation-rules"
+        assert replay["alias_suggestion"]["recommended_field"] == "settlement_routing"
+        g = replay["generation"]
+        assert (g["current_cases"], g["archived_cases"], g["archived_snapshots"]) == (5, 1, 1)
+        assert [(d["request_id"], d["before"], d["after"], "saved_snapshot" in d) for d in replay["diff"]] == [
+            ("REQ-1001", "EXCEPTION", "PASS", False), ("REQ-1001", "EXCEPTION", "PASS", True)]
+        login("maker1")
+        assert client.post(path + "/approve").status_code == 403
+        assert client.post("/api/cases/run-all").json()["results"][0]["verdict"] == "EXCEPTION"
+        login("admin2")
+        assert client.post(path + "/approve").json()["status"] == "published"
+        assert client.post("/api/cases/run-all").json()["results"][0]["verdict"] == "PASS"
+        assert len(client.get("/api/proposals").json()["proposals"]) == 3
+        assert client.get("/api/verify").json()["ok"]
 
 
 @pytest.mark.parametrize("kind", ["zero_pad", "code_table_entry"])

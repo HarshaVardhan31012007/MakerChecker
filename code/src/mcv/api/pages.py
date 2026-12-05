@@ -158,6 +158,24 @@ def workbench_page():
     return HTMLResponse(render_workbench_html())
 
 
+@router.get("/api/rules/active")
+def published_rules(request: Request):
+    actor = require_actor(request)
+    try:
+        return require_service(request).published_rules(actor)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/updates")
+def updates(request: Request):
+    actor = require_workspace(request, "maker", "checker", "admin")
+    try:
+        return {"updates": require_service(request).updates(actor, workspace_for(actor))}
+    except Exception as error:
+        _raise_mapped(error)
+
+
 @router.get("/api/state")
 def get_state(request: Request):
     actor = resolve_actor(request)
