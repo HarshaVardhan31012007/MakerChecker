@@ -152,3 +152,6 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .login button.primary:hover svg{transform:translateX(4px)}
 .feedback,.error{color:var(--alert)}
 .feedback:not(:empty){font-size:.88rem;padding:10px 12px;background:var(--alert-wash);border-radius:2px}
+.notice{background:var(--ink);color:var(--paper);border-radius:2px;padding:14px 18px;font-size:.9rem;bottom:24px;right:24px;box-shadow:0 2px 4px rgba(27,43,44,.12),0 18px 40px -12px rgba(27,43,44,.45);animation:notice-in .45s var(--ease-out)}
+.notice.error{background:var(--alert)}
+@keyframes notice-in{from{opacity:0;transform:translateY(10px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
