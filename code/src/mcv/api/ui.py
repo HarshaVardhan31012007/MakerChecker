@@ -73,7 +73,7 @@ def landing(role=None):
     cards = "".join(f"""<a class="role-card {r}" href="/signin/{r}"><span class="role-icon {r}">{icon(r)}</span>
 <h2>{r.title()}</h2><p>{DESCRIPTIONS[r]}</p><span class="card-link">Sign in as {r.title()} <b>↗</b></span></a>""" for r in PAGES)
     body = f"""{header}<main class="landing" id="mainWorkspace" role="main">
-<section class="hero"><div><div class="eyebrow"><span class="line"></span> Maker–Checker validation</div>
+<section class="hero"><div>
 <h1>Choose your<br><em>workspace.</em></h1><p>Sign in to prepare a submission, check a case or approve a rule change.</p></div>
 <div class="diagram" aria-label="Customer requests and Maker results feed an independent review">
 <div class="paper back"><small>SOURCE REQUESTS</small><i></i><i></i></div>
