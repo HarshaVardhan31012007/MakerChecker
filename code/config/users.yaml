@@ -11,3 +11,4 @@ users:
   - {username: approver0, staff_id: NAC900, role: operator}     # approver of REQ-1001: refusal
   - {username: admin1, staff_id: NAC950, role: admin}           # rule approvals
   - {username: admin2, staff_id: NAC951, role: admin}           # second person for a rule approval
+  - {username: admin3, staff_id: NAC952, role: admin}           # third admin: the baseline needs an author and two other reviewers
