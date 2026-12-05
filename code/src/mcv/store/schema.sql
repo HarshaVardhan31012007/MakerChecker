@@ -458,6 +458,9 @@ BEGIN
              WHERE x.result_hash = NEW.latest_result_hash) IS NOT 'APPROVED';
     SELECT RAISE(ABORT, 'refused: result for another case')
      WHERE (SELECT request_id FROM results WHERE result_hash = NEW.latest_result_hash) IS NOT NEW.request_id;
+    SELECT RAISE(ABORT, 'refused: result already reviewed')
+     WHERE NEW.latest_result_hash IS NOT OLD.latest_result_hash
+       AND EXISTS (SELECT 1 FROM decisions WHERE result_hash = NEW.latest_result_hash);
     -- a new result starts a new review (I8)
     SELECT RAISE(ABORT, 'refused: new result must be pending')
      WHERE NEW.latest_result_hash IS NOT OLD.latest_result_hash AND NEW.status IS NOT 'PENDING';
@@ -471,6 +474,10 @@ BEGIN
        AND (SELECT COUNT(DISTINCT upper(checker_staff_id)) FROM decisions
              WHERE result_hash = NEW.latest_result_hash AND decision = 'APPROVE')
          < (SELECT required_checkers FROM results WHERE result_hash = NEW.latest_result_hash);
+    SELECT RAISE(ABORT, 'refused: investigate decision exists')
+     WHERE NEW.status = 'APPROVED' AND OLD.status IS NOT 'APPROVED'
+       AND EXISTS (SELECT 1 FROM decisions
+                    WHERE result_hash = NEW.latest_result_hash AND decision = 'INVESTIGATE');
     SELECT RAISE(ABORT, 'refused: no investigate decision')
      WHERE NEW.latest_result_hash IS OLD.latest_result_hash AND NEW.status = 'INVESTIGATE'
        AND OLD.status IS NOT 'INVESTIGATE'
@@ -495,6 +502,9 @@ BEGIN
      WHERE NOT EXISTS (SELECT 1 FROM cases WHERE latest_result_hash = NEW.result_hash);
     SELECT RAISE(ABORT, 'refused: case not pending')
      WHERE (SELECT status FROM cases WHERE latest_result_hash = NEW.result_hash) IS NOT 'PENDING';
+    SELECT RAISE(ABORT, 'refused: duplicate decision')
+     WHERE EXISTS (SELECT 1 FROM decisions
+                    WHERE result_hash = NEW.result_hash AND upper(checker_staff_id) = upper(NEW.checker_staff_id));
     SELECT RAISE(ABORT, 'refused: no submission')
      WHERE (SELECT r.submission_id FROM results x JOIN runs r ON r.run_id = x.run_id
              WHERE x.result_hash = NEW.result_hash) IS NULL;
@@ -523,5 +533,6 @@ BEGIN
                                                           upper(s.approver_staff_id),
                                                           upper(u.staff_id)));
     SELECT RAISE(ABORT, 'refused: audit link')
-     WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE seq = NEW.audit_seq AND action = 'DECISION_RECORDED');
+     WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE seq = NEW.audit_seq AND action = 'DECISION_RECORDED'
+                          AND actor_id = NEW.checker_id);
 END;

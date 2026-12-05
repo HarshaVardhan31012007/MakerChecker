@@ -742,13 +742,17 @@ class Store:
         return self._write(body, actor=actor, attempted="DECISION_RECORDED", obj=obj, at=at)
 
     def _set_case_status(self, conn: sqlite3.Connection, result_hash: str, choice: str, at: str) -> str:
-        if choice == "INVESTIGATE":
+        row = conn.execute(
+            "SELECT x.required_checkers, "
+            "(SELECT COUNT(DISTINCT upper(d.checker_staff_id)) FROM decisions d "
+            " WHERE d.result_hash = x.result_hash AND d.decision = 'APPROVE') AS approvals, "
+            "EXISTS (SELECT 1 FROM decisions d WHERE d.result_hash = x.result_hash "
+            "        AND d.decision = 'INVESTIGATE') AS investigated "
+            "FROM results x WHERE x.result_hash = ?", (result_hash,)).fetchone()
+        # One Investigate decides the case, whichever decision arrived last.
+        if choice == "INVESTIGATE" or row["investigated"]:
             status = "INVESTIGATE"
         else:
-            row = conn.execute(
-                "SELECT x.required_checkers, (SELECT COUNT(DISTINCT upper(d.checker_staff_id)) "
-                "FROM decisions d WHERE d.result_hash = x.result_hash AND d.decision = 'APPROVE') AS approvals "
-                "FROM results x WHERE x.result_hash = ?", (result_hash,)).fetchone()
             status = "APPROVED" if row["approvals"] >= row["required_checkers"] else "PENDING"
         conn.execute("UPDATE cases SET status = ?, updated_at = ? WHERE latest_result_hash = ?",
                      (status, at, result_hash))

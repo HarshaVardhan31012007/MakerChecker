@@ -40,6 +40,8 @@ REFUSAL_MESSAGES: dict[str, str] = {
     "refused: new result must be pending": "A new result needs a new review.",
     "refused: case already decided": "A decided case changes only with a new result.",
     "refused: not enough approvals": "Not enough different Checkers have approved this result.",
+    "refused: investigate decision exists": "A Checker chose Investigate; the case cannot be approved.",
+    "refused: result already reviewed": "A result that already has decisions cannot become the current result again.",
     "refused: no investigate decision": "No Checker chose Investigate for this result.",
     "refused: case columns fixed": "A case's request and customer never change.",
     "refused: customer mismatch": "This result names a different customer than the case.",

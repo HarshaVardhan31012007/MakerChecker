@@ -439,3 +439,62 @@ def test_get_result_includes_findings_and_body(env):
         ("settlement_routing", "VALUE_MISMATCH", "121000248", "091000019")
     assert f["expected_source"] == "request_change_id 4" and f["actual_source"] == "audit_event_id 4"
     assert env.store.get_result("sha256:" + "0" * 64) is None
+
+
+# --- tighter decision and case guards (review findings) --------------------------------------
+
+def _raw_decision(env, rh, checker, staff, decision="APPROVE", audit_by=None):
+    """Insert a decision on a raw connection, with a DECISION_RECORDED audit row by `audit_by`."""
+    seq = env.store.append_audit(env.actor(audit_by or checker), "DECISION_RECORDED", "REQ-1001", {}, env.at())
+    conn = env.raw()
+    try:
+        conn.execute("INSERT INTO decisions (result_hash, checker_id, checker_staff_id, decision, note, audit_seq, "
+                     "decided_at) VALUES (?, ?, ?, ?, NULL, ?, '2026-12-05T23:30:00Z')",
+                     (rh, checker, staff, decision, seq))
+    finally:
+        conn.close()
+
+
+def test_duplicate_decision_has_its_own_trigger_code(env):
+    rh = env.decidable(required_checkers=2)
+    env.decide(rh, checker="u-checker1")
+    with pytest.raises(sqlite3.IntegrityError, match="^refused: duplicate decision$"):
+        _raw_decision(env, rh, "u-checker1", "NAC905")
+
+
+def test_audit_link_must_be_the_deciders_own_entry(env):
+    rh = env.decidable()
+    with pytest.raises(sqlite3.IntegrityError, match="^refused: audit link$"):
+        _raw_decision(env, rh, "u-checker1", "NAC905", audit_by="u-checker2")
+
+
+def test_case_cannot_be_approved_while_an_investigate_exists(env):
+    rh = env.decidable(required_checkers=1)
+    _raw_decision(env, rh, "u-checker2", "NAC906", decision="INVESTIGATE")  # bypassed the status update
+    _raw_decision(env, rh, "u-checker1", "NAC905", decision="APPROVE")
+    conn = env.raw()
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="^refused: investigate decision exists$"):
+            conn.execute("UPDATE cases SET status = 'APPROVED'")
+    finally:
+        conn.close()
+
+
+def test_store_reports_investigate_when_any_investigate_exists(env):
+    rh = env.decidable(required_checkers=2)
+    _raw_decision(env, rh, "u-checker2", "NAC906", decision="INVESTIGATE")
+    assert env.decide(rh, checker="u-checker1") == "INVESTIGATE"
+    assert _case_status(env) == "INVESTIGATE"
+
+
+def test_latest_cannot_move_back_to_a_reviewed_result(env):
+    sid = env.submit()
+    old = env.run(submission_id=sid, required_checkers=2)
+    env.decide(old, checker="u-checker1")                 # one of two approvals
+    env.run(submission_id=sid, required_checkers=2)       # re-run: new latest
+    conn = env.raw()
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="^refused: result already reviewed$"):
+            conn.execute("UPDATE cases SET latest_result_hash = ?, status = 'PENDING'", (old,))
+    finally:
+        conn.close()
