@@ -73,8 +73,78 @@ function encodedFile(file){return new Promise((resolve,reject)=>{
     reader.onerror=()=>reject(new Error("Could not read "+file.name));
     reader.readAsDataURL(file);
 });}
+function fieldInstructions(name, spec, tables) {
+    const actions = [];
+    const examples = [];
+    const simple = {
+        trim: ["Remove spaces at the ends", '" Mail " becomes "Mail"'],
+        upper: ["Convert letters to uppercase", '"y" becomes "Y"'],
+        lower: ["Convert letters to lowercase", '"YES" becomes "yes"'],
+        digits_only: ["Remove spaces, hyphens and periods from the number, and reject other non-digit characters", '"12-34" becomes "1234"']
+    };
+    for (const step of spec.normalise) {
+        if (typeof step === "string") {
+            const [action, example] = simple[step];
+            actions.push(action);
+            examples.push(example);
+        } else if (step.decode) {
+            actions.push("Translate a known code to its label, or accept the label itself");
+            const mappings = Object.entries(tables[step.decode].values).slice(0, 2);
+            examples.push(mappings.map(([code, label]) => `"${code}" means "${label}"`).join(" and "));
+        } else if (step.zero_pad !== undefined) {
+            actions.push(`Fit the number to ${step.zero_pad} digits by adding or removing leading zeros. Reject it if a significant digit would be lost`);
+            if (Number(step.zero_pad) === 9) examples.push('"0121000248" becomes "121000248"');
+        } else if (step.left_pad !== undefined) {
+            actions.push(`Add leading zeros until the value is at least ${step.left_pad} characters long`);
+        }
+    }
+    if (spec.format === "aba_routing") actions.push("Verify the nine-digit ABA routing checksum");
+    if (spec.format === "digits") actions.push("Require one or more digits");
+    if (typeof spec.format === "object" && spec.format?.length !== undefined) actions.push(`Require exactly ${spec.format.length} characters`);
+    if (spec.compare === "exact") {
+        actions.push("Compare the resulting text exactly");
+        if (!examples.length) examples.push('At comparison, "0012" and "12" differ');
+    } else {
+        actions.push(`Accept a numeric difference of up to ${spec.compare.number_within}, including the limit`);
+        if (!examples.length) examples.push(`At comparison, 0 and ${spec.compare.number_within} are within the limit`);
+    }
+    const label = name === "ach_hold" ? "ACH hold" : human(name).replace(/^./, c => c.toUpperCase());
+    return [esc(label), esc(actions.join(". ") + "."), esc(examples.at(-1) + ".")];
+}
+
+function approvedRules(rules, hash) {
+    const pair = table(["CSV", "Request ID", "Customer ID", "Field", "Value"], [
+        [meta("source_request.csv"), "REQ-1001", "CUST-9001", meta("DELIVERY_METHOD"), "Mail"],
+        [meta("actual_results.csv"), "REQ-1001", "CUST-9001", meta("DELIVERY_METHOD"), "01"]
+    ]);
+    const pairing = panel("How the CSV rows are paired", `
+        <p>The Checker finds the same request, customer and field in both files. Rows can appear in any order. Approved aliases let two names refer to the same field.</p>
+        <h3>Example from the sample CSVs</h3>${pair}
+        <p>The request gives the expected value in ${meta("requested_value")}. The Maker’s result gives the recorded value in ${meta("new_value")}. The field rules below explain how the Checker compares the pair.</p>
+        <p class="mini">The results file can call the customer ID ${meta("company_id")}. If either file includes a customer ID, both must include it. If both omit it, the Checker pairs by request ID and field.</p>`);
+    const fields = Object.entries(rules.fields).map(([name, spec]) => fieldInstructions(name, spec, rules.code_tables));
+    fields.push(["Other fields", "Compare the original text exactly, including spaces, case and leading zeros.", 'Requested "0012" and recorded "12" differ.']);
+    const checks = panel("How each field is checked", table(["Field", "What the Checker does to both values", "Example"], fields));
+    const flags = panel("What the Checker flags", `<p>A request is a Match when every field matches. Any flagged field makes the request an Exception.</p>` +
+        table(["Flag", "When it appears"], [
+            ["Duplicate key", "Either CSV has more than one entry for the same request, customer and field. The Checker cannot choose a unique pair."],
+            ["Unrequested result", "The Maker recorded a field change with no corresponding customer request."],
+            ["Missing result", "The customer requested a field change and the results contain no entry for it."],
+            ["Invalid value", "One or both values fail a field rule, such as an unrecognised code in a lookup table or a number that fails its format check."],
+            ["Value differs", "Both entries exist and pass their format checks, but the compared values differ."]
+        ]));
+    const publication = `<section class="panel"><p>Published ruleset ${meta(rules.ruleset_version)}</p>
+        <details><summary>Technical details</summary><p>Configuration hash ${meta(hash)}</p>
+        <h3>Full approved configuration</h3><pre>${esc(JSON.stringify(rules, null, 2))}</pre></details></section>`;
+    return `<div class="stack">${pairing}${checks}${flags}${publication}</div>`;
+}
+
 async function library(){
     const {rules,hash}=await api("/api/rules/active");
+    if (page === "rules") {
+        root.innerHTML = approvedRules(rules, hash);
+        return;
+    }
     const fields=Object.entries(rules.fields??{});
     const maps=[];
     for(const [name,spec] of fields){
@@ -83,8 +153,8 @@ async function library(){
         else for(const [scope,labels] of Object.entries(spec.aliases??{}))append(scope,labels);
         for(const [scope,labels] of Object.entries(spec.source_aliases??{}))append(scope,labels);
     }
-    root.innerHTML=`<div class="stack">${page==="aliases"?panel("Approved word maps",table(["Source label","Canonical field","Source scope"],maps)):
-        panel("Field rules",table(["Field","Compare","Normalisation","Format","Evidence required"],fields.map(([name,f])=>[meta(name),esc(f.compare),esc((f.normalise??[]).map(x=>typeof x==="string"?x:JSON.stringify(x)).join(" → ")),esc(f.format),esc(f.evidence_required??"false")])))}${panel("Published version",`<p>Ruleset ${esc(rules.ruleset_version)} &nbsp; ${tag("published")}</p>${meta(hash)}${page==="rules"?details("Full approved configuration",rules):""}`)}</div>`;
+    root.innerHTML=`<div class="stack">${panel("Approved word maps",table(["Source label","Canonical field","Source scope"],maps))}
+        ${panel("Published version",`<p>Ruleset ${esc(rules.ruleset_version)} &nbsp; ${tag("published")}</p>${meta(hash)}`)}</div>`;
 }
 function breakdown(title, rows) {
     const largest = Math.max(1, ...rows.map(([, count]) => count));

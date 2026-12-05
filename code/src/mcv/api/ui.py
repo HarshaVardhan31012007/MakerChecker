@@ -13,7 +13,7 @@ DESCRIPTIONS = {"maker": "Upload customer requests and Maker results.",
                 "checker": "Review matches and exceptions across a batch.",
                 "admin": "Review rule changes and govern approvals."}
 INTRO = {"intake": "Upload one CSV of customer requests and one CSV of Maker results.",
-         "rules": "Inspect the published rules used by the validator.",
+         "rules": "Use these published rules to understand how the Checker reviews your two CSV files. Only the Checker runs the batch comparison.",
          "aliases": "Look up approved source labels and their canonical fields.",
          "review": "Check which requests match and which need a correction.",
          "source-review": "Review cases from the configured feeds.",
