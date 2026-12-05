@@ -297,6 +297,42 @@ class Service:
             return [{"seq": r["seq"], "at": r["at"], "actor": r["actor"], "action": r["action"]}
                     for r in reversed(ledger.entries) if all_staff or r["actor"] == identity][:100]
 
+    def published_rules(self, actor):
+        with self.store.transaction() as ledger:
+            self._actor(ledger, actor, "list_cases")
+            active = self._ruleset(ledger)
+            return {"hash": active["hash"], "rules": active["raw"]}
+
+    def updates(self, actor, workspace):
+        with self.store.transaction() as ledger:
+            identity = self._actor(ledger, actor, "list_cases")
+            mine = {e["body"]["request_id"] for e in ledger.events("validation")
+                    if e["body"].get("submitter") == identity}
+            proposals = {e["record_id"] for e in ledger.events("rule_proposed") if e["actor"] == identity}
+            feed = []
+            for event in reversed(ledger.entries):
+                body, action = event["body"], event["action"]
+                case = body.get("request_id")
+                link = {}
+                if action == "ruleset_published":
+                    message = "Approved rules published"
+                elif (workspace == "admin" and attr(actor, "role") == "admin" and action == "rule_proposed"
+                      and body.get("generation") and proposal_state(ledger, event["record_id"])[1] == "pending"):
+                    message = f"Rule Replay is ready for {body['generation']['field']}."
+                    link["proposal_id"] = event["record_id"]
+                elif action == "validation" and body.get("submission_id") and (workspace == "checker" or case in mine):
+                    message = f"{case} submitted for review"
+                elif action == "decision" and (case in mine or event["actor"] == identity):
+                    message = f"{case} · {body['choice']} recorded"
+                elif action in {"rule_rejected", "rule_reviewed"} and body.get("proposal_id") in proposals:
+                    message = "Your proposal was " + ("rejected" if action == "rule_rejected" else "reviewed")
+                else:
+                    continue
+                feed.append({"at": event["at"], "message": message, **link})
+                if len(feed) == 20:
+                    break
+            return feed
+
     def _submit(self, ledger, identity, request_id, submission_id):
         if not isinstance(submission_id, str) or not submission_id.strip() or len(submission_id) > 128:
             raise IntakeRefused("invalid_submission_id", "A nonblank submission ID of up to 128 characters is required")
@@ -631,6 +667,13 @@ class Service:
         with self.store.transaction(write=True) as ledger:
             proposal_id, automatic = self._proposal(ledger, actor, text, kind)
             return {"proposal_id": proposal_id, "status": "published" if automatic else "UNAPPROVED RULESET"}
+
+    def propose_for_review(self, actor, text, kind, base_hash):
+        with self.store.transaction(write=True) as ledger:
+            if self._ruleset(ledger)["hash"] != base_hash:
+                raise ValueError("The approved rules changed. Reload the editor before submitting.")
+            proposal_id, _ = self._proposal(ledger, actor, text, kind, require_review=True)
+            return {"proposal_id": proposal_id, "status": "UNAPPROVED RULESET"}
 
     def propose_inbox(self, actor):
         with (CONFIG / "ruleset.yaml").open("rb") as source:
