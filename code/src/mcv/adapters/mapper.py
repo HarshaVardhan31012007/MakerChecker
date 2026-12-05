@@ -622,6 +622,16 @@ def load_inputs(
     )
 
 
+def load_evidence_register(directory, spec, *, limits=DEFAULT_LIMITS):
+    """Load the server-managed evidence register and fingerprints for batch checks."""
+    path = _resolve_source_path(directory, "evidence", spec)
+    table, _, effective = _read_and_normalise_source(path, spec, source_key="evidence", limits=limits)
+    if "doc_customer_id" in table.headers and "doc_customer_id" not in effective["columns"]:
+        effective = {**effective, "columns": {**effective["columns"], "doc_customer_id": "doc_customer_id"}}
+    rows = _map_evidence(table, effective)
+    return rows, _document_fingerprints(path, rows, limits)
+
+
 def load_header(
     data_dir: Path | str | Mapping[str, Path | str],
     sources: Mapping[str, Any],
