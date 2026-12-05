@@ -6,13 +6,18 @@ exports it as Store. Moving the service onto mcv.store.store.Store is a separate
 """
 
 from contextlib import closing, contextmanager
+from base64 import b64decode, b64encode
 from dataclasses import asdict, is_dataclass
 from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
+import secrets
 import sqlite3
 from uuid import uuid4
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 
 class IntegrityError(ValueError):
@@ -93,6 +98,7 @@ class Store:
 class Ledger:
     def __init__(self, connection, key):
         self.connection, self.key = connection, key
+        self.cipher = AESGCM(hmac.digest(key, b"mcv/ledger/aes-256-gcm/v1", "sha256"))
         self.entries, self.head = self._load()
 
     def _seal(self, entry):
@@ -107,11 +113,14 @@ class Ledger:
             entry = dict(row)
             body, seal = entry.pop("body"), entry.pop("seal")
             try:
+                if isinstance(body, str) and body.startswith("gcm1:"):
+                    packet = b64decode(body[5:], validate=True)
+                    body = self.cipher.decrypt(packet[:12], packet[12:], entry["record_id"].encode())
                 payload = json.loads(body)
                 valid = (entry["seq"] == len(entries) + 1 and entry["previous"] == head
                          and entry["record_hash"] == digest(payload)
                          and hmac.compare_digest(seal, self._seal(entry)))
-            except (TypeError, ValueError):
+            except (InvalidTag, TypeError, ValueError):
                 valid = False
             if not valid:
                 raise IntegrityError(f"Audit verification failed at entry {entry['seq']}")
@@ -126,7 +135,10 @@ class Ledger:
         record_id = str(uuid4())
         entry = {"seq": len(self.entries) + 1, "at": utc_now(), "actor": actor,
                  "action": action, "record_id": record_id, "record_hash": digest(body), "previous": self.head}
-        self.connection.execute("INSERT INTO records VALUES (?, ?)", (record_id, canonical(body)))
+        nonce = secrets.token_bytes(12)
+        ciphertext = self.cipher.encrypt(nonce, canonical(body).encode(), record_id.encode())
+        stored = "gcm1:" + b64encode(nonce + ciphertext).decode("ascii")
+        self.connection.execute("INSERT INTO records VALUES (?, ?)", (record_id, stored))
         seal = self._seal(entry)
         self.connection.execute(
             "INSERT INTO audit VALUES (:seq, :at, :actor, :action, :record_id, :record_hash, :previous, :seal)",
