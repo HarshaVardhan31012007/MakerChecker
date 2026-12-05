@@ -305,6 +305,16 @@ class Service:
             active = self._ruleset(ledger)
             return {"hash": active["hash"], "rules": active["raw"]}
 
+    def preview_ruleset(self, actor, text, kind):
+        """Strictly parse and schema-check a candidate ruleset without recording anything."""
+        with self.store.transaction() as ledger:
+            self._actor(ledger, actor, "propose")
+            if len(text.encode("utf-8")) > 1024 * 1024:
+                raise ValueError("Ruleset exceeds the application size limit")
+            raw = self.ports.load_strict(text, kind)
+            self.ports.parse(raw)
+            return {"rules": raw}
+
     def updates(self, actor, workspace):
         with self.store.transaction() as ledger:
             identity = self._actor(ledger, actor, "list_cases")

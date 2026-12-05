@@ -7,7 +7,7 @@ PAGES = {
               "analytics": "My analytics", "audit": "Audit log"},
     "checker": {"review": "Review a batch", "source-review": "Other case reviews", "replay": "Suggestions & replay", "analytics": "Review analytics",
                 "audit": "Audit log"},
-    "admin": {"approvals": "Approval inbox", "audit": "Audit log"},
+    "admin": {"approvals": "Approval inbox", "ruleset": "Rules", "audit": "Audit log"},
 }
 DESCRIPTIONS = {"maker": "Enter customer updates for an independent check.",
                 "checker": "Review matches and exceptions across a batch.",
@@ -19,6 +19,7 @@ INTRO = {"intake": "Enter the values you updated for your customer, or upload tw
          "source-review": "Review cases from the configured feeds.",
          "replay": "Inspect recommendations and replay their impact before publication.",
          "approvals": "Review proposed rules and ML mappings against their replay results.",
+         "ruleset": "Edit each rule, or import a JSON or YAML rule set. Rule Replay shows the impact, and an independent Admin signs before it goes live.",
          "audit": "Read recent activity from the integrity-checked audit ledger."}
 ICONS = {
     "maker": "M4 17v3h16v-3 M12 15V4 M7 9l5-5 5 5",
@@ -30,7 +31,7 @@ ICONS = {
     "audit": "M4 6h16 M4 12h16 M4 18h16",
     "replay": "M4 10a8 8 0 1 1 1 8 M4 4v6h6",
 }
-PAGE_ICONS = {"intake": "maker", "review": "checker", "source-review": "checker", "approvals": "admin"}
+PAGE_ICONS = {"intake": "maker", "review": "checker", "source-review": "checker", "approvals": "admin", "ruleset": "rules"}
 
 
 def home(role):

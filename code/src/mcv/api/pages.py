@@ -185,7 +185,8 @@ def workspace_page(request: Request, role: str, page: str):
 @router.get("/assets/{name}", include_in_schema=False)
 def workspace_asset(name: str):
     types = {"workspace.css": "text/css", "workspace.js": "text/javascript", "batch.js": "text/javascript",
-             "source_request.csv": "text/csv", "actual_results.csv": "text/csv"}
+             "source_request.csv": "text/csv", "actual_results.csv": "text/csv",
+             "rules-set-1.json": "application/json", "rules-set-2.yaml": "application/yaml"}
     if name not in types:
         raise HTTPException(404)
     return Response((Path(__file__).parent / "assets" / name).read_bytes(), media_type=types[name])
@@ -718,7 +719,8 @@ def import_baseline(body: ProposeBody, request: Request):
 
 @router.post("/api/proposals")
 def propose_ruleset(body: ProposeBody, request: Request):
-    actor = require_workspace(request, "checker", "admin")
+    # Only the rules Admin edits rules; a second, independent Admin still signs looser changes (I6).
+    actor = require_workspace(request, "admin")
     service = require_service(request)
     try:
         if body.base_hash is not None:
@@ -726,6 +728,20 @@ def propose_ruleset(body: ProposeBody, request: Request):
         if body.use_inbox:
             return service.propose_inbox(actor)
         return service.propose(actor, body.text, body.kind)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+class RulesetPreviewBody(BaseModel):
+    text: str = Field(..., min_length=1, max_length=1024 * 1024)
+    kind: Literal["json", "yaml", "yml"] = "yaml"
+
+
+@router.post("/api/rules/preview")
+def preview_ruleset(body: RulesetPreviewBody, request: Request):
+    actor = require_workspace(request, "admin")
+    try:
+        return require_service(request).preview_ruleset(actor, body.text, body.kind)
     except Exception as error:
         _raise_mapped(error)
 
