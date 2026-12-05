@@ -83,3 +83,4 @@ tbody tr:hover{background:color-mix(in srgb,var(--paper-deep) 55%,transparent)}
 .tag::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid currentColor;flex:none}
 .tag.good{color:var(--teal);background:none}.tag.good::before{background:currentColor}
 .tag.warn{color:var(--amber);background:none}.tag.warn::before{background:currentColor}
+aside{background:var(--paper-deep);color:var(--ink);border-right:1px solid var(--rule);padding:28px 18px 22px}
