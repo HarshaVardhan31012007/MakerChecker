@@ -7,6 +7,7 @@ from pathlib import Path
 import csv
 import hashlib
 import io
+import json
 import os
 import secrets
 
@@ -15,6 +16,7 @@ from mcv.app.decisions import record_decision
 from mcv.app.intake import capture, read_snapshot
 from mcv.rules.lifecycle import active_ruleset, diff_results, direction, possibly_looser, proposal_state
 from mcv.store import Store, digest, plain
+from mcv.suggest import propose_alias_change, suggest_alias as rank_alias
 
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -368,7 +370,7 @@ class Service:
             comparisons.extend({**change, "saved_snapshot": snapshot_hash} for change in diff_results(old, new))
         return comparisons
 
-    def _proposal(self, ledger, actor, text, kind, *, baseline=False):
+    def _proposal(self, ledger, actor, text, kind, *, baseline=False, alias_suggestion=None):
         identity = self._actor(ledger, actor, "baseline_import" if baseline else "propose")
         if len(text.encode("utf-8")) > 1024 * 1024:
             raise ValueError("Ruleset exceeds the application size limit")
@@ -386,8 +388,10 @@ class Service:
         body = {"hash": candidate_hash, "raw": raw, "base_hash": active["hash"] if active else None,
                 "baseline": baseline, "snapshot": snapshot, "engine_hash": self.ports.engine_hash,
                 "direction": classification, "changes": changes, "diff": change_set, "automated_author": isinstance(actor, Agent)}
+        if alias_suggestion is not None:
+            body["alias_suggestion"] = alias_suggestion
         proposal_id = ledger.append("rule_proposed", identity, body)
-        automatic = (self.automatic_stricter and classification == "STRICTER" and not isinstance(actor, Agent)
+        automatic = (alias_suggestion is None and self.automatic_stricter and classification == "STRICTER" and not isinstance(actor, Agent)
                      and not possibly_looser(change_set))
         if automatic:
             self._publish(ledger, proposal_id, body, "system", automatic=True)
@@ -406,12 +410,33 @@ class Service:
         with (CONFIG / "ruleset.yaml").open("rb") as source:
             return self.propose(actor, source.read(1024 * 1024 + 1).decode("utf-8-sig"))
 
+    def suggest_alias(self, actor, label, source=None):
+        """Return a read-only suggestion against the active ruleset."""
+        with self.store.transaction() as ledger:
+            self._actor(ledger, actor, "propose")
+            active = self._ruleset(ledger)
+            return {**rank_alias(active["raw"], label, source), "base_hash": active["hash"]}
+
+    def propose_alias(self, actor, label, field, base_hash, source=None):
+        """Submit a selected suggestion to Rule Replay without altering the live rules."""
+        if isinstance(actor, Agent):
+            raise Refused("A signed-in person must select an alias suggestion")
+        with self.store.transaction(write=True) as ledger:
+            self._actor(ledger, actor, "propose")
+            active = self._ruleset(ledger)
+            if active["hash"] != base_hash:
+                raise ValueError("Active rules changed. Request a fresh alias suggestion.")
+            candidate, suggestion = propose_alias_change(active["raw"], label=label, source=source, field=field)
+            proposal_id, _ = self._proposal(ledger, actor, json.dumps(candidate), "json", alias_suggestion=suggestion)
+            return {"proposal_id": proposal_id, "status": "UNAPPROVED RULESET", "alias_suggestion": suggestion}
+
     def replay_proposal(self, actor, proposal_id):
         with self.store.transaction() as ledger:
             self._actor(ledger, actor, "replay_proposal", proposal_id)
             entry, status = proposal_state(ledger, proposal_id)
             return {"proposal_id": proposal_id, "status": "UNAPPROVED RULESET" if status == "pending" else status,
-                    **{key: entry["body"][key] for key in ("hash", "base_hash", "baseline", "direction", "changes", "diff")}}
+                    **{key: entry["body"][key] for key in ("hash", "base_hash", "baseline", "direction", "changes", "diff")},
+                    "alias_suggestion": entry["body"].get("alias_suggestion")}
 
     def list_proposals(self, actor):
         with self.store.transaction() as ledger:
@@ -510,7 +535,6 @@ class Service:
 
 def preview_results():
     """Public UI fixture feed until the lane hand-offs exist, never stored or decidable."""
-    import json
     import validator
 
     sample_dir = ROOT / "code" / "contracts" / "samples"
@@ -521,3 +545,8 @@ def preview_results():
         results = validator.run(validator.DATA / "source-request.md", validator.DATA / "actual-changes-done.md",
                                 validator.RULES, validator.EVIDENCE)["requests"]
     return {"mode": "synthetic-preview", "decisions_enabled": False, "results": results}
+
+
+def preview_alias(label, source=None):
+    raw = json.loads((CONFIG / "rules.json").read_text(encoding="utf-8-sig"))
+    return {"mode": "synthetic-preview", "can_propose": False, **rank_alias(raw, label, source)}
