@@ -205,3 +205,6 @@ td>div{font-family:var(--mono);font-size:.86rem}
 .raw-csv th{text-transform:none;letter-spacing:0}
 #batch-decision .row{margin-top:14px;gap:12px}
 #batch-decision button.primary{padding:.7rem 1.3rem}
+@keyframes sheet-in{from{opacity:.001;transform:translateY(8px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+.hero>div:first-child,.login{animation:sheet-in .7s var(--ease-out) both}
+.diagram{animation:sheet-in .9s .12s var(--ease-out) both}
