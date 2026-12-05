@@ -3,3 +3,4 @@ fastapi==0.165.1
 PyYAML==6.0.3
 pytest==9.0.1
 uvicorn==0.38.0
+hypothesis==6.170.28
