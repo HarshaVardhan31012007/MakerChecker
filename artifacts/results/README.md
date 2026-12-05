@@ -18,3 +18,18 @@ When the lane handoffs are available and the baseline has been approved, use `py
 The UI can export `router` from `mcv.api.pages`. The app factory mounts it and exposes `request.app.state.service` and the separate `request.app.state.preview_results` callable. Pending Core/Data handoffs leave `service` unset. Use Core's signed-in actor for service calls. The `decide` method expects the `run_id` and `result_hash` from the case view. The Core duty callback receives the signed-in actor, the approved request header, and each submitting staff ID.
 
 The service calls the Core and Data modules through the work split's named handoffs. The Core authorization callback receives the service operation name such as `submit`, `decide`, `approve_proposal`, or `export_csv` as its action. The backend tests use local fixture implementations of these handoffs to exercise the workflow. At startup the real service requires Core's `get_key("audit")`, core lock, and known-answer checks. Source storage in this slice contains synthetic snapshots. Core owns storage encryption and masking.
+
+### Alias suggestions and Rule Replay
+
+Try a read-only recommendation from the repository root with `PYTHONPATH` set as above:
+
+```powershell
+.\.venv\Scripts\python.exe -m mcv suggest-alias 'Settlement Rtg' --preview
+.\.venv\Scripts\python.exe -m mcv suggest-alias 'Settlement Method' --preview
+```
+
+The first label suggests `settlement_routing`. The second abstains because it has competing field-name matches. The character n-gram TF-IDF ranker returns the closest known labels and similarity scores. It uses field names and configured aliases only. The scores are similarity measures, not probabilities.
+
+When the live Core and Data handoffs and approved ruleset are available, run `mcv --user YOUR_USER suggest-alias LABEL`. Pass the returned `base_hash` and selected field to `mcv --user YOUR_USER propose-alias LABEL --field FIELD --base-hash HASH`. Use `mcv --user REVIEWER replay-proposal PROPOSAL_ID` to inspect the effect and `mcv --user REVIEWER approve-proposal PROPOSAL_ID` to publish. The signed-in reviewer must differ from the proposal author. Alias suggestions never publish automatically, and stale suggestions must be regenerated after the active rules change. The UI can call the equivalent `service.suggest_alias` and `service.propose_alias` methods.
+
+For a source-aware ruleset, pass `--source SOURCE` to both alias commands. The proposal path accepts `fields.<field>.aliases` as either the prototype's global list or, for a source-aware field, a map from source names to alias lists, with `*` for shared aliases. Core's real parser still decides whether the proposed shape is valid. If the selected field cannot express source scope, the service refuses the proposal instead of adding an alias for every source.

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sqlite3
 
-from mcv.app.service import Agent, CONFIG, Unavailable, from_checkout, optional_module, preview_results
+from mcv.app.service import Agent, CONFIG, Unavailable, from_checkout, optional_module, preview_alias, preview_results
 
 
 def write_result(result, output=None):
@@ -38,6 +38,15 @@ def build_parser():
     submit = commands.add_parser("submit")
     submit.add_argument("request_id")
     submit.add_argument("submission_id")
+    suggest = commands.add_parser("suggest-alias", help="Rank known fields for a new source label")
+    suggest.add_argument("label")
+    suggest.add_argument("--source")
+    suggest.add_argument("--preview", action="store_true", help="Use the synthetic rules without writing a proposal")
+    alias = commands.add_parser("propose-alias", help="Send a selected alias suggestion to Rule Replay")
+    alias.add_argument("label")
+    alias.add_argument("--source")
+    alias.add_argument("--field", required=True)
+    alias.add_argument("--base-hash", required=True)
     decide = commands.add_parser("decide")
     decide.add_argument("request_id")
     decide.add_argument("run_id")
@@ -60,6 +69,9 @@ def main(argv=None):
     try:
         if args.command == "validate" and args.preview:
             write_result(preview_results(), args.output)
+            return
+        if args.command == "suggest-alias" and args.preview:
+            write_result(preview_alias(args.label, args.source))
             return
         if bool(args.user) == args.agent:
             raise ValueError("Use either --user or --agent for authenticated actions")
@@ -86,7 +98,7 @@ def main(argv=None):
         if args.command == "export-csv":
             print(service.export_csv(actor), end="")
             return
-        arguments = {key: value for key, value in vars(args).items() if key not in {"user", "agent", "command"}}
+        arguments = {key: value for key, value in vars(args).items() if key not in {"user", "agent", "command", "preview"}}
         method = getattr(service, args.command.replace("-", "_"))
         write_result(method(actor, **arguments))
     except (Unavailable, OSError, ValueError, PermissionError, KeyError, sqlite3.Error) as error:
