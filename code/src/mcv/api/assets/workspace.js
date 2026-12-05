@@ -316,7 +316,7 @@ async function rulesEditor(){
             `<label class="check"><input type="checkbox" name="old" ${pol.old_value_must_match==="true"?"checked":""}> Old value must match the request's current value</label>
              <label>Minimum Checkers<input name="min" type="number" min="1" max="5" value="${esc(pol.min_checkers??"1")}"></label>`);
         const tables=Object.entries(draft.code_tables??{}).map(([name,t])=>row("code_tables."+name,name,
-            `<div class="mini">${esc(Object.entries(t.values??{}).map(([k,v])=>`${k} = ${v}`).join(" · "))}${t.status?` · ${esc(String(t.status).toUpperCase())}`:""}</div>`,
+            `<div class="mini">${esc(Object.entries(t.values??{}).map(([k,v])=>`${k} = ${v}`).join(" · "))}</div>`,
             `<label>Codes (comma-separated, e.g. 01=Mail, 03=Email)<input name="codes" value="${esc(Object.entries(t.values??{}).map(([k,v])=>`${k}=${v}`).join(", "))}"></label>`)).join("");
         $("rules-panel").innerHTML=panel("Validation rules",`<div class="row env-toolbar">
             <label class="button">Import .json / .yaml<input id="rules-file" type="file" accept=".json,.yaml,.yml,application/json,application/yaml" hidden></label>
