@@ -120,3 +120,92 @@ def test_uncovered_reason_code_scenarios_validated_end_to_end_by_core(
     assert expected_code in _all_codes(case), (
         f"Expected {expected_code} in {request_id}, got {_all_codes(case)}"
     )
+
+
+def test_evidence_refuses_path_traversal_and_malformed_sha256() -> None:
+    loaded = load_inputs(
+        {"default": DOCS_DATA, "evidence": SIMULATED / "evidence_register.csv"},
+        RAW_RULESET["sources"],
+    )
+    ruleset = parse_ruleset(RAW_RULESET)
+
+    # 1. Path traversal in document_ref -> refused -> EVIDENCE_MISSING
+    traversal_ev = tuple(
+        replace(e, document_ref="../../etc/passwd") if e.request_id == "REQ-1001" else e
+        for e in loaded.evidence
+    )
+    c1 = {c["request_id"]: c for c in validate(replace(loaded, evidence=traversal_ev), ruleset)}
+    assert c1["REQ-1001"]["verdict"] == "EXCEPTION"
+    assert "EVIDENCE_MISSING" in _all_codes(c1["REQ-1001"])
+
+    # 2. Malformed / non-SHA-256 hash in register -> refused -> EVIDENCE_MISSING
+    bad_sha_ev = tuple(
+        replace(e, document_sha256="not-a-sha256") if e.request_id == "REQ-1001" else e
+        for e in loaded.evidence
+    )
+    c2 = {c["request_id"]: c for c in validate(replace(loaded, evidence=bad_sha_ev), ruleset)}
+    assert c2["REQ-1001"]["verdict"] == "EXCEPTION"
+    assert "EVIDENCE_MISSING" in _all_codes(c2["REQ-1001"])
+
+
+def test_evidence_wrong_line_id_does_not_satisfy_settlement_routing() -> None:
+    loaded = load_inputs(
+        {"default": DOCS_DATA, "evidence": SIMULATED / "evidence_register.csv"},
+        RAW_RULESET["sources"],
+    )
+    ruleset = parse_ruleset(RAW_RULESET)
+
+    # Re-assign REQ-1001's evidence from line_id='1' (settlement_routing) to line_id='2' (delivery_method).
+    wrong_line_ev = tuple(
+        replace(e, line_id="2") if e.request_id == "REQ-1001" else e
+        for e in loaded.evidence
+    )
+    cases = {
+        c["request_id"]: c for c in validate(replace(loaded, evidence=wrong_line_ev), ruleset)
+    }
+    assert cases["REQ-1001"]["verdict"] == "EXCEPTION"
+    assert "EVIDENCE_MISSING" in _all_codes(cases["REQ-1001"])
+
+
+def test_evidence_stricter_wins_and_unverified_documents_label() -> None:
+    loaded = load_inputs(
+        {"default": DOCS_DATA, "evidence": SIMULATED / "evidence_register.csv"},
+        RAW_RULESET["sources"],
+    )
+    ruleset = parse_ruleset(RAW_RULESET)
+
+    # Unverified label when Inputs.documents is not supplied (default None from load_inputs).
+    no_docs_cases = {c["request_id"]: c for c in validate(loaded, ruleset)}
+    routing_fld = next(
+        f for f in no_docs_cases["REQ-1001"]["fields"] if f["field"] == "settlement_routing"
+    )
+    assert "UNVERIFIED: document files not checked" in routing_fld["labels"]
+
+    # Request says supporting_document_required='0' on REQ-1005 settlement_routing,
+    # but ruleset has evidence_required=True -> stricter wins -> still EVIDENCE_MISSING.
+    zero_flag_reqs = tuple(
+        replace(r, evidence_required="0")
+        if (r.request_id == "REQ-1005" and r.field_code == "Settlement Rate")
+        else r
+        for r in loaded.requests
+    )
+    zero_cases = {
+        c["request_id"]: c for c in validate(replace(loaded, requests=zero_flag_reqs), ruleset)
+    }
+    assert "EVIDENCE_MISSING" in _all_codes(zero_cases["REQ-1005"])
+
+    # Ambiguous supporting_document_required='MAYBE' on ach_hold (where ruleset has evidence_required=False)
+    # must fail safe and require evidence -> EVIDENCE_MISSING.
+    ambiguous_reqs = tuple(
+        replace(r, evidence_required="MAYBE")
+        if (r.request_id == "REQ-1001" and r.field_code == "ACH_HOLD")
+        else r
+        for r in loaded.requests
+    )
+    ambig_cases = {
+        c["request_id"]: c for c in validate(replace(loaded, requests=ambiguous_reqs), ruleset)
+    }
+    ach_fld = next(f for f in ambig_cases["REQ-1001"]["fields"] if f["field"] == "ach_hold")
+    assert ach_fld["result"] == "EXCEPTION"
+    assert [f["code"] for f in ach_fld["findings"]] == ["EVIDENCE_MISSING"]
+
