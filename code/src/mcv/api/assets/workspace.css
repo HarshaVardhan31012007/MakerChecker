@@ -188,3 +188,5 @@ details[open]>summary::before{transform:rotate(45deg)}
 .chip{border-radius:2px;background:var(--teal-wash);color:var(--teal-ink);font:500 .78rem var(--mono);padding:2px 7px}
 .env-form{border-top:1px dashed var(--rule);padding-top:14px;margin-top:6px}
 .env-toolbar{gap:10px;margin-bottom:14px}
+.panel>p+.stats,.panel>p+div>.stats{margin-top:18px}
+.stats{max-width:620px}
