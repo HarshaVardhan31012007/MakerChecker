@@ -168,3 +168,56 @@ def test_no_answer_columns_in_schema_file():
     sql = (Path(store_db.__file__).with_name("schema.sql")).read_text(encoding="utf-8")
     for word in ("request_status", "requestor_name", "scenario_"):
         assert word not in sql.lower()
+
+
+# --- REPLACE must not get around append-only (review finding) ------------------------------
+# INSERT OR REPLACE deletes the conflicting row without firing DELETE triggers unless
+# recursive_triggers is on, so every table refuses a conflicting insert outright.
+
+@pytest.mark.parametrize("table", APPEND_ONLY)
+def test_insert_or_replace_cannot_rewrite_append_only_rows(env, table):
+    _filled(env)
+    conn = env.raw()  # a plain connection: recursive_triggers is OFF here
+    try:
+        before = [tuple(r) for r in conn.execute(f"SELECT * FROM {table}")]
+        with pytest.raises(sqlite3.IntegrityError, match=f"^append-only: {table}$"):
+            conn.execute(f"INSERT OR REPLACE INTO {table} SELECT * FROM {table} LIMIT 1")
+        assert [tuple(r) for r in conn.execute(f"SELECT * FROM {table}")] == before
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("table,code", [("cases", "refused: case exists"),
+                                        ("proposals", "refused: proposal exists")])
+def test_insert_or_replace_cannot_rewrite_mutable_rows(env, table, code):
+    _filled(env)
+    conn = env.raw()
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match=f"^{code}$"):
+            conn.execute(f"INSERT OR REPLACE INTO {table} SELECT * FROM {table} LIMIT 1")
+    finally:
+        conn.close()
+
+
+def test_replace_of_an_audit_row_by_entry_is_refused(env):
+    """REPLACE with a new seq but an existing entry would silently delete that row."""
+    _filled(env)
+    seq, entry = env.store.chain_head()
+    conn = env.raw()
+    try:
+        row2 = conn.execute("SELECT entry FROM audit_log WHERE seq = 2").fetchone()[0]
+        with pytest.raises(sqlite3.IntegrityError, match="^append-only: audit_log$"):
+            conn.execute("INSERT OR REPLACE INTO audit_log VALUES (?,?,?,?,?,?,?,?,?)",
+                         (seq + 1, "2026-12-05T23:00:00Z", None, "system", "STARTUP", "x",
+                          "sha256:" + "0" * 64, entry, row2))
+        assert [r[0] for r in conn.execute("SELECT seq FROM audit_log ORDER BY seq")] == list(range(1, seq + 1))
+    finally:
+        conn.close()
+
+
+def test_store_connections_turn_on_recursive_triggers(env):
+    conn = store_db.connect(env.db_path)
+    try:
+        assert conn.execute("PRAGMA recursive_triggers").fetchone()[0] == 1
+    finally:
+        conn.close()

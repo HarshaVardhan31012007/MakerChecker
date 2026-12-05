@@ -508,6 +508,8 @@ class Store:
         def body(conn, tx):
             if actor_id != author_id:
                 raise Refused("refused: actor mismatch")
+            if conn.execute("SELECT 1 FROM proposals WHERE proposal_id = ?", (pid,)).fetchone() is not None:
+                raise Conflict(f"proposal {pid} already exists")
             conn.execute("INSERT INTO proposals (proposal_id, author_id, author_type, base_ruleset_hash, "
                          "proposed_ruleset_hash, proposed_json, changes_json, direction, replay_json, state, "
                          "reviewer_id, created_at, decided_at) "

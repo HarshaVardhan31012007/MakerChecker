@@ -223,6 +223,26 @@ BEGIN SELECT RAISE(ABORT, 'append-only: audit_log'); END;
 CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log
 BEGIN SELECT RAISE(ABORT, 'append-only: audit_log'); END;
 
+-- INSERT OR REPLACE deletes a conflicting row without firing DELETE triggers (unless
+-- recursive_triggers is on), so every insert trigger first refuses a row that already exists.
+-- Tables with a guard trigger do this as the guard's first statement.
+CREATE TRIGGER IF NOT EXISTS users_no_replace BEFORE INSERT ON users
+BEGIN
+    SELECT RAISE(ABORT, 'append-only: users')
+     WHERE EXISTS (SELECT 1 FROM users WHERE user_id = NEW.user_id OR username = NEW.username
+                                         OR staff_id = NEW.staff_id);
+END;
+CREATE TRIGGER IF NOT EXISTS snapshot_fields_no_replace BEFORE INSERT ON snapshot_fields
+BEGIN
+    SELECT RAISE(ABORT, 'append-only: snapshot_fields')
+     WHERE EXISTS (SELECT 1 FROM snapshot_fields WHERE submission_id = NEW.submission_id AND line_id = NEW.line_id);
+END;
+CREATE TRIGGER IF NOT EXISTS findings_no_replace BEFORE INSERT ON findings
+BEGIN
+    SELECT RAISE(ABORT, 'append-only: findings')
+     WHERE EXISTS (SELECT 1 FROM findings WHERE finding_id = NEW.finding_id);
+END;
+
 CREATE TRIGGER IF NOT EXISTS cases_no_delete BEFORE DELETE ON cases
 BEGIN SELECT RAISE(ABORT, 'refused: delete not allowed'); END;
 CREATE TRIGGER IF NOT EXISTS proposals_no_delete BEFORE DELETE ON proposals
@@ -234,6 +254,8 @@ BEGIN SELECT RAISE(ABORT, 'refused: delete not allowed'); END;
 -- The HMAC itself can only be checked with the key, by verify().
 CREATE TRIGGER IF NOT EXISTS audit_log_chain BEFORE INSERT ON audit_log
 BEGIN
+    SELECT RAISE(ABORT, 'append-only: audit_log')
+     WHERE EXISTS (SELECT 1 FROM audit_log WHERE seq = NEW.seq OR entry = NEW.entry);
     SELECT RAISE(ABORT, 'refused: audit seq')
      WHERE NEW.seq IS NOT (SELECT COALESCE(MAX(seq), 0) + 1 FROM audit_log);
     SELECT RAISE(ABORT, 'refused: audit prev')
@@ -248,6 +270,8 @@ END;
 -- Only an Operator person submits (AGENTS.md 11.1: Admin no, agent no).
 CREATE TRIGGER IF NOT EXISTS submissions_submitter BEFORE INSERT ON submissions
 BEGIN
+    SELECT RAISE(ABORT, 'append-only: submissions')
+     WHERE EXISTS (SELECT 1 FROM submissions WHERE submission_id = NEW.submission_id);
     SELECT RAISE(ABORT, 'refused: submitter not an operator')
      WHERE NOT EXISTS (SELECT 1 FROM users
                         WHERE user_id = NEW.submitted_by AND role = 'OPERATOR' AND actor_type = 'person');
@@ -257,6 +281,8 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS rulesets_guard BEFORE INSERT ON rulesets
 BEGIN
+    SELECT RAISE(ABORT, 'append-only: rulesets')
+     WHERE EXISTS (SELECT 1 FROM rulesets WHERE ruleset_hash = NEW.ruleset_hash);
     SELECT RAISE(ABORT, 'refused: ruleset differs from proposal')
      WHERE NEW.proposal_id IS NOT NULL
        AND NEW.ruleset_hash IS NOT (SELECT proposed_ruleset_hash FROM proposals WHERE proposal_id = NEW.proposal_id);
@@ -280,6 +306,8 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS ruleset_activations_guard BEFORE INSERT ON ruleset_activations
 BEGIN
+    SELECT RAISE(ABORT, 'append-only: ruleset_activations')
+     WHERE EXISTS (SELECT 1 FROM ruleset_activations WHERE activation_id = NEW.activation_id);
     SELECT RAISE(ABORT, 'refused: activation reason')
      WHERE (NEW.reason = 'BASELINE_IMPORT'
             AND (SELECT proposal_id FROM rulesets WHERE ruleset_hash = NEW.ruleset_hash) IS NOT NULL)
@@ -301,6 +329,8 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS proposals_insert BEFORE INSERT ON proposals
 BEGIN
+    SELECT RAISE(ABORT, 'refused: proposal exists')
+     WHERE EXISTS (SELECT 1 FROM proposals WHERE proposal_id = NEW.proposal_id);
     SELECT RAISE(ABORT, 'refused: new proposal must be proposed')
      WHERE NEW.state IS NOT 'PROPOSED' OR NEW.reviewer_id IS NOT NULL OR NEW.decided_at IS NOT NULL;
     SELECT RAISE(ABORT, 'refused: author type mismatch')
@@ -349,6 +379,8 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS runs_guard BEFORE INSERT ON runs
 BEGIN
+    SELECT RAISE(ABORT, 'append-only: runs')
+     WHERE EXISTS (SELECT 1 FROM runs WHERE run_id = NEW.run_id);
     SELECT RAISE(ABORT, 'refused: unknown ruleset')
      WHERE NEW.ruleset_state = 'APPROVED'
        AND NOT EXISTS (SELECT 1 FROM rulesets WHERE ruleset_hash = NEW.ruleset_hash);
@@ -363,6 +395,9 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS results_guard BEFORE INSERT ON results
 BEGIN
+    SELECT RAISE(ABORT, 'append-only: results')
+     WHERE EXISTS (SELECT 1 FROM results WHERE result_hash = NEW.result_hash
+                      OR (run_id = NEW.run_id AND request_id = NEW.request_id));
     SELECT RAISE(ABORT, 'refused: submission mismatch')
      WHERE EXISTS (SELECT 1 FROM runs r JOIN submissions s ON s.submission_id = r.submission_id
                     WHERE r.run_id = NEW.run_id AND s.request_id IS NOT NEW.request_id);
@@ -377,6 +412,8 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS cases_insert BEFORE INSERT ON cases
 BEGIN
+    SELECT RAISE(ABORT, 'refused: case exists')
+     WHERE EXISTS (SELECT 1 FROM cases WHERE request_id = NEW.request_id);
     SELECT RAISE(ABORT, 'refused: preview cannot be latest')
      WHERE (SELECT r.ruleset_state FROM results x JOIN runs r ON r.run_id = x.run_id
              WHERE x.result_hash = NEW.latest_result_hash) IS NOT 'APPROVED';
@@ -423,6 +460,8 @@ END;
 -- specific reason is reported first.
 CREATE TRIGGER IF NOT EXISTS decisions_guard BEFORE INSERT ON decisions
 BEGIN
+    SELECT RAISE(ABORT, 'append-only: decisions')
+     WHERE EXISTS (SELECT 1 FROM decisions WHERE decision_id = NEW.decision_id OR audit_seq = NEW.audit_seq);
     SELECT RAISE(ABORT, 'refused: unknown result')
      WHERE NOT EXISTS (SELECT 1 FROM results WHERE result_hash = NEW.result_hash);
     SELECT RAISE(ABORT, 'refused: unapproved result')

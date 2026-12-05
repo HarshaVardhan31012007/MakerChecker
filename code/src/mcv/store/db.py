@@ -56,6 +56,8 @@ REFUSAL_MESSAGES: dict[str, str] = {
     "refused: nothing to revert": "There is no earlier human-approved ruleset to return to.",
     "refused: revert needs admin": "Only an Admin can revert the ruleset.",
     "refused: activation reason": "That ruleset cannot be activated for this reason.",
+    "refused: case exists": "That case already exists; it changes only through a new result.",
+    "refused: proposal exists": "A proposal with that ID already exists.",
     "refused: proposal state": "A proposal's state only moves forward.",
     "refused: proposal columns fixed": "A proposal's content never changes.",
     "refused: new proposal must be proposed": "A new proposal starts as PROPOSED.",
@@ -120,6 +122,8 @@ def connect(db_path: Path | str) -> sqlite3.Connection:
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA synchronous=FULL")
         conn.execute("PRAGMA busy_timeout=5000")
+        # REPLACE conflict resolution then fires DELETE triggers too (defence beside the insert guards).
+        conn.execute("PRAGMA recursive_triggers=ON")
         return conn
     except sqlite3.Error as exc:
         conn.close()
