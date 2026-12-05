@@ -302,6 +302,19 @@ BEGIN
     SELECT RAISE(ABORT, 'refused: looser change cannot auto-publish')
      WHERE NEW.proposal_id IS NOT NULL AND NEW.approved_by IS NULL
        AND (SELECT direction FROM proposals WHERE proposal_id = NEW.proposal_id) IS NOT 'STRICTER';
+    -- one baseline, carrying a two-person approval record ({"approvers": [..at least two..]})
+    SELECT RAISE(ABORT, 'refused: baseline exists')
+     WHERE NEW.proposal_id IS NULL AND EXISTS (SELECT 1 FROM rulesets WHERE proposal_id IS NULL);
+    SELECT RAISE(ABORT, 'refused: approval record')
+     WHERE NEW.proposal_id IS NULL
+       AND (CASE WHEN json_valid(NEW.approval_record)
+                 THEN COALESCE(json_array_length(NEW.approval_record, '$.approvers'), 0) ELSE 0 END) < 2;
+    -- a proposal's ruleset is stored only once the proposal is approved by that reviewer, or auto-published
+    SELECT RAISE(ABORT, 'refused: proposal not approved')
+     WHERE NEW.proposal_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM proposals p WHERE p.proposal_id = NEW.proposal_id
+                          AND ((NEW.approved_by IS NOT NULL AND p.state = 'APPROVED' AND p.reviewer_id = NEW.approved_by)
+                            OR (NEW.approved_by IS NULL AND p.state = 'AUTO_PUBLISHED')));
 END;
 
 CREATE TRIGGER IF NOT EXISTS ruleset_activations_guard BEFORE INSERT ON ruleset_activations
@@ -310,16 +323,27 @@ BEGIN
      WHERE EXISTS (SELECT 1 FROM ruleset_activations WHERE activation_id = NEW.activation_id);
     SELECT RAISE(ABORT, 'refused: activation reason')
      WHERE (NEW.reason = 'BASELINE_IMPORT'
-            AND (SELECT proposal_id FROM rulesets WHERE ruleset_hash = NEW.ruleset_hash) IS NOT NULL)
+            AND ((SELECT proposal_id FROM rulesets WHERE ruleset_hash = NEW.ruleset_hash) IS NOT NULL
+                 OR EXISTS (SELECT 1 FROM ruleset_activations)))
         OR (NEW.reason = 'APPROVED'
-            AND (SELECT approved_by FROM rulesets WHERE ruleset_hash = NEW.ruleset_hash) IS NULL)
+            AND NOT EXISTS (SELECT 1 FROM rulesets r JOIN proposals p ON p.proposal_id = r.proposal_id
+                             WHERE r.ruleset_hash = NEW.ruleset_hash AND r.approved_by IS NOT NULL
+                               AND p.state = 'APPROVED'))
         OR (NEW.reason = 'AUTO_PUBLISHED'
-            AND NOT EXISTS (SELECT 1 FROM rulesets WHERE ruleset_hash = NEW.ruleset_hash
-                             AND proposal_id IS NOT NULL AND approved_by IS NULL))
-        -- a revert lands only on a human-approved ruleset or the baseline
+            AND NOT EXISTS (SELECT 1 FROM rulesets r JOIN proposals p ON p.proposal_id = r.proposal_id
+                             WHERE r.ruleset_hash = NEW.ruleset_hash AND r.approved_by IS NULL
+                               AND p.state = 'AUTO_PUBLISHED'))
+        -- a revert lands only on the baseline or a human-approved ruleset that was not itself reverted
         OR (NEW.reason = 'REVERTED'
-            AND NOT EXISTS (SELECT 1 FROM rulesets WHERE ruleset_hash = NEW.ruleset_hash
-                             AND (approved_by IS NOT NULL OR proposal_id IS NULL)));
+            AND NOT EXISTS (SELECT 1 FROM rulesets r LEFT JOIN proposals p ON p.proposal_id = r.proposal_id
+                             WHERE r.ruleset_hash = NEW.ruleset_hash
+                               AND (r.proposal_id IS NULL OR (r.approved_by IS NOT NULL AND p.state = 'APPROVED'))));
+    -- a proposal goes live only on top of the ruleset it was made against
+    SELECT RAISE(ABORT, 'refused: stale proposal')
+     WHERE NEW.reason IN ('APPROVED', 'AUTO_PUBLISHED')
+       AND (SELECT p.base_ruleset_hash FROM rulesets r JOIN proposals p ON p.proposal_id = r.proposal_id
+             WHERE r.ruleset_hash = NEW.ruleset_hash)
+           IS NOT (SELECT ruleset_hash FROM ruleset_activations ORDER BY activation_id DESC LIMIT 1);
     SELECT RAISE(ABORT, 'refused: revert needs admin')
      WHERE NEW.reason = 'REVERTED'
        AND NOT EXISTS (SELECT 1 FROM users WHERE user_id = NEW.actor_id AND role = 'ADMIN' AND actor_type = 'person');

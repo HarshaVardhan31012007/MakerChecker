@@ -334,3 +334,108 @@ def test_case_customer_cannot_change_on_rerun(env):
     with pytest.raises(Refused) as ei:
         env.store.save_run(run, [other], env.actor("u-maker1"), env.at())
     assert ei.value.code == "refused: customer mismatch"
+
+
+# --- the database alone never lets an unapproved ruleset go live (review finding) ------------
+
+def _raw_ruleset(conn, rh, *, proposal_id=None, approved_by=None, record=None):
+    conn.execute("INSERT INTO rulesets (ruleset_hash, ruleset_version, schema_version, canonical_json, proposal_id, "
+                 "approved_by, approval_record, created_at) VALUES (?, 'x', '1', '{}', ?, ?, ?, "
+                 "'2026-12-05T23:00:00Z')", (rh, proposal_id, approved_by, record))
+
+
+def _raw_activation(conn, rh, reason, actor=None):
+    conn.execute("INSERT INTO ruleset_activations (ruleset_hash, reason, actor_id, at) "
+                 "VALUES (?, ?, ?, '2026-12-05T23:00:00Z')", (rh, reason, actor))
+
+
+def test_db_refuses_a_second_baseline(env):
+    conn = env.raw()
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="^refused: baseline exists$"):
+            _raw_ruleset(conn, "sha256:" + "b" * 64, record='{"approvers":[{"staff_id":"A"},{"staff_id":"B"}]}')
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("record", [None, "", "x", "{}", '{"approvers": []}', '{"approvers": [{"staff_id": "A"}]}',
+                                    '{"approvers": "A,B"}'])
+def test_db_baseline_needs_a_two_person_record(tmp_path, env, record):
+    s = Store(tmp_path / "f" / "mcv.db", env.KEY, tmp_path / "f" / "head.json")
+    s.migrate()
+    conn = sqlite3.connect(tmp_path / "f" / "mcv.db", isolation_level=None)
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="^refused: (approval record|invalid value)"):
+            _raw_ruleset(conn, "sha256:" + "c" * 64, record=record)
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("record", [{"approvers": []}, {"approvers": [{"staff_id": "NAC950"}]}, {"label": "x"}])
+def test_store_baseline_needs_two_approvers(tmp_path, env, record):
+    s = Store(tmp_path / "g" / "mcv.db", env.KEY, tmp_path / "g" / "head.json")
+    s.migrate()
+    with pytest.raises(ValueError):
+        s.import_baseline(env.BASELINE, record, None, env.at())
+
+
+def test_db_refuses_a_second_baseline_activation(env):
+    conn = env.raw()
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="^refused: activation reason$"):
+            _raw_activation(conn, env.baseline_hash, "BASELINE_IMPORT")
+    finally:
+        conn.close()
+
+
+def test_db_refuses_reactivating_an_old_approved_ruleset(env):
+    h1, _ = _approve(env, "h1")
+    _approve(env, "h2")
+    conn = env.raw()
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="^refused: stale proposal$"):
+            _raw_activation(conn, h1, "APPROVED", "u-admin2")
+    finally:
+        conn.close()
+    assert env.store.active_ruleset()["ruleset_version"] == "h2"
+
+
+def test_db_refuses_reactivating_a_reverted_auto_published_ruleset(env):
+    a1, _ = _auto(env, "a1")
+    env.store.revert_ruleset(env.actor("u-admin1"), env.at())
+    conn = env.raw()
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="^refused: activation reason$"):
+            _raw_activation(conn, a1, "AUTO_PUBLISHED")
+        with pytest.raises(sqlite3.IntegrityError, match="^refused: activation reason$"):
+            _raw_activation(conn, a1, "REVERTED", "u-admin1")
+    finally:
+        conn.close()
+
+
+def test_db_refuses_a_ruleset_for_a_rejected_proposal(env):
+    rs = _rs(env, "rejected")
+    pid = env.proposal(rs)
+    env.store.set_proposal_state(pid, "REJECTED", "u-admin2", env.actor("u-admin2"), env.at())
+    conn = env.raw()
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="^refused: proposal not approved$"):
+            _raw_ruleset(conn, env.sha(rs), proposal_id=pid, approved_by="u-admin2")
+        # as an auto-publication it is also a looser change, which that guard reports first
+        with pytest.raises(sqlite3.IntegrityError,
+                           match="^refused: (proposal not approved|looser change cannot auto-publish)$"):
+            _raw_ruleset(conn, env.sha(rs), proposal_id=pid, approved_by=None)
+    finally:
+        conn.close()
+
+
+def test_db_refuses_a_ruleset_approved_by_someone_other_than_the_reviewer(env):
+    rs = _rs(env, "approved")
+    pid = env.proposal(rs, author="u-checker1")
+    env.store.set_proposal_state(pid, "APPROVED", "u-admin2", env.actor("u-admin2"), env.at())
+    conn = env.raw()
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="^refused: proposal not approved$"):
+            _raw_ruleset(conn, env.sha(rs), proposal_id=pid, approved_by="u-admin1")
+    finally:
+        conn.close()

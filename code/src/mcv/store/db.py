@@ -53,6 +53,8 @@ REFUSAL_MESSAGES: dict[str, str] = {
     "refused: baseline exists": "A different baseline ruleset is already imported.",
     "refused: ruleset differs from proposal": "The ruleset does not match the proposal that was reviewed.",
     "refused: stale proposal": "The active ruleset changed since this proposal was made; propose again.",
+    "refused: approval record": "The baseline needs an approval record signed by at least two people.",
+    "refused: proposal not approved": "A proposal's ruleset is stored only after its approval (or auto-publication).",
     "refused: nothing to revert": "There is no earlier human-approved ruleset to return to.",
     "refused: revert needs admin": "Only an Admin can revert the ruleset.",
     "refused: activation reason": "That ruleset cannot be activated for this reason.",

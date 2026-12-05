@@ -361,8 +361,9 @@ class Store:
     def import_baseline(self, ruleset: dict, approval_record: dict, actor: dict | None, at: str) -> None:
         """First start: store the baseline with its two-person approval record and activate it."""
         rh, version, schema_version, canon = _ruleset_parts(ruleset)
-        if not isinstance(approval_record, Mapping) or not approval_record:
-            raise ValueError("the baseline needs its approval record")
+        approvers = approval_record.get("approvers") if isinstance(approval_record, Mapping) else None
+        if not isinstance(approvers, list) or len(approvers) < 2:
+            raise ValueError("the baseline needs its approval record with at least two approvers")
         actor_id, _ = _actor(actor)
 
         def body(conn, tx):
