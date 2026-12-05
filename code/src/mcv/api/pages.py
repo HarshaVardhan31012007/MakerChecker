@@ -21,6 +21,7 @@ from mcv.app.masking import mask
 from mcv.app.views import masked_case
 from mcv.app.service import CONFIG, Refused, Unavailable, ValidationIncomplete, optional_module, preview_alias
 from mcv.store import IntegrityError
+from mcv.api import ui
 from mcv.app.address import AddressReviews
 from mcv.app.batches import BatchReviews
 from mcv.api.access import TTL as SESSION_TTL_SECONDS, end_session, session_actor, start_session
@@ -156,10 +157,38 @@ def require_workspace(request, *allowed):
 
 
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
-def workbench_page():
-    from mcv.api.ui import render_workbench_html
+def workbench_page(request: Request):
+    actor = resolve_actor(request)
+    role = workspace_for(actor) if actor else None
+    return RedirectResponse(ui.home(role), 303) if role else ui.landing()
 
-    return HTMLResponse(render_workbench_html())
+
+@router.get("/signin/{role}", response_class=HTMLResponse, include_in_schema=False)
+def sign_in_page(role: str):
+    if role not in ui.PAGES:
+        raise HTTPException(404)
+    return ui.landing(role)
+
+
+@router.get("/workspace/{role}/{page}", response_class=HTMLResponse, include_in_schema=False)
+def workspace_page(request: Request, role: str, page: str):
+    if role not in ui.PAGES or page not in ui.PAGES[role]:
+        raise HTTPException(404)
+    if not resolve_actor(request):
+        return RedirectResponse("/signin/" + role, 303)
+    actor = require_workspace(request, role)
+    if role == "checker" and page == "review" and request.query_params.get("case"):
+        return RedirectResponse("/workspace/checker/source-review?case=" + quote(request.query_params["case"], safe=""), 303)
+    return ui.workspace(actor, role, page)
+
+
+@router.get("/assets/{name}", include_in_schema=False)
+def workspace_asset(name: str):
+    types = {"workspace.css": "text/css", "workspace.js": "text/javascript", "batch.js": "text/javascript",
+             "source_request.csv": "text/csv", "actual_results.csv": "text/csv"}
+    if name not in types:
+        raise HTTPException(404)
+    return Response((Path(__file__).parent / "assets" / name).read_bytes(), media_type=types[name])
 
 
 class ReviewDecision(BaseModel):

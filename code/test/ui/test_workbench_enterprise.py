@@ -106,10 +106,10 @@ def test_accessibility_landmarks_and_print_compliance_styles():
         assert 'href="#mainWorkspace"' in html
         assert 'role="main"' in html
         assert 'aria-live="polite"' in html
-        assert 'aria-modal="true"' in html
-        assert "@media print" in html
+        assert all(f'href="/signin/{role}"' in html for role in ("maker", "checker", "admin"))
+        assert "@media print" in client.get("/assets/workspace.css").text
         assert "SIMULATED" in html
-        assert "Exception Explainability Summary" in html
+        assert "Choose your" in html
 
 
 @pytest.mark.parametrize(
@@ -169,6 +169,8 @@ def test_case_scoped_alias_and_rule_drafts_endpoints(monkeypatch, workbench_serv
         assert client.post("/api/auth/login", json={"username": "maker1", "password": "demo-secret-123"}).status_code == 200
         assert client.post("/api/cases/run-all").status_code == 200
 
+        assert client.get("/api/cases/REQ-1001/aliases").status_code == 403
+        assert client.post("/api/auth/login", json={"username": "checker1", "password": "demo-secret-123"}).status_code == 200
         aliases = client.get("/api/cases/REQ-1001/aliases")
         assert aliases.status_code == 200
         assert "suggestions" in aliases.json()
@@ -193,3 +195,5 @@ def test_live_drafts_find_patterns_while_protecting_code_values(workbench_servic
     assert "Mail" not in json.dumps(maker_drafts)
     checker_drafts = {row["kind"]: row for row in service.rule_drafts(checker)}
     assert checker_drafts["code_table_entry"]["change"] == {"code": "99", "meaning": "Mail"}
+
+
