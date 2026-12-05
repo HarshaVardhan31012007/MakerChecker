@@ -73,6 +73,7 @@ sources:
   evidence:
     # SIMULATED evidence register (code/data/simulated/evidence_register.csv)
     file: evidence_register.csv
+    status: simulated              # results carry "SIMULATED: evidence register"
     format: csv
     layout: long
     columns:
