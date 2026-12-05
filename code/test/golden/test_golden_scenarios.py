@@ -28,7 +28,7 @@ RAW_RULESET = load_strict((ROOT / "code/config/ruleset.yaml").read_text(encoding
 def inputs(*, documents=True):
     loaded = load_inputs({"default": DATA, "evidence": SIMULATED / "evidence_register.csv"}, RAW_RULESET["sources"])
     if not documents:
-        return loaded
+        return Inputs(loaded.requests, loaded.change_events, loaded.evidence, loaded.input_fingerprint, None)
     docs = tuple(DocumentFile(row.document_ref, hashlib.sha256((SIMULATED / row.document_ref).read_bytes()).hexdigest())
                  for row in loaded.evidence)
     return Inputs(loaded.requests, loaded.change_events, loaded.evidence, loaded.input_fingerprint, docs)
