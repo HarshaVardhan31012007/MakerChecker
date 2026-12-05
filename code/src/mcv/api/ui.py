@@ -30,6 +30,8 @@ ICONS = {
     "analytics": "M4 20h16 M6 16v-4 M12 16V5 M18 16V9",
     "audit": "M4 6h16 M4 12h16 M4 18h16",
     "replay": "M4 10a8 8 0 1 1 1 8 M4 4v6h6",
+    "arrow": "M5 12h14 M13 6l6 6-6 6",
+    "refresh": "M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7",
 }
 PAGE_ICONS = {"intake": "maker", "review": "checker", "source-review": "checker", "approvals": "admin", "ruleset": "rules"}
 
