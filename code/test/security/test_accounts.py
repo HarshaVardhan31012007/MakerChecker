@@ -14,6 +14,10 @@ DEMO = "demo-only-password-for-tests"
 
 SEEDED = [
     {"username": "maker1", "staff_id": "NAC800", "role": "operator"},
+    {"username": "maker2", "staff_id": "NAC801", "role": "operator"},
+    {"username": "maker3", "staff_id": "NAC802", "role": "operator"},
+    {"username": "maker4", "staff_id": "NAC803", "role": "operator"},
+    {"username": "maker5", "staff_id": "NAC804", "role": "operator"},
     {"username": "checker1", "staff_id": "NAC905", "role": "operator"},
     {"username": "checker2", "staff_id": "NAC906", "role": "operator"},
     {"username": "requestor101", "staff_id": "NAC101", "role": "operator"},

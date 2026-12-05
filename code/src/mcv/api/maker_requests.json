@@ -1,0 +1,206 @@
+{
+  "label": "SIMULATED",
+  "note": "Synthetic customer requests assigned to each demo Maker. Not real customers.",
+  "makers": {
+    "maker1": {
+      "request_id": "REQ-2001",
+      "customer_id": "CUST-7001",
+      "customer_name": "Northwind Traders",
+      "fields": [
+        {
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "section_name": "REMITTANCE_INSTRUCTIONS",
+          "data_type": "NUMERIC",
+          "log_column": "Setl Rt",
+          "supporting_document_required": "1",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "entered_value": "091000019"
+        },
+        {
+          "field_code": "DELIVERY_METHOD",
+          "field_label": "Delivery Method",
+          "section_name": "GENERAL_CUSTOMER_INFO",
+          "data_type": "CODE",
+          "log_column": "DELIVERY_METHOD",
+          "supporting_document_required": "0",
+          "current_value": "Email",
+          "requested_value": "Mail",
+          "entered_value": "Mail"
+        },
+        {
+          "field_code": "ACH_HOLD",
+          "field_label": "ACH Hold",
+          "section_name": "CUSTOMER_PROFILES",
+          "data_type": "BOOLEAN",
+          "log_column": "ACH_HOLD",
+          "supporting_document_required": "0",
+          "current_value": "N",
+          "requested_value": "Y",
+          "entered_value": "Y"
+        }
+      ]
+    },
+    "maker2": {
+      "request_id": "REQ-2002",
+      "customer_id": "CUST-7002",
+      "customer_name": "Harbor Supply Co",
+      "fields": [
+        {
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "section_name": "REMITTANCE_INSTRUCTIONS",
+          "data_type": "NUMERIC",
+          "log_column": "Setl Rt",
+          "supporting_document_required": "1",
+          "current_value": "121000248",
+          "requested_value": "091000019",
+          "entered_value": "091000019"
+        },
+        {
+          "field_code": "DELIVERY_METHOD",
+          "field_label": "Delivery Method",
+          "section_name": "GENERAL_CUSTOMER_INFO",
+          "data_type": "CODE",
+          "log_column": "DELIVERY_METHOD",
+          "supporting_document_required": "0",
+          "current_value": "Mail",
+          "requested_value": "Email",
+          "entered_value": "Email"
+        },
+        {
+          "field_code": "ACH_HOLD",
+          "field_label": "ACH Hold",
+          "section_name": "CUSTOMER_PROFILES",
+          "data_type": "BOOLEAN",
+          "log_column": "ACH_HOLD",
+          "supporting_document_required": "0",
+          "current_value": "Y",
+          "requested_value": "N",
+          "entered_value": "N"
+        }
+      ]
+    },
+    "maker3": {
+      "request_id": "REQ-2003",
+      "customer_id": "CUST-7003",
+      "customer_name": "Juniper Freight",
+      "fields": [
+        {
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "section_name": "REMITTANCE_INSTRUCTIONS",
+          "data_type": "NUMERIC",
+          "log_column": "Setl Rt",
+          "supporting_document_required": "1",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "entered_value": ""
+        },
+        {
+          "field_code": "DELIVERY_METHOD",
+          "field_label": "Delivery Method",
+          "section_name": "GENERAL_CUSTOMER_INFO",
+          "data_type": "CODE",
+          "log_column": "DELIVERY_METHOD",
+          "supporting_document_required": "0",
+          "current_value": "Email",
+          "requested_value": "Mail",
+          "entered_value": "Mail"
+        },
+        {
+          "field_code": "ACH_HOLD",
+          "field_label": "ACH Hold",
+          "section_name": "CUSTOMER_PROFILES",
+          "data_type": "BOOLEAN",
+          "log_column": "ACH_HOLD",
+          "supporting_document_required": "0",
+          "current_value": "N",
+          "requested_value": "Y",
+          "entered_value": "Y"
+        }
+      ]
+    },
+    "maker4": {
+      "request_id": "REQ-2004",
+      "customer_id": "CUST-7004",
+      "customer_name": "Cobalt Dental Group",
+      "fields": [
+        {
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "section_name": "REMITTANCE_INSTRUCTIONS",
+          "data_type": "NUMERIC",
+          "log_column": "Setl Rt",
+          "supporting_document_required": "1",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "entered_value": "121000248"
+        },
+        {
+          "field_code": "DELIVERY_METHOD",
+          "field_label": "Delivery Method",
+          "section_name": "GENERAL_CUSTOMER_INFO",
+          "data_type": "CODE",
+          "log_column": "DELIVERY_METHOD",
+          "supporting_document_required": "0",
+          "current_value": "Email",
+          "requested_value": "Mail",
+          "entered_value": "Mail"
+        },
+        {
+          "field_code": "ACH_HOLD",
+          "field_label": "ACH Hold",
+          "section_name": "CUSTOMER_PROFILES",
+          "data_type": "BOOLEAN",
+          "log_column": "ACH_HOLD",
+          "supporting_document_required": "0",
+          "current_value": "N",
+          "requested_value": "Y",
+          "entered_value": "Y"
+        }
+      ]
+    },
+    "maker5": {
+      "request_id": "REQ-2005",
+      "customer_id": "CUST-7005",
+      "customer_name": "Redwood Bakery",
+      "fields": [
+        {
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "section_name": "REMITTANCE_INSTRUCTIONS",
+          "data_type": "NUMERIC",
+          "log_column": "Setl Rt",
+          "supporting_document_required": "1",
+          "current_value": "091000019",
+          "requested_value": "011000015",
+          "entered_value": "011000015"
+        },
+        {
+          "field_code": "DELIVERY_METHOD",
+          "field_label": "Delivery Method",
+          "section_name": "GENERAL_CUSTOMER_INFO",
+          "data_type": "CODE",
+          "log_column": "DELIVERY_METHOD",
+          "supporting_document_required": "0",
+          "current_value": "Mail",
+          "requested_value": "Email",
+          "entered_value": "Email"
+        },
+        {
+          "field_code": "ACH_HOLD",
+          "field_label": "ACH Hold",
+          "section_name": "CUSTOMER_PROFILES",
+          "data_type": "BOOLEAN",
+          "log_column": "ACH_HOLD",
+          "supporting_document_required": "0",
+          "current_value": "N",
+          "requested_value": "Y",
+          "entered_value": "N"
+        }
+      ]
+    }
+  }
+}

@@ -4,6 +4,10 @@
 label: SIMULATED
 users:
   - {username: maker1, staff_id: NAC800, role: operator}        # submits cases
+  - {username: maker2, staff_id: NAC801, role: operator}        # Maker whose sample details all match
+  - {username: maker3, staff_id: NAC802, role: operator}        # Maker with a missing routing change
+  - {username: maker4, staff_id: NAC803, role: operator}        # Maker whose sample details all match
+  - {username: maker5, staff_id: NAC804, role: operator}        # Maker who left ACH hold unchanged
   - {username: checker1, staff_id: NAC905, role: operator}      # independent Checker
   - {username: checker2, staff_id: NAC906, role: operator}      # second Checker for two-Checker cases
   - {username: requestor101, staff_id: NAC101, role: operator}  # requestor of REQ-1001: self-check refusal
