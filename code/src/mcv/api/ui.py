@@ -795,7 +795,7 @@ def render_workbench_html() -> str:
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           <span>Ruleset Lifecycle</span>
         </span>
-        <span id="navRulesCount" class="nav-count">0</span>
+        <span id="navRulesCount" class="nav-count hidden"></span>
       </button>
       <button class="nav-btn" data-tab="aliases">
         <span class="nav-btn-left">
@@ -2050,6 +2050,7 @@ def render_workbench_html() -> str:
         const data = await api('/api/proposals');
         state.proposals = data.proposals || [];
         $('navRulesCount').textContent = state.proposals.length;
+        $('navRulesCount').classList.remove('hidden');
         $('proposalsTbody').innerHTML = state.proposals.length
           ? state.proposals.slice().reverse().map(p => `<tr class="row-click" onclick="inspectProposal('${esc(p.proposal_id)}')">
               <td class="mono"><strong>${esc(p.proposal_id.slice(0, 10))}</strong></td>
@@ -2067,11 +2068,16 @@ def render_workbench_html() -> str:
       try {
         const p = await api(`/api/proposals/${encodeURIComponent(id)}`);
         const isAdmin = state.app?.actor?.role === 'admin';
+        const canSign = isAdmin && p.author !== state.app.actor.staff_id && !p.reviewers.includes(state.app.actor.staff_id);
         const isPending = p.status === 'UNAPPROVED RULESET' || p.status === 'pending';
         const diffRows = (p.diff || []).map(d => `<tr>
           <td class="mono"><strong>${esc(d.request_id)}</strong></td>
           <td>${verdictBadge(d.before)} → ${verdictBadge(d.after)}</td>
-          <td class="mono">${(d.fields || []).map(f => esc(f.field)).join(', ') || '—'}</td>
+          <td>${(d.fields || []).map(f => {
+            const codes = sides => sides.flatMap(s => s.findings || []).map(s => esc(s.code)).join(', ') || 'No findings';
+            return '<div><strong>' + esc(f.field) + '</strong> · ' + codes(f.before) + ' → ' + codes(f.after) + '</div>';
+          }).join('') || '—'}
+          ${d.saved_snapshot ? '<small>Archived snapshot ' + esc(d.saved_snapshot.slice(0,12)) + '</small>' : ''}</td>
         </tr>`).join('');
         const card = $('proposalDetailCard');
         card.classList.remove('hidden');
@@ -2083,7 +2089,11 @@ def render_workbench_html() -> str:
               ${statusBadge(p.status)}
             </div>
           </div>
+          <p>Author <strong>${esc(p.author)}</strong> · Reviewers <strong>${p.reviewers.map(esc).join(', ') || 'none yet'}</strong></p>
+          ${p.alias_suggestion?.case_origin ? '<p>Source case <strong>' + esc(p.alias_suggestion.case_origin.request_id) + '</strong> · ' + p.alias_suggestion.case_origin.audit_sources.map(esc).join(', ') + '</p>' : ''}
           <p class="muted mono">Hash: ${esc(p.hash)} · Base: ${esc(p.base_hash || 'none (baseline)')}</p>
+          ${p.changes.length ? reportTable(['Setting', 'Before', 'Proposed'], p.changes.map(change =>
+            [esc(change.path), esc(JSON.stringify(change.from)), esc(JSON.stringify(change.to))]), '') : ''}
           ${p.alias_suggestion ? `<div class="banner banner-info">Alias suggestion: <strong>${esc(p.alias_suggestion.label)}</strong> → <strong class="mono">${esc(p.alias_suggestion.field)}</strong></div>` : ''}
           <div class="table-wrap" style="margin-bottom:14px;">
             <table>
@@ -2093,7 +2103,7 @@ def render_workbench_html() -> str:
           </div>
           ${isAdmin && isPending ? `
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-              <button class="btn btn-success" onclick="approveProposal('${esc(p.proposal_id)}', this)">Approve Proposal</button>
+              <button class="btn btn-success" ${canSign ? '': 'disabled'} data-arg0="${esc(p.proposal_id)}" onclick="approveProposal(this.dataset.arg0, this)">Approve Proposal</button>
               <input id="rejectReason" class="input" style="max-width:320px;" placeholder="Rejection reason…" />
               <button class="btn btn-danger" onclick="rejectProposal('${esc(p.proposal_id)}', this)">Reject Proposal</button>
             </div>` : ''}
