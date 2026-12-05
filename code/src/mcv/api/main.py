@@ -8,6 +8,8 @@ import sqlite3
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from mcv.app import batch_replay
+from mcv.app.batches import BatchReviews
 from mcv.app.service import Unavailable, from_checkout, optional_module, preview_results
 from mcv.store import IntegrityError
 
@@ -33,8 +35,12 @@ def initialize(app, service_factory):
 
 def create_app(service_factory=from_checkout, page_router=None):
     async def monitor(app, stop):
+        recovered_batches = False
         while not stop.is_set():
             try:
+                if not recovered_batches:
+                    recovered_batches = await asyncio.to_thread(BatchReviews(app.state.service).compare_outstanding)
+                await asyncio.to_thread(batch_replay.refresh, app.state.service)
                 await asyncio.to_thread(app.state.service.refresh_sources)
                 app.state.source_status = None
             except (Unavailable, IntegrityError, sqlite3.DatabaseError, ValueError, OSError):
