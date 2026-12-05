@@ -260,3 +260,7 @@ def test_individual_passwords_override_the_shared_demo_password(tmp_path, monkey
         passwords.write_text("{}")
         assert login("maker1", "maker", "maker-secret").status_code == 401
 
+def test_legacy_address_upload_is_closed(workbench_service):
+    with TestClient(create_app(service_factory=lambda: workbench_service)) as client:
+        assert client.post("/api/address-updates", json={}).status_code == 405
+
