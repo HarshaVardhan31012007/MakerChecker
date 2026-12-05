@@ -73,9 +73,17 @@ def parse_delimited(
         )
 
     if len(raw_headers) == 1:
-        sole = raw_headers[0]
         alt = "\t" if delimiter == "," else ("," if delimiter == "\t" else "")
-        if alt and alt in sole:
+        # Reparse the original record so an alternate separator inside quotes
+        # remains part of the header name instead of looking like a delimiter.
+        alt_headers = []
+        if alt and alt in raw_headers[0]:
+            try:
+                alternate = csv.reader(io.StringIO(text, newline=""), delimiter=alt, strict=True)
+                alt_headers = next(alternate, [])
+            except csv.Error:
+                pass  # An invalid alternate parse does not indicate a mismatch.
+        if len(alt_headers) > 1:
             raise InputRejected(
                 f"Delimiter mismatch in {source_name}: expected {delimiter!r} "
                 f"but header appears separated by {alt!r}",
