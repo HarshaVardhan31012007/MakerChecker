@@ -359,27 +359,36 @@ def test_crash_after_insert_before_commit_leaves_nothing(env, monkeypatch):
 # --- concurrency (test 7) ----------------------------------------------------------------
 
 def _race(env, attempts):
-    """Run (checker, decision) attempts at the same moment, each on its own Store and connection."""
-    rh = attempts[0]
-    jobs = attempts[1]
-    barrier = threading.Barrier(len(jobs))
-    out = [None] * len(jobs)
+    """Run (checker, decision) attempts at the same moment, each on its own Store and connection.
+
+    Returns each attempt's status string or Refused. Any other exception fails the test with its
+    real cause; the barrier times out and threads are daemons, so a failure can never hang pytest.
+    """
+    rh, jobs = attempts
+    barrier = threading.Barrier(len(jobs), timeout=10)
+    out: list = [None] * len(jobs)
+    errors: list = []
 
     def go(i, checker, decision):
-        store = env.new_store()
-        barrier.wait()
         try:
+            store = env.new_store()
+            barrier.wait()
             out[i] = store.record_decision({"result_hash": rh, "checker_id": checker, "decision": decision},
                                            env.actor(checker), f"2026-12-05T23:00:{i:02d}Z")
         except Refused as r:
             out[i] = r
+        except BaseException as exc:  # noqa: BLE001 - reported below with its traceback text
+            errors.append((checker, repr(exc)))
+            barrier.abort()
 
-    threads = [threading.Thread(target=go, args=(i, c, d)) for i, (c, d) in enumerate(jobs)]
+    threads = [threading.Thread(target=go, args=(i, c, d), daemon=True) for i, (c, d) in enumerate(jobs)]
     for t in threads:
         t.start()
     for t in threads:
         t.join(30)
-    assert not any(t.is_alive() for t in threads)
+    assert not any(t.is_alive() for t in threads), "a racing decision did not finish"
+    assert errors == []
+    assert all(o is not None for o in out)
     return out
 
 
