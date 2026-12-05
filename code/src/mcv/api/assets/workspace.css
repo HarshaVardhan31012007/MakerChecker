@@ -79,3 +79,5 @@ th{background:transparent;color:var(--muted);font:500 .7rem var(--sans);letter-s
 td{border-bottom:1px solid var(--rule-soft);padding:13px 14px 13px 0;vertical-align:baseline}
 tbody tr{transition:background-color .15s var(--ease-out)}
 tbody tr:hover{background:color-mix(in srgb,var(--paper-deep) 55%,transparent)}
+.tag{display:inline-flex;align-items:center;gap:7px;background:none;padding:0;border-radius:0;font:500 .84rem var(--sans);color:var(--ink-soft);white-space:nowrap}
+.tag::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid currentColor;flex:none}
