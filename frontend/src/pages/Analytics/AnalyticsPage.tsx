@@ -52,12 +52,9 @@ export function AnalyticsPage() {
 
   return (
     <section aria-labelledby="analyticsHeading">
-      <header className="flex flex-wrap items-end justify-between gap-4 pb-4 mb-5 border-b border-hairline">
+      <header className="flex flex-wrap items-end justify-between gap-4 pb-5 mb-6 border-b border-hairline">
         <div>
-          <div className="font-mono text-[10.5px] font-semibold uppercase tracking-widest text-ink-muted mb-1">
-            Operational Telemetry · Role-Scoped
-          </div>
-          <h1 id="analyticsHeading" className="text-[18px] font-semibold tracking-tight text-ink">
+          <h1 id="analyticsHeading" className="text-[20px] font-semibold tracking-tight text-ink">
             My Analytics
           </h1>
           <p className="mt-1 max-w-2xl text-[13px] text-ink-muted">
@@ -127,7 +124,7 @@ export function AnalyticsPage() {
                       <tr
                         key={`${sub.submission_id}-${sub.submitted_at}`}
                         onClick={() => openCaseFromAnalytics(sub.request_id)}
-                        className="border-b last:border-b-0 border-hairline hover:bg-recessed/40 cursor-pointer"
+                        className="border-b last:border-b-0 border-hairline hover:bg-[var(--surface-hover)] cursor-pointer"
                       >
                         <td className="py-2.5 px-3.5 font-mono font-semibold">{sub.request_id}</td>
                         <td className="py-2.5 px-3.5 font-mono text-ink-secondary">{sub.submission_id}</td>

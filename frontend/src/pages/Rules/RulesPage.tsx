@@ -173,16 +173,13 @@ export function RulesPage() {
 
   return (
     <section aria-labelledby="rulesHeading">
-      <header className="flex flex-wrap items-end justify-between gap-4 pb-4 mb-5 border-b border-hairline">
+      <header className="flex flex-wrap items-end justify-between gap-4 pb-5 mb-6 border-b border-hairline">
         <div>
-          <div className="font-mono text-[10.5px] font-semibold uppercase tracking-widest text-ink-muted mb-1">
-            Policy Governance · Rule Replay
-          </div>
-          <h1 id="rulesHeading" className="text-[18px] font-semibold tracking-tight text-ink">
+          <h1 id="rulesHeading" className="text-[20px] font-semibold tracking-tight text-ink">
             Ruleset Lifecycle
           </h1>
           <p className="mt-1 max-w-2xl text-[13px] text-ink-muted">
-            Author external YAML/JSON validation policies, deterministically replay every stored snapshot before
+            Author external YAML/JSON validation policies, deterministically replay stored snapshots before
             publication, and enforce independent Admin sign-off on loosening changes.
           </p>
         </div>
@@ -327,7 +324,7 @@ export function RulesPage() {
                     <tr
                       key={p.proposal_id}
                       onClick={() => void inspectProposal(p.proposal_id)}
-                      className="border-b last:border-b-0 border-hairline hover:bg-recessed/40 cursor-pointer"
+                      className="border-b last:border-b-0 border-hairline hover:bg-[var(--surface-hover)] cursor-pointer"
                     >
                       <td className="py-2 px-3 font-mono font-semibold">{p.proposal_id.slice(0, 8)}</td>
                       <td className="py-2 px-3 font-mono text-ink-secondary">{p.author}</td>
@@ -376,12 +373,9 @@ export function RulesPage() {
           </p>
 
           {selectedProposal.alias_suggestion && (
-            <div
-              className="mb-3 px-3 py-2 border rounded-sm text-[12.5px]"
-              style={{ background: 'var(--info-bg)', color: 'var(--info-fg)', borderColor: 'var(--info-bd)' }}
-            >
-              Alias suggestion: <strong>{selectedProposal.alias_suggestion.label}</strong> →{' '}
-              <strong className="font-mono">{selectedProposal.alias_suggestion.field}</strong>
+            <div className="mb-3 pb-2 border-b border-hairline text-[12.5px] text-ink-secondary">
+              Alias suggestion: <strong className="text-ink">{selectedProposal.alias_suggestion.label}</strong> →{' '}
+              <strong className="font-mono text-ink">{selectedProposal.alias_suggestion.field}</strong>
             </div>
           )}
 

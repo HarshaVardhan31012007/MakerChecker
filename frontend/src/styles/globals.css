@@ -44,6 +44,7 @@
   --info-bd: #cddbef;
 
   --sidebar-bg: #f1f1ed;
+  --sidebar-hover: rgba(20, 21, 23, 0.05);
 }
 
 [data-theme="dark"] {
@@ -88,6 +89,7 @@
   --info-bd: rgba(124, 168, 230, 0.28);
 
   --sidebar-bg: #111317;
+  --sidebar-hover: rgba(255, 255, 255, 0.05);
 }
 
 @layer base {
@@ -99,10 +101,18 @@
     margin: 0;
     background-color: var(--bg);
     color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-size: 13px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+  input, select, textarea {
+    color: var(--text);
+    font-family: inherit;
+  }
+  input::placeholder, textarea::placeholder {
+    color: var(--text-muted);
   }
   :focus-visible {
     outline: 2px solid var(--primary);

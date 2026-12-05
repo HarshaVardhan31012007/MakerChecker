@@ -293,27 +293,12 @@ export function CaseDetailView({ requestId }: { requestId: string }) {
 
       {/* Deterministic Replay Banner */}
       {replayResult && (
-        <div
-          className="mb-4 px-3.5 py-2.5 border border-l-[3px] rounded-sm flex items-center justify-between gap-3 text-[12.5px]"
-          style={
-            replayResult.matches
-              ? {
-                  background: 'var(--pass-bg)',
-                  color: 'var(--pass-fg)',
-                  borderColor: 'var(--pass-bd)',
-                  borderLeftColor: 'var(--pass)',
-                }
-              : {
-                  background: 'var(--exc-bg)',
-                  color: 'var(--exc-fg)',
-                  borderColor: 'var(--exc-bd)',
-                  borderLeftColor: 'var(--exc)',
-                }
-          }
-        >
+        <div className="mb-4 pb-3 border-b border-hairline flex items-center justify-between gap-3 text-[12.5px]">
           <div>
-            <strong>Deterministic Replay: {replayResult.status.toUpperCase()}</strong>
-            <span className="ml-2 font-mono">
+            <Badge tone={replayResult.matches ? 'pass' : 'exc'}>
+              Deterministic Replay: {replayResult.status.toUpperCase()}
+            </Badge>
+            <span className="ml-2 font-mono text-ink-muted">
               Run {replayResult.run_id.slice(0, 12)} · matches={String(replayResult.matches)}
             </span>
           </div>
@@ -517,22 +502,8 @@ export function CaseDetailView({ requestId }: { requestId: string }) {
                 {exceptionRows.map((ex, i) => (
                   <tr key={`${ex.field}-${i}`} className="border-b last:border-b-0 border-hairline">
                     <td className="py-2.5 px-3.5 font-mono font-semibold">{ex.field}</td>
-                    <td className="py-2.5 px-3.5 font-mono">
-                      <span
-                        className="px-1.5 py-0.5 rounded-xs font-semibold"
-                        style={{ background: 'var(--pass-bg)', color: 'var(--pass-fg)' }}
-                      >
-                        {ex.expected}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3.5 font-mono">
-                      <span
-                        className="px-1.5 py-0.5 rounded-xs font-semibold"
-                        style={{ background: 'var(--exc-bg)', color: 'var(--exc-fg)' }}
-                      >
-                        {ex.actual}
-                      </span>
-                    </td>
+                    <td className="py-2.5 px-3.5 font-mono font-semibold text-ink">{ex.expected}</td>
+                    <td className="py-2.5 px-3.5 font-mono font-semibold text-[var(--exc-fg)]">{ex.actual}</td>
                     <td className="py-2.5 px-3.5 font-mono">
                       <span className="px-1.5 py-0.5 border border-hairline rounded-xs bg-recessed text-[11px]">
                         {ex.rule}
@@ -566,7 +537,7 @@ export function CaseDetailView({ requestId }: { requestId: string }) {
           </div>
           <div className="space-y-2">
             {caseAliases.suggestions.map((sug) => (
-              <div key={sug.finding_label} className="p-3 border border-hairline rounded-sm bg-recessed/40">
+              <div key={sug.finding_label} className="p-3 border border-hairline rounded-sm bg-recessed">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="text-[12.5px]">
                     Unmapped label: <strong className="font-mono">{sug.finding_label}</strong> →{' '}
@@ -685,14 +656,7 @@ export function CaseDetailView({ requestId }: { requestId: string }) {
                         <VerdictBadge verdict={f.result} />
                       </td>
                       <td className="py-2.5 px-3.5 font-mono text-[12px]">
-                        <span
-                          className="px-1.5 py-0.5 rounded-xs font-semibold"
-                          style={
-                            isMatch
-                              ? { background: 'var(--pass-bg)', color: 'var(--pass-fg)' }
-                              : { background: 'var(--exc-bg)', color: 'var(--exc-fg)' }
-                          }
-                        >
+                        <span className={isMatch ? 'font-semibold text-ink' : 'font-semibold text-[var(--exc-fg)]'}>
                           {exp.normalised ?? '—'}
                         </span>
                         {showRaw && (
@@ -708,14 +672,7 @@ export function CaseDetailView({ requestId }: { requestId: string }) {
                         )}
                       </td>
                       <td className="py-2.5 px-3.5 font-mono text-[12px]">
-                        <span
-                          className="px-1.5 py-0.5 rounded-xs font-semibold"
-                          style={
-                            isMatch
-                              ? { background: 'var(--pass-bg)', color: 'var(--pass-fg)' }
-                              : { background: 'var(--exc-bg)', color: 'var(--exc-fg)' }
-                          }
-                        >
+                        <span className={isMatch ? 'font-semibold text-ink' : 'font-semibold text-[var(--exc-fg)]'}>
                           {act.normalised ?? '—'}
                         </span>
                         {showRaw && (

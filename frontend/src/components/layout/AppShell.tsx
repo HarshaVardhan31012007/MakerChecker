@@ -50,7 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-canvas text-ink">
+    <div className="min-h-screen flex flex-col md:flex-row bg-surface text-ink">
       <a
         href="#mainWorkspace"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-3 focus:z-50 focus:px-3 focus:py-1.5 focus:rounded-xs focus:bg-accent focus:text-white focus:font-semibold"
@@ -96,8 +96,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className={cn(
                       'flex items-center justify-between gap-2 h-8 px-2.5 rounded-sm text-[13px] whitespace-nowrap transition-colors',
                       active
-                        ? 'bg-surface text-ink font-semibold border border-hairline'
-                        : 'text-ink-secondary hover:bg-surface/60 hover:text-ink',
+                        ? 'bg-surface text-ink font-semibold shadow-[inset_0_0_0_1px_var(--border)]'
+                        : 'text-ink-secondary hover:bg-[var(--sidebar-hover)] hover:text-ink',
                     )}
                   >
                     <span className="flex items-center gap-2">
@@ -113,23 +113,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
 
-        <div className="hidden md:flex flex-col gap-2 pt-3 border-t border-hairline text-[11.5px]">
+        <div className="hidden md:flex flex-col gap-2 pt-3 border-t border-hairline text-[11.5px] text-ink-muted">
           <div className="flex items-center gap-2 px-1 text-ink-secondary">
             <span
-              className="w-2 h-2 rounded-full"
-              style={{ background: serviceAvailable ? 'var(--pass)' : 'var(--warn)' }}
+              className="w-1.5 h-1.5 rounded-full"
+              style={{ background: serviceAvailable ? 'var(--pass)' : 'var(--text-muted)' }}
             />
-            <span>
-              Mode: <strong>{serviceAvailable ? 'Live Ledger' : 'Synthetic Preview'}</strong>
-            </span>
+            <span>{serviceAvailable ? 'Backend Connected · Simulated' : 'Preview Mode · Simulated'}</span>
           </div>
-          <div
-            className="px-2 py-1 rounded-xs border text-[10.5px] font-semibold tracking-wider"
-            style={{ background: 'var(--warn-bg)', color: 'var(--warn-fg)', borderColor: 'var(--warn-bd)' }}
-          >
-            SIMULATED DATA &amp; ACCOUNTS
-          </div>
-          <div className="flex items-center justify-between px-1 text-ink-muted">
+          <div className="flex items-center justify-between px-1">
             <span>Command bar</span>
             <kbd className="px-1.5 py-0.5 font-mono text-[10.5px] border border-hairline-strong rounded-xs bg-surface">
               Ctrl K
@@ -140,26 +132,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Shell */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="no-print sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 min-h-[48px] px-4 md:px-7 py-2 bg-surface border-b border-hairline">
-          <div className="flex items-center flex-wrap gap-2">
+        <header className="no-print sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 min-h-[48px] px-4 md:px-8 py-2 bg-surface border-b border-hairline">
+          <div className="flex items-center flex-wrap gap-3 text-[12px] text-ink-secondary">
             {health?.status === 'ok' ? (
-              <Badge tone="pass">
-                <span className="w-1.5 h-1.5 rounded-full bg-current" /> System Ready
-              </Badge>
+              <Badge tone="pass">System Ready</Badge>
             ) : health?.status === 'baseline_pending' ? (
-              <Badge tone="warn">Baseline Ruleset Pending</Badge>
+              <Badge tone="neutral">Baseline Ruleset Pending</Badge>
             ) : health?.status === 'failed' ? (
               <Badge tone="exc">Startup Failed</Badge>
             ) : (
-              <Badge tone="warn">Preview Mode</Badge>
+              <Badge tone="neutral">Preview Mode</Badge>
             )}
-            <Badge tone="warn" title="All requests, change logs, accounts, and evidence are synthetic/simulated">
-              SIMULATED
-            </Badge>
             {activeRuleset && (
-              <Badge tone="neutral" className="font-mono">
+              <span className="font-mono text-[11.5px] text-ink-muted">
                 Ruleset {activeRuleset.slice(0, 12)}
-              </Badge>
+              </span>
             )}
           </div>
 
@@ -199,54 +186,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             {actor ? (
               <>
-                <Badge tone="info">
-                  {actor.user} ({actor.staff_id} · {actor.role})
-                </Badge>
+                <span className="text-[12px] text-ink-secondary px-1">
+                  {actor.user} <span className="text-ink-muted">({actor.role})</span>
+                </span>
                 <Button size="sm" onClick={() => void signOut()}>
                   Sign Out
                 </Button>
               </>
             ) : (
-              <>
-                <Badge tone="neutral">Not signed in</Badge>
-                <Button variant="primary" size="sm" onClick={() => setLoginOpen(true)}>
-                  Sign In
-                </Button>
-              </>
+              <Button variant="primary" size="sm" onClick={() => setLoginOpen(true)}>
+                Sign In
+              </Button>
             )}
           </div>
         </header>
 
-        <main id="mainWorkspace" role="main" className="w-full max-w-[1360px] mx-auto px-4 md:px-7 py-6 pb-14">
-          {/* Global Contextual Banner */}
+        <main id="mainWorkspace" role="main" className="w-full max-w-[1280px] mx-auto px-4 md:px-8 py-6 pb-14">
+          {/* Global Contextual Notice (flat hairline, no yellow/colored box) */}
           {appState && !serviceAvailable && (
-            <div
-              className="mb-4 px-3.5 py-2.5 border border-l-[3px] rounded-sm text-[12.5px]"
-              style={{
-                background: 'var(--warn-bg)',
-                color: 'var(--warn-fg)',
-                borderColor: 'var(--warn-bd)',
-                borderLeftColor: 'var(--warn)',
-              }}
-            >
-              <strong>Synthetic Preview Mode:</strong> Core/Data handoffs are pending. Displaying the 5 synthetic
-              scenarios; Maker submissions and Checker decisions are disabled.
+            <div className="mb-5 pb-3 border-b border-hairline text-[12.5px] text-ink-secondary">
+              <strong className="text-ink">Preview mode:</strong> Displaying the 5 synthetic scenarios. Maker submissions
+              and Checker decisions are disabled until core data handoffs are active.
             </div>
           )}
 
           {appState && serviceAvailable && !activeRuleset && (
-            <div
-              className="mb-4 px-3.5 py-2.5 border border-l-[3px] rounded-sm text-[12.5px] flex items-center justify-between gap-3 flex-wrap"
-              style={{
-                background: 'var(--warn-bg)',
-                color: 'var(--warn-fg)',
-                borderColor: 'var(--warn-bd)',
-                borderLeftColor: 'var(--warn)',
-              }}
-            >
+            <div className="mb-5 pb-3 border-b border-hairline text-[12.5px] text-ink-secondary flex items-center justify-between gap-3 flex-wrap">
               <span>
-                <strong>Baseline Ruleset Pending:</strong> Import and approve a baseline ruleset (requires 2 Admins)
-                before running live validations.
+                <strong className="text-ink">Baseline ruleset pending:</strong> Import and approve a baseline ruleset
+                (requires 2 Admins) before running live validations.
               </span>
               <Button size="sm" onClick={() => setActiveTab('rules')}>
                 Open Ruleset Lifecycle
@@ -255,18 +223,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
 
           {appState && serviceAvailable && activeRuleset && !actor && (
-            <div
-              className="mb-4 px-3.5 py-2.5 border border-l-[3px] rounded-sm text-[12.5px] flex items-center justify-between gap-3 flex-wrap"
-              style={{
-                background: 'var(--info-bg)',
-                color: 'var(--info-fg)',
-                borderColor: 'var(--info-bd)',
-                borderLeftColor: 'var(--primary)',
-              }}
-            >
+            <div className="mb-5 pb-3 border-b border-hairline text-[12.5px] text-ink-secondary flex items-center justify-between gap-3 flex-wrap">
               <span>
-                <strong>Sign in for live operations:</strong> Showing synthetic preview below. Sign in to run
-                validations, submit cases, record Checker decisions, or review rulesets.
+                <strong className="text-ink">Sign in required for live actions:</strong> Showing preview data. Sign in
+                to run validations, submit cases, or record Checker decisions.
               </span>
               <Button variant="primary" size="sm" onClick={() => setLoginOpen(true)}>
                 Sign In
@@ -364,18 +324,14 @@ export function SignInModal() {
           <h2 id="loginModalTitle" className="text-[16px] font-semibold tracking-tight">
             Sign in to Workbench
           </h2>
-          <Badge tone="warn">SIMULATED</Badge>
         </div>
         <p className="text-[12.5px] text-ink-muted mb-3.5">
-          Sessions authenticate against Core&apos;s SIMULATED roster (<code className="font-mono">users.yaml</code>)
-          using salted scrypt and <code className="font-mono">HttpOnly</code> cookies.
+          Sessions authenticate against the local roster (<code className="font-mono">users.yaml</code>) using salted
+          scrypt and <code className="font-mono">HttpOnly</code> cookies.
         </p>
 
         {appState && !appState.demo_password_configured && (
-          <div
-            className="mb-3 px-3 py-2 border rounded-sm text-[12px]"
-            style={{ background: 'var(--warn-bg)', color: 'var(--warn-fg)', borderColor: 'var(--warn-bd)' }}
-          >
+          <div className="mb-3 pb-2 border-b border-hairline text-[12px] text-ink-secondary">
             <code className="font-mono">DEMO_PASSWORD</code> is not set in the server environment. Sign-in is refused
             until configured.
           </div>
