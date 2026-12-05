@@ -52,7 +52,9 @@ class _Context:
     def __init__(self, ruleset: Ruleset, inputs: Inputs) -> None:
         self.ruleset = ruleset
         self.fields = {f.name: f for f in ruleset.fields}
-        self.alias = {_name(a): f.name for f in ruleset.fields for a in f.aliases}
+        self.alias = {blocks.name_key(a): f.name for f in ruleset.fields for a in f.aliases}
+        self.source_alias = {(source, blocks.name_key(alias)): f.name for f in ruleset.fields
+                             for source, aliases in f.source_aliases for alias in aliases}
         self.tables = {t.name: t for t in ruleset.code_tables}
         self.messages = dict(ruleset.messages)
         self.ruleset_hash = fingerprint(ruleset.document)
@@ -68,8 +70,9 @@ class _Context:
             for doc in inputs.documents:
                 self.documents.setdefault(doc.document_ref, set()).add(doc.sha256.lower())
 
-    def resolve(self, name: str) -> str | None:
-        return self.alias.get(_name(name))
+    def resolve(self, name: str, source: str) -> str | None:
+        key = blocks.name_key(name)
+        return self.source_alias.get((source, key), self.alias.get(key))
 
     def line(self, row: RequestRow) -> str:
         return f"{self.line_col} {row.line_id}"
@@ -125,7 +128,8 @@ def _case(rid: str, rows: list[RequestRow], events: list[ChangeEvent], evidence:
     requested: dict[str, list[RequestRow]] = {}
     unknown_rows: list[RequestRow] = []
     for row in sorted(rows, key=_row_order):
-        by_code, by_label = ctx.resolve(row.field_code), ctx.resolve(row.field_label)
+        by_code = ctx.resolve(row.field_code, "request")
+        by_label = ctx.resolve(row.field_label, "request")
         if by_code is None and by_label is None:
             unknown_rows.append(row)
         elif by_code != by_label:
@@ -136,7 +140,7 @@ def _case(rid: str, rows: list[RequestRow], events: list[ChangeEvent], evidence:
     happened: dict[str, list[ChangeEvent]] = {}
     unknown_events: list[ChangeEvent] = []
     for event in paired:
-        name = ctx.resolve(event.field)
+        name = ctx.resolve(event.field, "change_log")
         if name is None:
             unknown_events.append(event)
         else:
@@ -379,11 +383,6 @@ def _docs(ctx: _Context, refs: Iterable[str]) -> list[tuple[DocumentFile | Any, 
     if ctx.documents is None:
         return []
     return [(DocumentFile(ref, ""), ctx.documents[ref]) for ref in sorted(set(refs)) if ref in ctx.documents]
-
-
-def _name(name: str) -> str:
-    """Field names compare exactly, after removing invisible characters and outer spaces."""
-    return blocks.name_key(name)
 
 
 def _ident(value: str) -> str:

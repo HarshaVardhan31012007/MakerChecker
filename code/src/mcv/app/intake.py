@@ -2,8 +2,12 @@
 
 from base64 import b64decode, b64encode
 from collections.abc import Mapping
+from dataclasses import replace
+from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
+
+from mcv.core.model import DocumentFile, Inputs
 
 
 MAX_SNAPSHOT_BYTES = 20 * 1024 * 1024
@@ -61,4 +65,10 @@ def read_snapshot(snapshot, sources, load_inputs, load_header=None):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b64decode(encoded, validate=True))
         headers = load_header(root, sources) if load_header else []
-        return load_inputs(root, sources), list(headers)
+        inputs = load_inputs(root, sources)
+        if isinstance(inputs, Inputs):
+            references = sorted({row.document_ref.strip() for row in inputs.evidence} & snapshot.keys())
+            documents = tuple(DocumentFile(ref, sha256(root.joinpath(*snapshot_path(ref).parts).read_bytes()).hexdigest())
+                              for ref in references)
+            inputs = replace(inputs, documents=documents)
+        return inputs, list(headers)

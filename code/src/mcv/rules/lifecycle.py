@@ -30,7 +30,11 @@ def diff_results(before, after):
     changes = []
     for request_id in sorted(previous.keys() | proposed.keys()):
         left, right = previous.get(request_id), proposed.get(request_id)
-        if left == right:
+        # A new ruleset fingerprint is expected on every result. Show changes to the review itself.
+        version_fields = {"ruleset_hash", "ruleset_version"}
+        left_review = {key: value for key, value in left.items() if key not in version_fields} if left else None
+        right_review = {key: value for key, value in right.items() if key not in version_fields} if right else None
+        if left_review == right_review:
             continue
         before_fields, after_fields = fields_by_key(left or {}), fields_by_key(right or {})
         fields = [{"field": field, "before": before_fields.get(field, []), "after": after_fields.get(field, [])}
