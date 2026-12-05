@@ -109,3 +109,12 @@ def propose_alias_change(rules, *, label, source, field):
             raise ValueError("A source is required for proposing an alias in this ruleset")
         rule.setdefault("aliases", []).append(suggestion["label"])
     return candidate, suggestion
+
+
+from mcv.suggest.proposals import (  # noqa: E402, F401
+    RuleProposalDraft,
+    draft_code_table_proposals,
+    draft_column_mapping_proposal,
+    draft_proposals_from_results,
+    draft_zero_pad_proposals,
+)
