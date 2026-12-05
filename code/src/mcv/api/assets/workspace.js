@@ -217,7 +217,7 @@ async function openCase(id){
     panel("Field comparison",table(columns,fields.map(f=>[meta(f.field),tag(f.result),side(f.expected),side(f.actual),esc((f.checks_run??[]).join(", "))])))+
     panel("Findings & evidence",findings(r.case_findings)+fields.map(f=>`<details class="detail" ${f.result==="EXCEPTION"?"open":""}><summary>${esc(f.field)} · ${esc(f.result)}</summary>
     ${findings(f.findings)||'<p>No field exceptions.</p>'}${table(["Evidence reference","Integrity","SHA-256","Source"],(f.evidence??[]).map(e=>[esc(e.document_ref),tag(e.status),meta(e.document_sha256),esc(e.source)]),"No register entries to display.")}
-    <p class="mini">${esc((f.labels??[]).join(" · "))}</p>${info?details("Full field trace",f):""}</details>`).join("")+
+    ${info?details("Full field trace",f):""}</details>`).join("")+
     (info?'<h3>Maker attachments</h3><div id="docs">Loading documents…</div>':""))+
     panel("Review decision",table(["Staff","Decision","Note","Recorded"],(c.decisions??[]).map(d=>[meta(d.actor),tag(d.choice),esc(d.note),esc(date(d.at))]),"No decisions recorded on this run.")+
     (c.can_decide?`<form id="decision"><label>Decision note<textarea name="note" maxlength="2000" placeholder="Explain your review. A reason is required to approve an exception."></textarea></label>
