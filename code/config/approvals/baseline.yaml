@@ -1,0 +1,9 @@
+# Approval record for the baseline ruleset (AGENTS.md 8.5 "First start", 12.3 step 2).
+# Two team members reviewed code/config/ruleset.yaml and approved it at exactly this hash. Merging
+# this file through a PR approved by both lanes is that approval. On an empty data folder the app
+# imports the baseline with this record, and ONLY if ruleset.yaml still has this hash. Any later
+# edit to ruleset.yaml enters through the normal proposal and Rule Replay flow.
+ruleset_hash: sha256:2ebea025e096afae8b14beb608f49ae2f27bf2764dcd0070cd2057919b1cecb5
+approvers:
+  - team:core
+  - team:features
