@@ -105,8 +105,6 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .account button{color:var(--ink-soft);border-color:var(--rule);font-size:.8rem;padding:4px 10px;margin-top:8px}
 .account button:hover{border-color:var(--ink);color:var(--ink);background:transparent}
 .bar{min-height:54px;padding:0 clamp(20px,4vw,56px);font-size:.82rem;color:var(--muted);border-bottom:1px solid var(--rule);background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(8px);position:sticky;top:0;z-index:2}
-.environment{font:500 .7rem var(--mono);letter-spacing:.06em;color:var(--amber);gap:8px}
-.environment i{background:var(--amber);border-radius:50%;width:7px;height:7px;box-shadow:0 0 0 3px var(--amber-wash)}
 .content{max-width:1180px;padding:clamp(28px,4vw,52px) clamp(20px,4vw,56px) 80px;margin:0}
 .page-heading{align-items:flex-end;margin-bottom:34px;padding-bottom:20px;border-bottom:1px solid var(--rule)}
 .page-heading h1{font:450 clamp(2.3rem,3.4vw,3.4rem)/1.04 var(--serif);letter-spacing:-.03em;margin-bottom:10px}
