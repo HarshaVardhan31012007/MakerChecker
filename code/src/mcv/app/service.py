@@ -280,6 +280,19 @@ class Service:
                 return
             self._run(ledger, "system", snapshot=snapshot)
 
+    def session_event(self, action, actor=None):
+        if action not in {"sign_in", "sign_out", "sign_in_failed"}:
+            raise ValueError("Unknown session event")
+        with self.store.transaction(write=True) as ledger:
+            ledger.append(action, staff_id(actor) if actor else "anonymous", {})
+
+    def audit_activity(self, actor):
+        with self.store.transaction() as ledger:
+            all_staff = attr(actor, "role") == "admin"
+            identity = self._actor(ledger, actor, "read_audit_log" if all_staff else "read_own_audit_log")
+            return [{"seq": r["seq"], "at": r["at"], "actor": r["actor"], "action": r["action"]}
+                    for r in reversed(ledger.entries) if all_staff or r["actor"] == identity][:100]
+
     def _submit(self, ledger, identity, request_id, submission_id):
         if not isinstance(submission_id, str) or not submission_id.strip() or len(submission_id) > 128:
             raise IntakeRefused("invalid_submission_id", "A nonblank submission ID of up to 128 characters is required")

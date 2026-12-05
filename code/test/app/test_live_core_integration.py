@@ -255,6 +255,12 @@ def test_combined_workbench_bootstrap_and_live_actions(live_environment, monkeyp
         assert post(f"{proposal_path}/approve")["status"] == "published"
         assert run() == expected
         assert client.get("/api/verify").json()["ok"]
+        assert {r["action"] for r in client.get("/api/audit").json()["events"]} >= {"sign_in", "result_opened", "decision"}
+
+    # Restart the real app against the same SQLite file and keys.
+    with TestClient(create_app()) as restarted:
+        assert restarted.get("/health").json()["ready"]
+        assert restarted.get("/api/audit").status_code == 401
 
 
 def test_schema_refuses_collisions_in_the_same_source():

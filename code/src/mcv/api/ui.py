@@ -1048,6 +1048,7 @@ def render_workbench_html() -> str:
             </div>
             <p class="muted" style="margin-top:0;">Validates every HMAC-SHA256 seal across the append-only SQLite audit ledger.</p>
             <div id="verifyResult" class="muted">Click <strong>Verify Ledger</strong> while signed in to verify cryptographic integrity.</div>
+            <div id="auditActivity"></div>
           </div>
 
           <div class="card">
@@ -1309,6 +1310,9 @@ def render_workbench_html() -> str:
       $('revertRuleBtn').classList.toggle('hidden', !(isLive && isAdmin && hasRuleset));
       $('proposeCardTitle').textContent = hasRuleset ? 'Propose Ruleset Change' : 'Import Baseline Ruleset (Admin Only)';
 
+      $('issueTokenBtn').closest('.card').classList.toggle('hidden', !(isLive && isAdmin));
+      $('verifyBtn').disabled = !isLive;
+      $('proposeInboxBtn').disabled = $('submitRuleBtn').disabled = !(isLive && (hasRuleset || isAdmin));
       const gb = $('globalBanner');
       if (health.status === 'failed') {
         gb.textContent = 'Integrity or storage check failed. Live operations are unavailable.';
@@ -2240,6 +2244,14 @@ def render_workbench_html() -> str:
       if (item) item.run();
     };
 
+    function reportTable(headings, rows, empty) {
+      if (!rows.length) return '<p class="muted">' + esc(empty) + '</p>';
+      return '<div class="table-wrap"><table><thead><tr>' +
+        headings.map(h => '<th scope="col">' + esc(h) + '</th>').join('') +
+        '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(cell => '<td>' + cell + '</td>').join('') +
+        '</tr>').join('') + '</tbody></table></div>';
+    }
+
     // Event bindings
     document.querySelectorAll('.nav-btn').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -2269,8 +2281,7 @@ def render_workbench_html() -> str:
     $('authBtn').addEventListener('click', async () => {
       if (state.app?.actor) {
         await api('/api/auth/logout', { method: 'POST' });
-        toast('Signed out');
-        await refreshAll();
+        window.location.reload();
       } else {
         openLogin();
       }
@@ -2433,6 +2444,9 @@ def render_workbench_html() -> str:
       await withBusy(e.currentTarget, 'Verifying…', async () => {
         try {
           const res = await api('/api/verify');
+          const activity = await api('/api/audit');
+          $('auditActivity').innerHTML = '<h2>Recent activity</h2>' + reportTable(['When', 'Staff', 'Event'],
+            activity.events.map(e => [esc(new Date(e.at).toLocaleString()), esc(e.actor), esc(e.action)]), 'No activity yet.');
           const count = res.entries ?? res.count ?? 'verified';
           const head = res.head || '';
           $('verifyResult').innerHTML = `

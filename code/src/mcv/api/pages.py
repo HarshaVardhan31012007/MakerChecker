@@ -23,14 +23,13 @@ from mcv.store import IntegrityError
 
 SESSION_COOKIE = "mcv_session"
 SESSION_TTL_SECONDS = 8 * 3600
-_FALLBACK_SESSION_KEY = os.urandom(32)
 
 
 def _session_key() -> bytes:
     try:
         return get_key("session")
-    except (KeyRefused, OSError, AttributeError):
-        return _FALLBACK_SESSION_KEY
+    except (KeyRefused, OSError, AttributeError) as error:
+        raise HTTPException(503, "Session key unavailable. Check SESSION_SECRET or the key directory.") from error
 
 
 def _b64_encode(data: bytes) -> str:
@@ -63,7 +62,7 @@ def parse_session_token(token: str) -> dict | None:
         return None
     body, sig = token.split(".", 1)
     expected = _b64_encode(hmac.new(_session_key(), body.encode("ascii"), hashlib.sha256).digest())
-    if not hmac.compare_digest(sig, expected):
+    if not sig.isascii() or not hmac.compare_digest(sig, expected):
         return None
     try:
         data = json.loads(_b64_decode(body).decode("utf-8"))
@@ -218,18 +217,24 @@ def get_state(request: Request):
 
 
 @router.post("/api/auth/login")
-def login(body: LoginBody, response: Response):
+def login(body: LoginBody, request: Request, response: Response):
+    service = request.app.state.service
     try:
         actor = sign_in(body.username.strip(), body.password)
     except AuthzRefused as error:
+        if service:
+            service.session_event("sign_in_failed")
         raise HTTPException(status_code=401, detail="Sign-in failed. Check username, password, and DEMO_PASSWORD.") from error
     except Exception as error:
         _raise_mapped(error)
     token = create_session_token(actor)
+    if service:
+        service.session_event("sign_in", actor)
     response.set_cookie(
         key=SESSION_COOKIE,
         value=token,
         httponly=True,
+        secure=request.url.scheme == "https",
         samesite="strict",
         path="/",
         max_age=SESSION_TTL_SECONDS,
@@ -238,8 +243,11 @@ def login(body: LoginBody, response: Response):
 
 
 @router.post("/api/auth/logout")
-def logout(response: Response):
-    response.delete_cookie(key=SESSION_COOKIE, path="/", httponly=True, samesite="strict")
+def logout(request: Request, response: Response):
+    actor = resolve_actor(request)
+    if actor and request.app.state.service:
+        request.app.state.service.session_event("sign_out", actor)
+    response.delete_cookie(key=SESSION_COOKIE, path="/", httponly=True, secure=request.url.scheme == "https", samesite="strict")
     return {"ok": True}
 
 
@@ -347,6 +355,15 @@ def get_inbox_ruleset(request: Request):
         path = CONFIG / "ruleset.yaml"
         text = path.read_bytes()[: 1024 * 1024 + 1].decode("utf-8-sig")
         return {"text": text, "kind": "yaml", "source": "code/config/ruleset.yaml"}
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/audit")
+def audit_activity(request: Request):
+    actor = require_actor(request)
+    try:
+        return {"events": require_service(request).audit_activity(actor)}
     except Exception as error:
         _raise_mapped(error)
 
