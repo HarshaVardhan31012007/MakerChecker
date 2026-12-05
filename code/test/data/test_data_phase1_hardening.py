@@ -161,6 +161,17 @@ def test_csv_tsv_delimiter_mismatch_rejected(tmp_path: Path) -> None:
     assert tsv_exc.value.reason == "delimiter_mismatch"
 
 
+@pytest.mark.parametrize(("extension", "header"), [("tsv", "Name, formal"), ("csv", "Name\tformal")])
+def test_quoted_single_column_header_keeps_literal_delimiter(tmp_path: Path, extension: str, header: str) -> None:
+    source = tmp_path / f"quoted.{extension}"
+    source.write_text(f'"{header}"\nSample\n', encoding="utf-8")
+
+    table = read_delimited(source)
+
+    assert table.headers == (header,)
+    assert table.rows == ({header: "Sample"},)
+
+
 @pytest.mark.parametrize(
     ("filename", "reader"),
     [
