@@ -8,4 +8,4 @@ Commit this link well before 06:00. Anything not pushed by then, including
 this link, is not evaluated.
 -->
 
-Demo video: https://youtu.be/cF5JTh6AwOs
+Demo video: https://youtu.be/oSBuC60fmm4
