@@ -50,6 +50,8 @@ def brand():
 def shell(title, body, role="", page="", staff=""):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} · Counterpart</title>
+<link rel="preload" href="/assets/plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/workspace.css"><script src="/assets/batch.js" defer></script><script src="/assets/workspace.js" defer></script></head>
 <body data-role="{role}" data-page="{page}" data-staff="{escape(staff, quote=True)}">
 <a class="skip" href="#mainWorkspace">Skip to content</a>{body}
