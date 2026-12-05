@@ -1347,7 +1347,7 @@ def render_workbench_html() -> str:
       $('demoChips').innerHTML = (demo_users || [])
         .filter(u => primaryDemoUsers.has(u.username))
         .map(u =>
-          `<button type="button" class="demo-chip" onclick="pickDemoUser('${esc(u.username)}')">${esc(u.username)} <span class="muted">(${esc(u.role)})</span></button>`
+          `<button type="button" class="demo-chip" data-arg0="${esc(u.username)}" onclick="pickDemoUser(this.dataset.arg0)">${esc(u.username)} <span class="muted">(${esc(u.role)})</span></button>`
         ).join('');
     }
 
@@ -1437,7 +1437,7 @@ def render_workbench_html() -> str:
         if (ch) {
           const reasonTags = (ch.findings_by_reason || []).slice(0, 4).map(g => `<span class="badge badge-exc">${esc(g.reason)} (${g.finding_count})</span>`).join(' ');
           const eligibleLinks = (ch.queue || []).slice(0, 5).map(q =>
-            `<button type="button" class="demo-chip mono" onclick="openCase('${esc(q.request_id)}')">${esc(q.request_id)} · ${q.approvals_remaining} left (${q.validation_age_hours}h)</button>`
+            `<button type="button" class="demo-chip mono" data-value0="${esc(q.request_id)}" onclick="openCase(this.dataset.value0)">${esc(q.request_id)} · ${q.approvals_remaining} left (${q.validation_age_hours}h)</button>`
           ).join('');
           blocks.push(`
             <div class="card" style="margin-bottom:0;">
@@ -1596,9 +1596,9 @@ def render_workbench_html() -> str:
         const dots = Array.from({ length: reqC }, (_, i) => `<span class="adot ${i < appC ? 'filled' : ''}"></span>`).join('');
         const scenarioBadges = classifyScenario(r).map(t => `<span class="chip">${esc(t)}</span>`).join(' ');
         const quickSub = canQuickSubmit && c.status === 'Pending'
-          ? `<button class="btn btn-sm btn-primary" onclick="event.stopPropagation();quickSubmit('${esc(c.request_id)}', this)">Submit</button>`
+          ? `<button class="btn btn-sm btn-primary" data-arg0="${esc(c.request_id)}" onclick="event.stopPropagation();quickSubmit(this.dataset.arg0, this)">Submit</button>`
           : '';
-        return `<tr class="row-click" onclick="openCase('${esc(c.request_id)}')">
+        return `<tr class="row-click" data-arg0="${esc(c.request_id)}" onclick="openCase(this.dataset.arg0)">
           <td class="mono"><strong>${esc(c.request_id)}</strong></td>
           <td class="mono">${esc(c.customer_id_masked || '••••')}</td>
           <td><div class="pipeline">${scenarioBadges}</div></td>
@@ -1616,7 +1616,7 @@ def render_workbench_html() -> str:
           <td>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               ${quickSub}
-              <button class="btn btn-sm" onclick="event.stopPropagation();openCase('${esc(c.request_id)}')">Inspect</button>
+              <button class="btn btn-sm" data-value0="${esc(c.request_id)}" onclick="event.stopPropagation();openCase(this.dataset.value0)">Inspect</button>
             </div>
           </td>
         </tr>`;
@@ -1812,7 +1812,7 @@ def render_workbench_html() -> str:
             <span class="badge badge-warn">SIMULATED</span>
             <span>${esc(e.document_ref)}</span>
             <span class="badge badge-neutral">${esc(e.status || 'checked')}</span>
-            ${e.document_sha256 ? `<button class="copy-btn" onclick="copyText('${esc(e.document_sha256)}','SHA-256 copied')">SHA-256</button>` : ''}
+            ${e.document_sha256 ? `<button class="copy-btn" data-value0="${esc(e.document_sha256)}" onclick="copyText(this.dataset.value0,'SHA-256 copied')">SHA-256</button>` : ''}
           </div>`).join('');
         return `<tr>
           <td>
@@ -1857,8 +1857,8 @@ def render_workbench_html() -> str:
             <button class="btn btn-sm" ${hasNext ? '' : 'disabled'} onclick="stepCase(1)">Next ›</button>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            ${c.result_hash ? `<button class="btn btn-sm" onclick="copyText('${esc(c.result_hash)}','Result hash copied')">Copy Result Hash</button>` : ''}
-            ${canLive && c.run_id ? `<button class="btn btn-sm" onclick="replayRun('${esc(c.run_id)}', this)">Verify Replay</button>` : ''}
+            ${c.result_hash ? `<button class="btn btn-sm" data-arg0="${esc(c.result_hash)}" onclick="copyText(this.dataset.arg0,'Result hash copied')">Copy Result Hash</button>` : ''}
+            ${canLive && c.run_id ? `<button class="btn btn-sm" data-arg0="${esc(c.run_id)}" onclick="replayRun(this.dataset.arg0, this)">Verify Replay</button>` : ''}
           </div>
         </div>
 
@@ -1922,8 +1922,8 @@ def render_workbench_html() -> str:
                 </div>
               </div>
               <div style="display:flex;gap:8px;margin-top:10px;">
-                <button id="approveCaseBtn" class="btn btn-success" onclick="decideCase('${esc(c.request_id)}','${esc(c.run_id)}','${esc(c.result_hash)}','Approve', this)">Approve</button>
-                <button class="btn btn-danger" onclick="decideCase('${esc(c.request_id)}','${esc(c.run_id)}','${esc(c.result_hash)}','Investigate', this)">Investigate</button>
+                <button id="approveCaseBtn" class="btn btn-success" data-value0="${esc(c.request_id)}" data-value1="${esc(c.run_id)}" data-value2="${esc(c.result_hash)}" onclick="decideCase(this.dataset.value0,this.dataset.value1,this.dataset.value2,'Approve', this)">Approve</button>
+                <button class="btn btn-danger" data-value0="${esc(c.request_id)}" data-value1="${esc(c.run_id)}" data-value2="${esc(c.result_hash)}" onclick="decideCase(this.dataset.value0,this.dataset.value1,this.dataset.value2,'Investigate', this)">Investigate</button>
               </div>
             ` : `<p class="muted" style="margin-top:0;">Decisions are available to an independent Operator when case status is <strong>Pending</strong> and the case has been submitted.</p>`}
           </div>
@@ -2054,12 +2054,12 @@ def render_workbench_html() -> str:
         $('navRulesCount').textContent = state.proposals.length;
         $('navRulesCount').classList.remove('hidden');
         $('proposalsTbody').innerHTML = state.proposals.length
-          ? state.proposals.slice().reverse().map(p => `<tr class="row-click" onclick="inspectProposal('${esc(p.proposal_id)}')">
+          ? state.proposals.slice().reverse().map(p => `<tr class="row-click" data-value0="${esc(p.proposal_id)}" onclick="inspectProposal(this.dataset.value0)">
               <td class="mono"><strong>${esc(p.proposal_id.slice(0, 10))}</strong></td>
               <td class="mono">${esc(p.author)}</td>
               <td>${p.baseline ? '<span class="badge badge-info">Baseline</span>' : '<span class="badge badge-neutral">Update</span>'}</td>
               <td>${statusBadge(p.status)}</td>
-              <td><button class="btn btn-sm" onclick="event.stopPropagation();inspectProposal('${esc(p.proposal_id)}')">Replay &amp; Review</button></td>
+              <td><button class="btn btn-sm" data-arg0="${esc(p.proposal_id)}" onclick="event.stopPropagation();inspectProposal(this.dataset.arg0)">Replay &amp; Review</button></td>
             </tr>`).join('')
           : '<tr><td colspan="5" class="muted" style="text-align:center;padding:20px;">No ruleset proposals yet.</td></tr>';
       } catch (e) { showError(e.message); }
@@ -2107,7 +2107,7 @@ def render_workbench_html() -> str:
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
               <button class="btn btn-success" ${canSign ? '': 'disabled'} data-arg0="${esc(p.proposal_id)}" onclick="approveProposal(this.dataset.arg0, this)">Approve Proposal</button>
               <input id="rejectReason" class="input" style="max-width:320px;" placeholder="Rejection reason…" />
-              <button class="btn btn-danger" onclick="rejectProposal('${esc(p.proposal_id)}', this)">Reject Proposal</button>
+              <button class="btn btn-danger" data-arg0="${esc(p.proposal_id)}" onclick="rejectProposal(this.dataset.arg0, this)">Reject Proposal</button>
             </div>` : ''}
         `;
         card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -2164,7 +2164,7 @@ def render_workbench_html() -> str:
               ${(c.shared_words || []).length ? `<div class="pipeline" style="margin-top:6px;"><span class="muted" style="font-size:11px;">Shared:</span>${c.shared_words.map(w => `<span class="chip">${esc(w)}</span>`).join('')}</div>` : ''}
             </div>`).join('');
           const proposeBtn = (res.can_propose && res.recommended_field && res.base_hash)
-            ? `<button class="btn btn-primary btn-sm" onclick="proposeAlias('${esc(res.label)}','${esc(res.recommended_field)}','${esc(res.base_hash)}','${esc(res.source || '')}', this)">Propose Alias to Rule Replay →</button>`
+            ? `<button class="btn btn-primary btn-sm" data-value0="${esc(res.label)}" data-value1="${esc(res.recommended_field)}" data-value2="${esc(res.base_hash)}" data-value3="${esc(res.source || '')}" onclick="proposeAlias(this.dataset.value0,this.dataset.value1,this.dataset.value2,this.dataset.value3, this)">Propose Alias to Rule Replay →</button>`
             : '';
           $('aliasResultCard').innerHTML = `
             <div class="card-title">
@@ -2201,7 +2201,7 @@ def render_workbench_html() -> str:
         state.sessionTokens.map(t => `
           <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;">
             <span class="mono">${esc(t.token_id.slice(0, 14))} · ${t.revoked ? '<span class="badge badge-exc">Revoked</span>' : '<span class="badge badge-pass">Active</span>'}</span>
-            ${t.revoked ? '' : `<button class="btn btn-danger btn-sm" onclick="revokeById('${esc(t.token_id)}', this)">Revoke</button>`}
+            ${t.revoked ? '' : `<button class="btn btn-danger btn-sm" data-value0="${esc(t.token_id)}" onclick="revokeById(this.dataset.value0, this)">Revoke</button>`}
           </div>`).join('');
     }
 
@@ -2561,7 +2561,7 @@ def render_workbench_html() -> str:
           $('verifyResult').innerHTML = `
             <div class="banner banner-pass" style="margin-bottom:10px;">
               <strong>HMAC Audit Chain Verified</strong>
-              ${head ? `<button class="copy-btn" onclick="copyText('${esc(head)}','Chain head copied')">Copy Head</button>` : ''}
+              ${head ? `<button class="copy-btn" data-value0="${esc(head)}" onclick="copyText(this.dataset.value0,'Chain head copied')">Copy Head</button>` : ''}
             </div>
             <div class="chain-viz">
               <div class="chain-block"><div class="muted" style="font-size:10px;">GENESIS</div><div class="mono"><strong>SEAL #0</strong></div></div>
@@ -2595,7 +2595,7 @@ def render_workbench_html() -> str:
             <div class="banner banner-pass" style="display:block;">
               <div style="display:flex;justify-content:space-between;align-items:center;">
                 <strong>Token Issued (shown once)</strong>
-                <button class="btn btn-sm" onclick="copyText('${esc(res.token)}','Token copied')">Copy Token</button>
+                <button class="btn btn-sm" data-arg0="${esc(res.token)}" onclick="copyText(this.dataset.arg0,'Token copied')">Copy Token</button>
               </div>
               <div class="mono" style="word-break:break-all;margin:6px 0;">${esc(res.token)}</div>
               <div class="muted mono">ID: ${esc(res.token_id)} · Expires: ${esc(res.expires)}</div>
