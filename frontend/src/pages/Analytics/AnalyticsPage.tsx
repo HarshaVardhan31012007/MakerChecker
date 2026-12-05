@@ -127,7 +127,7 @@ export function AnalyticsPage() {
                       <tr
                         key={`${sub.submission_id}-${sub.submitted_at}`}
                         onClick={() => openCaseFromAnalytics(sub.request_id)}
-                        className="border-b last:border-b-0 border-hairline hover:bg-recessed/40 cursor-pointer"
+                        className="border-b last:border-b-0 border-hairline hover:bg-[var(--surface-hover)] cursor-pointer"
                       >
                         <td className="py-2.5 px-3.5 font-mono font-semibold">{sub.request_id}</td>
                         <td className="py-2.5 px-3.5 font-mono text-ink-secondary">{sub.submission_id}</td>

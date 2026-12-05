@@ -190,7 +190,7 @@ export function AliasesPage() {
             ) : (
               <div className="space-y-2.5">
                 {result.candidates.map((cand) => (
-                  <div key={cand.field} className="p-3 border border-hairline rounded-sm bg-recessed/40">
+                  <div key={cand.field} className="p-3 border border-hairline rounded-sm bg-recessed">
                     <div className="flex items-center justify-between text-[13px]">
                       <span>
                         <strong className="font-mono">{cand.field}</strong>{' '}

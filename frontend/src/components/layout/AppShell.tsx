@@ -96,8 +96,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className={cn(
                       'flex items-center justify-between gap-2 h-8 px-2.5 rounded-sm text-[13px] whitespace-nowrap transition-colors',
                       active
-                        ? 'bg-surface text-ink font-semibold border border-hairline'
-                        : 'text-ink-secondary hover:bg-surface/60 hover:text-ink',
+                        ? 'bg-surface text-ink font-semibold shadow-[inset_0_0_0_1px_var(--border)]'
+                        : 'text-ink-secondary hover:bg-[var(--sidebar-hover)] hover:text-ink',
                     )}
                   >
                     <span className="flex items-center gap-2">

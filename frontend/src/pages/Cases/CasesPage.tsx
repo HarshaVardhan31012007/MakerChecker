@@ -230,7 +230,7 @@ export function CasesPage() {
                 className={cn(
                   'relative p-3.5 text-left transition-colors border-b lg:border-b-0 border-hairline',
                   i < kpiCells.length - 1 && 'border-r',
-                  active ? 'bg-accent-soft' : 'hover:bg-recessed/50',
+                  active ? 'bg-accent-soft' : 'hover:bg-[var(--surface-hover)]',
                 )}
               >
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
@@ -362,7 +362,7 @@ export function CasesPage() {
 
       {/* Integrated Data Grid Sheet */}
       <div className="bg-surface border border-hairline rounded overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-recessed/60 border-b border-hairline">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-recessed border-b border-hairline">
           <div className="relative flex-1 min-w-[200px] max-w-xs">
             <Search className="w-3.5 h-3.5 text-ink-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -481,7 +481,7 @@ export function CasesPage() {
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') setSelectedCaseId(c.request_id);
                       }}
-                      className="border-b last:border-b-0 border-hairline hover:bg-recessed/40 cursor-pointer transition-colors"
+                      className="border-b last:border-b-0 border-hairline hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
                     >
                       <td className="py-2.5 px-3.5 font-mono font-semibold text-ink">{c.request_id}</td>
                       <td className="py-2.5 px-3.5 font-mono text-ink-secondary">

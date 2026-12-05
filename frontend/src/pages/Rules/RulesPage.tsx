@@ -327,7 +327,7 @@ export function RulesPage() {
                     <tr
                       key={p.proposal_id}
                       onClick={() => void inspectProposal(p.proposal_id)}
-                      className="border-b last:border-b-0 border-hairline hover:bg-recessed/40 cursor-pointer"
+                      className="border-b last:border-b-0 border-hairline hover:bg-[var(--surface-hover)] cursor-pointer"
                     >
                       <td className="py-2 px-3 font-mono font-semibold">{p.proposal_id.slice(0, 8)}</td>
                       <td className="py-2 px-3 font-mono text-ink-secondary">{p.author}</td>

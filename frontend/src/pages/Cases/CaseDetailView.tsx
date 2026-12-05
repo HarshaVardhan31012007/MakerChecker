@@ -566,7 +566,7 @@ export function CaseDetailView({ requestId }: { requestId: string }) {
           </div>
           <div className="space-y-2">
             {caseAliases.suggestions.map((sug) => (
-              <div key={sug.finding_label} className="p-3 border border-hairline rounded-sm bg-recessed/40">
+              <div key={sug.finding_label} className="p-3 border border-hairline rounded-sm bg-recessed">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="text-[12.5px]">
                     Unmapped label: <strong className="font-mono">{sug.finding_label}</strong> →{' '}
