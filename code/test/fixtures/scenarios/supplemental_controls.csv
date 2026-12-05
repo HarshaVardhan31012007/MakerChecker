@@ -1,0 +1,19 @@
+control_id,request_id,scenario_key,stage,control_type,status,detail,synthetic_flag
+CTL-4001,REQ-2005,unknown-field-ambiguous-ml,3_ADMIN_ML_ALIAS,ML_ALIAS_SUGGESTION,AMBIGUOUS_CANDIDATES,Sett_Rtg_Code -> settlement_routing (0.54) vs settlement_account (0.51); Admin manual map required,Y
+CTL-4002,REQ-2010,input-rejected-source-unreadable,2_CHECKER_VALIDATE,SOURCE_READINESS_CHECK,SOURCE_UNREADABLE,Audit feed header-only / unreadable; never guessed as NOT_IMPLEMENTED,Y
+CTL-4003,REQ-2019,segregation-of-duties-violation,2_CHECKER_VALIDATE,SEGREGATION_OF_DUTIES,VIOLATION,requestor_id == approver_id (NAC219); application layer blocks self-approval,Y
+CTL-4004,REQ-2020,secondary-approval-two-checkers-required,2_CHECKER_VALIDATE,SECONDARY_APPROVAL_MEMO,MISSING,secondary_approval_required=1 raises min_checkers to 2 (I5) and requires secondary memo,Y
+CTL-4005,REQ-2021,callback-and-signatory-failed,2_CHECKER_VALIDATE,CALLBACK_VERIFICATION_LOG,FAILED,Customer did not confirm routing change on registered KYC phone,Y
+CTL-4006,REQ-2021,callback-and-signatory-failed,2_CHECKER_VALIDATE,AUTHORIZED_SIGNATORY_LIST,REVOKED,Signer SIG-4410 authority revoked 2026-01-20,Y
+CTL-4007,REQ-2022,ach-hold-lift-clearance-missing,2_CHECKER_VALIDATE,ACH_RISK_CLEARANCE,MISSING,No fraud/compliance clearance on file to lift ACH_HOLD (Y->N),Y
+CTL-4008,REQ-2023,email-unverified-domain,2_CHECKER_VALIDATE,EMAIL_DOMAIN_CHECK,DOMAIN_MISMATCH,Email sent from unverified free webmail instead of KYC corporate domain,Y
+CTL-4009,REQ-2024,multi-format-high-risk-pass,2_CHECKER_VALIDATE,CALLBACK_VERIFICATION_LOG,VERIFIED,KYC phone confirmed 121000248,Y
+CTL-4010,REQ-2024,multi-format-high-risk-pass,2_CHECKER_VALIDATE,AUTHORIZED_SIGNATORY_LIST,ACTIVE,Signer SIG-8820 verified active,Y
+CTL-4011,REQ-2024,multi-format-high-risk-pass,2_CHECKER_VALIDATE,ABA_DIRECTORY_VERIFICATION,ACTIVE_ROUTING,Fedwire/ACH participant active,Y
+CTL-4012,REQ-2024,multi-format-high-risk-pass,2_CHECKER_VALIDATE,SECONDARY_APPROVAL_MEMO,APPROVED,Second Checker NAC990 approved,Y
+CTL-4013,REQ-2025,rule-prospective-grandfathered,3_ADMIN_RULE_REPLAY,RULE_VERSION_SNAPSHOT,GRANDFATHERED,Evaluated under 2026-12-05.1 before prospective 2026-12-06.1 (effective 2026-03-01); original PASS persists,Y
+CTL-4014,REQ-2026,rule-retrospective-revalidation-preserved,3_ADMIN_RULE_REPLAY,RETROSPECTIVE_REVALIDATION_LOG,REMEDIATION_REQUIRED,Original 2026-12-05.1 PASS preserved; retrospective 2026-12-06.2 flags missing callback log,Y
+CTL-4015,REQ-2027,unapproved-ruleset-decision-blocked,3_ADMIN_RULE_REPLAY,RULE_CHANGE_APPROVAL,UNAPPROVED_RULESET,Loosening rule edit lacks second-person approval; stamped UNAPPROVED RULESET and decisions disabled,Y
+CTL-4016,REQ-2028,rule-replay-regression-blocked,3_ADMIN_RULE_REPLAY,RULE_REPLAY_GATE,REGRESSION_BLOCKED,Proposed loosening rule flipped REQ-1002 mismatch to PASS in Rule Replay; second-person review rejected,Y
+CTL-4017,REQ-2029,maker-intake-rejected-and-handoff-integrity,1_MAKER_INTAKE,MAKER_INTAKE_VALIDATION,REJECTED_AT_INTAKE,Blank customer_id rejected by Maker Core; nothing edited on Maker's behalf,Y
+CTL-4018,REQ-2030,checker-decision-note-and-fingerprint,4_CHECKER_AUDIT_HISTORY,CHECKER_DECISION_AUDIT,NOTE_REQUIRED,Approve on EXCEPTION blocked without mandatory justification note pinned to input fingerprint + ruleset version,Y

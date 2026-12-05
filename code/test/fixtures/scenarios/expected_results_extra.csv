@@ -1,0 +1,31 @@
+request_id,scenario_key,category,stage,expected_verdict,reason_codes,min_checkers,ruleset_version,reason,synthetic_flag
+REQ-2001,old-value-mismatch,core_reason_code,2_CHECKER_VALIDATE,EXCEPTION,OLD_VALUE_MISMATCH,1,2026-12-05.1,Audit old_value (099999999) differs from request current_value (011000015) under old_value_must_match=true,Y
+REQ-2002,invalid-format-aba-checksum,core_reason_code,2_CHECKER_VALIDATE,EXCEPTION,INVALID_FORMAT,1,2026-12-05.1,Routing number 121000249 matches request but fails ABA 3-7-1 checksum,Y
+REQ-2003,invalid-format-excel-scientific,core_reason_code,2_CHECKER_VALIDATE,EXCEPTION,INVALID_FORMAT,1,2026-12-05.1,Excel scientific notation (1.21E+08) cannot be trusted as routing number text,Y
+REQ-2004,multiple-changes-conflicting,core_reason_code,2_CHECKER_VALIDATE,EXCEPTION,MULTIPLE_CHANGES,1,2026-12-05.1,"ACH_HOLD changed twice (N->Y, then Y->N); engine never guesses which event counts",Y
+REQ-2005,unknown-field-ambiguous-ml,core_reason_code,3_ADMIN_ML_ALIAS,EXCEPTION,UNKNOWN_FIELD|NOT_IMPLEMENTED,1,2026-12-05.1,Unmapped column Sett_Rtg_Code raises UNKNOWN_FIELD (I3) and escalates close ML candidates to Admin,Y
+REQ-2006,unknown-value-code-table,core_reason_code,2_CHECKER_VALIDATE,EXCEPTION,UNKNOWN_VALUE,1,2026-12-05.1,"Code 99 is not in delivery_codes table ({01: Mail, 03: Email})",Y
+REQ-2007,unsupported-action,core_reason_code,2_CHECKER_VALIDATE,EXCEPTION,UNSUPPORTED_ACTION,1,2026-12-05.1,"change_action ARCHIVE is outside supported actions (UPDATE, ADD, DELETE)",Y
+REQ-2008,key-conflict-wrong-customer,core_reason_code,2_CHECKER_VALIDATE,EXCEPTION,KEY_CONFLICT,1,2026-12-05.1,Audit company_id (CUST-9998) disagrees with request customer_id (CUST-9108); halted before field pairing,Y
+REQ-2009,key-conflict-request-ref-mismatch,core_reason_code,2_CHECKER_VALIDATE,EXCEPTION,KEY_CONFLICT,1,2026-12-05.1,Audit request_id (REQ-2009) and Request_id (Request-9999) disagree; event cannot be trusted,Y
+REQ-2010,input-rejected-source-unreadable,core_reason_code,2_CHECKER_VALIDATE,VALIDATION_INCOMPLETE,INPUT_REJECTED,1,2026-12-05.1,Source feed unreadable or empty; run marked Validation incomplete so Checker retries,Y
+REQ-2011,evidence-value-mismatch,evidence_lifecycle,2_CHECKER_VALIDATE,EXCEPTION,EVIDENCE_MISSING|VALUE_MISMATCH,1,2026-12-05.1,Supporting letter states 111000025 while request and audit use 121000248,Y
+REQ-2012,evidence-unsigned-rejected,evidence_lifecycle,2_CHECKER_VALIDATE,EXCEPTION,EVIDENCE_MISSING,1,2026-12-05.1,Supporting DOCX document lacks verified signature and is REJECTED,Y
+REQ-2013,evidence-sha256-tampered,evidence_lifecycle,2_CHECKER_VALIDATE,EXCEPTION,EVIDENCE_MISSING,1,2026-12-05.1,Stored evidence sha256 does not match upload-time digest (altered document),Y
+REQ-2014,evidence-expired,evidence_lifecycle,2_CHECKER_VALIDATE,EXCEPTION,EVIDENCE_MISSING,1,2026-12-05.1,Supporting document expired 2026-01-15 before request date 2026-02-14,Y
+REQ-2015,evidence-wrong-customer,evidence_lifecycle,2_CHECKER_VALIDATE,EXCEPTION,KEY_CONFLICT|EVIDENCE_MISSING,1,2026-12-05.1,Evidence document belongs to CUST-9999 instead of CUST-9115,Y
+REQ-2016,evidence-wrong-doc-type,evidence_lifecycle,2_CHECKER_VALIDATE,EXCEPTION,EVIDENCE_MISSING,1,2026-12-05.1,DELIVERY_PREFERENCE_FORM uploaded where SETTLEMENT_INSTRUCTION_LETTER is required,Y
+REQ-2017,evidence-uploaded-after-impl,evidence_lifecycle,2_CHECKER_VALIDATE,EXCEPTION,EVIDENCE_MISSING,1,2026-12-05.1,Retroactive evidence uploaded at 14:00 after change was implemented at 10:00,Y
+REQ-2018,evidence-unsupported-format-or-corrupt,evidence_lifecycle,2_CHECKER_VALIDATE,VALIDATION_INCOMPLETE,INPUT_REJECTED,1,2026-12-05.1,"Unsupported archive format ZIP rejected at ingestion (allowed: PDF, CSV, TSV, XLSX, DOCX, EML, JSON, JSONL, TXT)",Y
+REQ-2019,segregation-of-duties-violation,banking_controls,2_CHECKER_VALIDATE,EXCEPTION,KEY_CONFLICT,1,2026-12-05.1,Requestor and approver are the same staff ID (NAC219),Y
+REQ-2020,secondary-approval-two-checkers-required,banking_controls,2_CHECKER_VALIDATE,EXCEPTION,EVIDENCE_MISSING,2,2026-12-05.1,secondary_approval_required=1 requires 2 distinct Checkers (I5) and secondary approval evidence,Y
+REQ-2021,callback-and-signatory-failed,banking_controls,2_CHECKER_VALIDATE,EXCEPTION,EVIDENCE_MISSING,1,2026-12-05.1,Mandatory KYC callback failed and document signer authority was revoked,Y
+REQ-2022,ach-hold-lift-clearance-missing,banking_controls,2_CHECKER_VALIDATE,EXCEPTION,EVIDENCE_MISSING,1,2026-12-05.1,Lifting ACH_HOLD requires ACH_RISK_CLEARANCE evidence,Y
+REQ-2023,email-unverified-domain,banking_controls,2_CHECKER_VALIDATE,EXCEPTION,EVIDENCE_MISSING,1,2026-12-05.1,Customer request EML originates from unverified external domain,Y
+REQ-2024,multi-format-high-risk-pass,banking_controls,2_CHECKER_VALIDATE,PASS,MATCH,2,2026-12-05.1,"High-risk XLSX settlement change passes all normalisation, evidence, and 2-Checker controls",Y
+REQ-2025,rule-prospective-grandfathered,rule_governance,3_ADMIN_RULE_REPLAY,PASS,MATCH,1,2026-12-05.1,Historical decision stays pinned to ruleset 2026-12-05.1 after prospective rule tightening,Y
+REQ-2026,rule-retrospective-revalidation-preserved,rule_governance,3_ADMIN_RULE_REPLAY,EXCEPTION,EVIDENCE_MISSING,1,2026-12-06.2,Original PASS persists in audit log while retrospective sweep appends remediation finding,Y
+REQ-2027,unapproved-ruleset-decision-blocked,rule_governance,3_ADMIN_RULE_REPLAY,EXCEPTION,INPUT_REJECTED,1,2026-12-06.3-unapproved,"Results under an edited, unapproved ruleset are stamped UNAPPROVED RULESET and nobody can decide on them",Y
+REQ-2028,rule-replay-regression-blocked,rule_governance,3_ADMIN_RULE_REPLAY,EXCEPTION,VALUE_MISMATCH,1,2026-12-05.1,Rule Replay caught regression on real mismatch and blocked publication,Y
+REQ-2029,maker-intake-rejected-and-handoff-integrity,flow_integrity,1_MAKER_INTAKE,REJECTED_AT_INTAKE,INPUT_REJECTED,1,2026-12-05.1,Maker intake checks identifiers/required fields and returns exact errors without silently editing,Y
+REQ-2030,checker-decision-note-and-fingerprint,flow_integrity,4_CHECKER_AUDIT_HISTORY,EXCEPTION,VALUE_MISMATCH,1,2026-12-05.1,Checker decision must record a justification note tied to exact input fingerprint and ruleset version,Y
