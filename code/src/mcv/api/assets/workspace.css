@@ -169,3 +169,5 @@ button.mini:hover{border-color:var(--ink);color:var(--ink);background:transparen
 .track{background:var(--paper-deep);border-radius:0;height:6px}.track i{background:var(--teal)}
 details>summary{cursor:pointer}
 .panel>details>summary{font:500 1.05rem var(--serif);color:var(--teal);padding:4px 0}
+.batch-pair>div,.batch-upload{background:var(--sheet);border:1px dashed var(--rule);border-radius:2px;padding:18px}
+.batch-upload:hover,.batch-pair>div:hover{border-color:var(--ink-soft)}
