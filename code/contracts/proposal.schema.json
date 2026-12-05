@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "proposal",
+  "title": "Rule-change proposal (contract_version 1)",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "author",
+    "base_ruleset_hash",
+    "proposed_ruleset_hash",
+    "changes",
+    "direction",
+    "state",
+    "created_at"
+  ],
+  "properties": {
+    "proposal_id": {
+      "type": "string"
+    },
+    "author": {
+      "type": "object",
+      "required": [
+        "user",
+        "staff_id",
+        "actor_type"
+      ],
+      "properties": {
+        "user": {
+          "type": "string"
+        },
+        "staff_id": {
+          "type": "string"
+        },
+        "actor_type": {
+          "enum": [
+            "person",
+            "agent"
+          ]
+        }
+      }
+    },
+    "base_ruleset_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "proposed_ruleset_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "direction": {
+            "enum": [
+              "STRICTER",
+              "LOOSER",
+              "NEUTRAL"
+            ]
+          }
+        }
+      }
+    },
+    "direction": {
+      "enum": [
+        "STRICTER",
+        "LOOSER"
+      ]
+    },
+    "replay": {
+      "type": "object",
+      "properties": {
+        "cases_changed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "request_id",
+              "old_verdict",
+              "new_verdict",
+              "findings_added",
+              "findings_removed"
+            ]
+          }
+        }
+      }
+    },
+    "state": {
+      "enum": [
+        "PROPOSED",
+        "REJECTED",
+        "APPROVED",
+        "AUTO_PUBLISHED",
+        "REVERTED"
+      ]
+    },
+    "reviewer": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "created_at": {
+      "type": "string"
+    }
+  }
+}

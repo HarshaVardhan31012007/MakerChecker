@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "field_result",
+  "title": "Field result (contract_version 1). New optional fields only.",
+  "type": "object",
+  "required": [
+    "contract_version",
+    "field",
+    "result",
+    "checks_run",
+    "findings",
+    "expected",
+    "actual",
+    "steps",
+    "labels"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": 1
+    },
+    "field": {
+      "type": "string",
+      "minLength": 1
+    },
+    "result": {
+      "enum": [
+        "PASS",
+        "EXCEPTION"
+      ]
+    },
+    "checks_run": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "field",
+          "value",
+          "old_value",
+          "format",
+          "evidence"
+        ]
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "rule",
+          "reason"
+        ],
+        "properties": {
+          "code": {
+            "enum": [
+              "VALUE_MISMATCH",
+              "NOT_IMPLEMENTED",
+              "UNREQUESTED_CHANGE",
+              "EVIDENCE_MISSING",
+              "OLD_VALUE_MISMATCH",
+              "INVALID_FORMAT",
+              "MULTIPLE_CHANGES",
+              "UNKNOWN_FIELD",
+              "UNKNOWN_VALUE",
+              "UNSUPPORTED_ACTION",
+              "KEY_CONFLICT",
+              "INPUT_REJECTED"
+            ]
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "side": {
+            "enum": [
+              "expected",
+              "actual",
+              "expected_old",
+              "actual_old"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "expected": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "raw",
+        "normalised",
+        "source"
+      ],
+      "properties": {
+        "raw": {
+          "type": "string"
+        },
+        "normalised": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "old": {
+          "type": "object",
+          "required": [
+            "raw",
+            "normalised"
+          ],
+          "properties": {
+            "raw": {
+              "type": "string"
+            },
+            "normalised": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "actual": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "raw",
+        "normalised",
+        "source"
+      ],
+      "properties": {
+        "raw": {
+          "type": "string"
+        },
+        "normalised": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "old": {
+          "type": "object",
+          "required": [
+            "raw",
+            "normalised"
+          ],
+          "properties": {
+            "raw": {
+              "type": "string"
+            },
+            "normalised": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "labels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "document_ref",
+          "document_sha256",
+          "status",
+          "source"
+        ],
+        "properties": {
+          "document_ref": {
+            "type": "string"
+          },
+          "document_sha256": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "valid",
+              "refused",
+              "altered"
+            ]
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

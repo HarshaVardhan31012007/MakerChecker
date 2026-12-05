@@ -1,0 +1,148 @@
+{
+  "contract_version": 1,
+  "request_id": "REQ-1002",
+  "customer_id": "CUST-9002",
+  "verdict": "EXCEPTION",
+  "required_checkers": 1,
+  "summary": {
+    "requested": 3,
+    "matched": 2,
+    "exceptions": 1,
+    "unrequested": 0,
+    "documents": 1
+  },
+  "fields": [
+    {
+      "contract_version": 1,
+      "field": "settlement_routing",
+      "result": "EXCEPTION",
+      "checks_run": [
+        "value",
+        "old_value",
+        "format",
+        "evidence"
+      ],
+      "findings": [
+        {
+          "code": "VALUE_MISMATCH",
+          "rule": "settlement_routing.compare",
+          "reason": "Entered value does not match the approved value",
+          "detail": "expected '121000248' (request_change_id 4), actual '091000019' (audit_event_id 4)"
+        }
+      ],
+      "expected": {
+        "raw": "121000248",
+        "normalised": "121000248",
+        "source": "request_change_id 4",
+        "old": {
+          "raw": "011000015",
+          "normalised": "011000015"
+        }
+      },
+      "actual": {
+        "raw": "091000019",
+        "normalised": "091000019",
+        "source": "audit_event_id 4",
+        "old": {
+          "raw": "0011000015",
+          "normalised": "011000015"
+        }
+      },
+      "steps": [
+        "trim",
+        "digits_only",
+        "zero_pad 9"
+      ],
+      "labels": [
+        "UNVERIFIED: document files not checked"
+      ],
+      "evidence": [
+        {
+          "document_ref": "docs/DOC-2002_REQ-1002_settlement_instruction_letter.txt",
+          "document_sha256": "4deed2cb5795bbebc25cfc2866877d12e5d430eabf547d5c74ab2ca3c8d23e80",
+          "status": "valid",
+          "source": "evidence_register.csv row 2"
+        }
+      ]
+    },
+    {
+      "contract_version": 1,
+      "field": "delivery_method",
+      "result": "PASS",
+      "checks_run": [
+        "value",
+        "old_value"
+      ],
+      "findings": [],
+      "expected": {
+        "raw": "Mail",
+        "normalised": "Mail",
+        "source": "request_change_id 5",
+        "old": {
+          "raw": "Email",
+          "normalised": "Email"
+        }
+      },
+      "actual": {
+        "raw": "01",
+        "normalised": "Mail",
+        "source": "audit_event_id 5",
+        "old": {
+          "raw": "03",
+          "normalised": "Email"
+        }
+      },
+      "steps": [
+        "trim",
+        "decode delivery_codes"
+      ],
+      "labels": [
+        "INFERRED: delivery_codes"
+      ],
+      "evidence": []
+    },
+    {
+      "contract_version": 1,
+      "field": "ach_hold",
+      "result": "PASS",
+      "checks_run": [
+        "value",
+        "old_value"
+      ],
+      "findings": [],
+      "expected": {
+        "raw": "Y",
+        "normalised": "Y",
+        "source": "request_change_id 6",
+        "old": {
+          "raw": "N",
+          "normalised": "N"
+        }
+      },
+      "actual": {
+        "raw": "Y",
+        "normalised": "Y",
+        "source": "audit_event_id 6",
+        "old": {
+          "raw": "N",
+          "normalised": "N"
+        }
+      },
+      "steps": [
+        "trim",
+        "upper"
+      ],
+      "labels": [],
+      "evidence": []
+    }
+  ],
+  "case_findings": [],
+  "labels": [
+    "INFERRED: delivery_codes",
+    "UNVERIFIED: document files not checked"
+  ],
+  "engine_version": "1.0.0",
+  "ruleset_version": "2026-12-05.1",
+  "ruleset_hash": "sha256:aa76b9b30c1952719a75dda6cfebc2da8bd1de7b663c800bd5ba78bed8ebcd01",
+  "input_hash": "sha256:1ba80ddfe9e0da052679821390edacdd200baeb6a8fe38029286b673a9aa53e2"
+}
