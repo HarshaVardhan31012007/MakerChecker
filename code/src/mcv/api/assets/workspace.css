@@ -37,3 +37,6 @@ label.check{display:flex;align-items:center;gap:8px}label.check input{width:auto
 --rule:#d6cdbb;--rule-soft:#e4ddcd;--teal:#155b54;--teal-ink:#0e4842;--teal-wash:#dcebe3;--amber:#8f4f1b;--amber-wash:#f4e4cf;
 --alert:#9a3324;--alert-wash:#f5e0d8;--serif:"Newsreader",Georgia,serif;--sans:"IBM Plex Sans","Helvetica Neue",sans-serif;
 --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;--ease-out:cubic-bezier(.16,1,.3,1);--line:var(--rule);--dark:var(--ink)}
+:root{font-family:var(--sans);color:var(--ink);background:var(--paper);font-size:15px;line-height:1.55;font-feature-settings:"kern"}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+p{color:var(--muted)}
