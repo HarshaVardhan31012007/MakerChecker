@@ -14,7 +14,7 @@ from dataclasses import asdict
 from typing import Any
 
 from mcv.core import ENGINE_VERSION, blocks
-from mcv.core.canonical import fingerprint
+from mcv.core.canonical import canonical as _canon, fingerprint
 from mcv.core.explain import CONTRACT_VERSION, field_result, finding, side
 from mcv.core.model import ChangeEvent, DocumentFile, EvidenceRow, FieldRule, Inputs, RequestRow, Ruleset
 from mcv.core.registry import (
@@ -200,9 +200,10 @@ def _case(rid: str, rows: list[RequestRow], events: list[ChangeEvent], evidence:
         "ruleset_version": ctx.ruleset.ruleset_version,
         "ruleset_hash": ctx.ruleset_hash,
         "input_hash": fingerprint({
-            "requests": [asdict(r) for r in rows],
-            "change_events": [asdict(e) for e in events],
-            "evidence": [asdict(e) for e in case_evidence],
+            # Canonical row order, so the order rows arrive in never changes the fingerprint.
+            "requests": sorted((asdict(r) for r in rows), key=lambda r: (_natural(r["line_id"]), _canon(r))),
+            "change_events": sorted((asdict(e) for e in events), key=lambda e: (e["at"], _natural(e["event_id"]), _canon(e))),
+            "evidence": sorted((asdict(e) for e in case_evidence), key=_canon),
             "documents": sorted([d.document_ref, sorted(h)] for d, h in _docs(ctx, referenced)),
         }),
     }
