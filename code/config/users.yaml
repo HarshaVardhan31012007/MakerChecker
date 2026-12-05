@@ -1,0 +1,13 @@
+# SIMULATED demo accounts (AGENTS 11.3). These are not real people or staff IDs.
+# No passwords live here: every account signs in with the demo-only DEMO_PASSWORD
+# environment variable, checked with salted scrypt. If DEMO_PASSWORD is empty,
+# nobody can sign in. Roles are operator or admin; agents are never seeded.
+label: SIMULATED
+users:
+  - {username: maker1, staff_id: NAC800, role: operator}        # submits cases
+  - {username: checker1, staff_id: NAC905, role: operator}      # independent Checker
+  - {username: checker2, staff_id: NAC906, role: operator}      # second Checker for two-Checker cases
+  - {username: requestor101, staff_id: NAC101, role: operator}  # requestor of REQ-1001: self-check refusal
+  - {username: approver0, staff_id: NAC900, role: operator}     # approver of REQ-1001: refusal
+  - {username: admin1, staff_id: NAC950, role: admin}           # rule approvals
+  - {username: admin2, staff_id: NAC951, role: admin}           # second person for a rule approval
