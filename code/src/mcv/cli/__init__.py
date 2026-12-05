@@ -28,7 +28,8 @@ def build_parser():
     validate.add_argument("--all", action="store_true", required=True)
     validate.add_argument("--preview", action="store_true", help="Run the existing synthetic prototype without saving decisions")
     validate.add_argument("--output", type=Path)
-    for name in ("list-cases", "list-proposals", "propose-inbox", "revert", "export-csv"):
+    for name in ("list-cases", "list-proposals", "propose-inbox", "revert", "export-csv",
+                 "maker-analytics", "checker-analytics"):
         commands.add_parser(name)
     commands.add_parser("issue-agent-token").add_argument("--minutes", type=int, default=60)
     commands.add_parser("revoke-agent-token").add_argument("token_id")
