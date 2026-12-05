@@ -64,7 +64,7 @@ def landing(role=None):
     header = f'<header class="mast">{brand()}<span class="environment"><i></i> SIMULATED environment</span></header>'
     if role:
         content = f"""<main id="mainWorkspace" class="signin" role="main">
-<a class="subtle" href="/">← All workspaces</a><div class="panel login"><span class="role-icon {role}">{icon(role)}</span>
+<a class="subtle back" href="/">{icon("arrow")}All workspaces</a><div class="panel login"><span class="role-icon {role}">{icon(role)}</span>
 <h1>{role.title()} sign in</h1><p>{DESCRIPTIONS[role]}</p>
 <form id="login"><label>Username<input name="username" autocomplete="username" required maxlength="64" autofocus></label>
 <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
