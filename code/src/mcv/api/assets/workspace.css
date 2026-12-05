@@ -111,3 +111,5 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .page-heading{align-items:flex-end;margin-bottom:34px;padding-bottom:20px;border-bottom:1px solid var(--rule)}
 .page-heading h1{font:450 clamp(2.3rem,3.4vw,3.4rem)/1.04 var(--serif);letter-spacing:-.03em;margin-bottom:10px}
 .page-heading p{max-width:62ch;font-size:1rem}
+#refresh{border-color:var(--rule);color:var(--ink-soft);font-size:.84rem}
+#refresh:hover{border-color:var(--ink);color:var(--ink);background:transparent}
