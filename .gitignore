@@ -31,4 +31,6 @@ handoff-local/
 *.swo
 *.log
 *.tmp
+*.key
+.rederive/
 Architecture-Maker-Checker-UC01-v2.pdf
