@@ -64,3 +64,5 @@ input,select{background:transparent;border:0;border-bottom:1px solid var(--ink-s
 input:hover,select:hover{border-bottom-color:var(--ink)}
 input:focus,select:focus{outline:none;border-bottom-color:var(--teal);box-shadow:0 1px 0 var(--teal)}
 input::placeholder,textarea::placeholder{color:var(--faint);opacity:1}
+textarea{background:var(--sheet);border:1px solid var(--rule);border-radius:3px;padding:10px 12px;font-family:var(--sans)}
+textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
