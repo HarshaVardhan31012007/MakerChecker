@@ -3,12 +3,16 @@ import { RefreshCw, Upload } from 'lucide-react';
 import { useWorkbench } from '../../app/providers';
 import { api } from '../../services/api';
 import type { ProposalReplayDetail, ProposalSummary, RuleDraftItem } from '../../types/api';
+import { convertNaturalLanguageToRulesetJson } from '../../utils/nlpRules';
 import { Badge, Button, StatusBadge, VerdictBadge } from '../../components/ui/Primitives';
 
 export function RulesPage() {
   const { appState, refreshAll, showError, pushToast } = useWorkbench();
   const [format, setFormat] = useState<'yaml' | 'json'>('yaml');
   const [ruleText, setRuleText] = useState('');
+  const [nlpPrompt, setNlpPrompt] = useState('');
+  const [nlpApplied, setNlpApplied] = useState<string[]>([]);
+  const [nlpWarnings, setNlpWarnings] = useState<string[]>([]);
   const [proposals, setProposals] = useState<ProposalSummary[]>([]);
   const [selectedProposal, setSelectedProposal] = useState<ProposalReplayDetail | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -167,6 +171,17 @@ export function RulesPage() {
     if (f) void handleFileUpload(f);
   };
 
+  const handleConvertNlp = (inputOverride?: string) => {
+    const target = typeof inputOverride === 'string' ? inputOverride : nlpPrompt;
+    if (typeof inputOverride === 'string') setNlpPrompt(inputOverride);
+    const res = convertNaturalLanguageToRulesetJson(target);
+    setFormat('json');
+    setRuleText(res.json);
+    setNlpApplied(res.applied);
+    setNlpWarnings(res.warnings);
+    pushToast('Converted natural language policy to JSON ruleset', 'ok');
+  };
+
   const isPendingProposal =
     selectedProposal &&
     (selectedProposal.status === 'UNAPPROVED RULESET' || selectedProposal.status === 'pending');
@@ -209,6 +224,56 @@ export function RulesPage() {
           )}
         </div>
       </header>
+
+      {/* Natural Language Policy to JSON Ruleset Converter */}
+      <div className="pb-5 mb-6 border-b border-hairline">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <label htmlFor="nlpPolicyInput" className="text-[13px] font-semibold text-ink">
+            Natural Language Policy to JSON Converter
+          </label>
+          <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-ink-muted">
+            <span>Examples:</span>
+            <button
+              type="button"
+              onClick={() =>
+                handleConvertNlp('Require 2 checkers and make evidence optional for settlement_routing')
+              }
+              className="underline hover:text-ink cursor-pointer"
+            >
+              Dual checker + optional evidence
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                handleConvertNlp('Add alias "Routing No" to settlement_routing and code 02 as Phone')
+              }
+              className="underline hover:text-ink cursor-pointer"
+            >
+              Add alias + delivery code
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            id="nlpPolicyInput"
+            value={nlpPrompt}
+            onChange={(e) => setNlpPrompt(e.target.value)}
+            placeholder='Describe a rule change in plain English, e.g. "Require 2 checkers and make evidence optional for settlement_routing"'
+            className="flex-1 h-8 px-2.5 border border-hairline-strong rounded-sm bg-surface text-[12.5px] focus:outline-none focus:border-accent"
+          />
+          <Button variant="primary" size="sm" onClick={() => handleConvertNlp()}>
+            Convert to JSON
+          </Button>
+        </div>
+        {nlpApplied.length > 0 && (
+          <div className="mt-2 text-[12px] text-ink-secondary font-mono">
+            Applied: {nlpApplied.join(' · ')}
+          </div>
+        )}
+        {nlpWarnings.length > 0 && (
+          <div className="mt-1.5 text-[12px] text-ink-muted">{nlpWarnings.join(' ')}</div>
+        )}
+      </div>
 
       {/* Asymmetric Studio Layout: Code Editor Frame + Proposals Rail */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.45fr_0.95fr] gap-5 items-start mb-5">

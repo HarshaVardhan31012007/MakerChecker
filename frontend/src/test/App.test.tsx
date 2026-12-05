@@ -272,6 +272,17 @@ describe('Maker–Checker React Workbench', () => {
       expect(screen.getByText('Observed leading zero width 9')).toBeInTheDocument();
     });
 
+    // Natural Language Policy -> JSON conversion
+    const nlpInput = screen.getByLabelText('Natural Language Policy to JSON Converter');
+    fireEvent.change(nlpInput, {
+      target: { value: 'Require 2 checkers and make evidence optional for settlement_routing' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Convert to JSON' }));
+    const editor = screen.getByLabelText('Ruleset definition') as HTMLTextAreaElement;
+    const parsed = JSON.parse(editor.value);
+    expect(parsed.policies.min_checkers).toBe(2);
+    expect(parsed.fields.settlement_routing.evidence_required).toBe(false);
+
     fireEvent.click(screen.getByText('Alias Dictionary'));
     fireEvent.click(screen.getByRole('button', { name: 'Settlement Rtg' }));
     await waitFor(() => {
