@@ -320,7 +320,7 @@ async function rulesEditor(){
             `<label>Codes (comma-separated, e.g. 01=Mail, 03=Email)<input name="codes" value="${esc(Object.entries(t.values??{}).map(([k,v])=>`${k}=${v}`).join(", "))}"></label>`)).join("");
         $("rules-panel").innerHTML=panel("Validation rules",`<div class="row env-toolbar">
             <label class="button">Import .json / .yaml<input id="rules-file" type="file" accept=".json,.yaml,.yml,application/json,application/yaml" hidden></label>
-            <button type="button" id="demo-set-1">Load demo set 1 (JSON)</button><button type="button" id="demo-set-2">Load demo set 2 (YAML)</button>
+            <button type="button" id="demo-set-1">Load rule set 1 (JSON)</button><button type="button" id="demo-set-2">Load rule set 2 (YAML)</button>
             <span class="mini">Live: ${esc(draft===active?active.ruleset_version:active.ruleset_version)} · ${meta(hash.slice(0,19))}</span></div>
             <p class="mini">Draft version ${meta(draft.ruleset_version)}. Nothing changes until an independent Admin approves the replayed proposal.</p>
             <h3>Fields</h3><div class="env-list">${fields}</div><h3>Policies</h3><div class="env-list">${policies}</div>
@@ -351,8 +351,8 @@ async function rulesEditor(){
             draft=next;editing=null;render();
         });
         listen("rules-raw-apply","click",()=>load($("rules-raw").value,"json"));
-        listen("demo-set-1","click",async()=>load(await (await fetch("/assets/rules-set-1.json")).text(),"json","Demo set 1"));
-        listen("demo-set-2","click",async()=>load(await (await fetch("/assets/rules-set-2.yaml")).text(),"yaml","Demo set 2"));
+        listen("demo-set-1","click",async()=>load(await (await fetch("/assets/rules-set-1.json")).text(),"json","Rule set 1"));
+        listen("demo-set-2","click",async()=>load(await (await fetch("/assets/rules-set-2.yaml")).text(),"yaml","Rule set 2"));
         listen("rules-file","change",async(_,input)=>{
             const file=input.files[0];if(!file)return;
             await load(await file.text(),/\.json$/i.test(file.name)?"json":"yaml",file.name);
