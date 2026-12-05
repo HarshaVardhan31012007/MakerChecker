@@ -40,3 +40,6 @@ label.check{display:flex;align-items:center;gap:8px}label.check input{width:auto
 :root{font-family:var(--sans);color:var(--ink);background:var(--paper);font-size:15px;line-height:1.55;font-feature-settings:"kern"}
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 p{color:var(--muted)}
+h1,h2{font-family:var(--serif);font-weight:500;color:var(--ink);text-wrap:balance}
+h2{font-size:1.42rem;letter-spacing:-.012em;line-height:1.2}
+h3{font-family:var(--sans);font-weight:600;font-size:.95rem;letter-spacing:0}
