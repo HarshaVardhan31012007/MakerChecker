@@ -79,7 +79,7 @@ def landing(role=None):
 <div class="paper back"><small>SOURCE REQUESTS</small><i></i><i></i></div>
 <div class="paper front"><small>ACTUAL RESULTS</small><i></i><i></i><i></i></div>
 <div class="seal">{icon("checker")} Independent review</div></div></section>
-<section class="roles" aria-label="Workspace sign in">{cards}</section></main>"""
+<section class="roles" aria-label="Workspace sign in"><p class="roles-note">Each person signs in to one workspace. Nobody checks their own work.</p>{cards}</section></main>"""
     return shell("Maker–Checker validation", body)
 
 
