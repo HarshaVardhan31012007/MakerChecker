@@ -72,6 +72,18 @@ def parse_delimited(
             reason="empty_file",
         )
 
+    if len(raw_headers) == 1:
+        sole = raw_headers[0]
+        alt = "\t" if delimiter == "," else ("," if delimiter == "\t" else "")
+        if alt and alt in sole:
+            raise InputRejected(
+                f"Delimiter mismatch in {source_name}: expected {delimiter!r} "
+                f"but header appears separated by {alt!r}",
+                source=source_name,
+                reason="delimiter_mismatch",
+                row=1,
+            )
+
     headers = validate_headers(raw_headers, limits=limits, source_name=source_name)
 
     rows: list[dict[str, str]] = []

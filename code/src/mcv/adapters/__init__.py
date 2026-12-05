@@ -18,6 +18,7 @@ from mcv.adapters.mapper import (
 from mcv.adapters.markdown import parse_markdown_table, read_markdown_table
 from mcv.adapters.models import (
     ChangeEvent,
+    DocumentFile,
     EvidenceRow,
     HeaderRow,
     Inputs,
@@ -28,6 +29,7 @@ from mcv.adapters.text import RawTable, decode_strict_bytes, normalise_identifie
 __all__ = [
     "ChangeEvent",
     "DEFAULT_LIMITS",
+    "DocumentFile",
     "EvidenceRow",
     "HeaderRow",
     "InputRejected",
