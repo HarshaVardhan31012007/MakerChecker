@@ -34,8 +34,8 @@ def test_root_hash_follows_the_documented_formula(tmp_path):
 
 def test_one_byte_change_in_a_frozen_file_fails_the_check(tmp_path):
     repo = tmp_path / "repo"
-    shutil.copytree(corelock.REPO / "code" / "src" / "mcv", repo / "code" / "src" / "mcv",
-                    ignore=shutil.ignore_patterns("__pycache__"))
+    for part in ("code/src/mcv", "code/contracts"):
+        shutil.copytree(corelock.REPO / part, repo / part, ignore=shutil.ignore_patterns("__pycache__"))
     lock = tmp_path / "core.lock"
     corelock.write(list(corelock.DEFAULT_ROOTS), lock, repo)
     assert corelock.check(lock, repo).ok
