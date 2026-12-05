@@ -1,7 +1,6 @@
 # SIMULATED demo accounts (AGENTS 11.3). These are not real people or staff IDs.
-# No passwords live here: every account signs in with the demo-only DEMO_PASSWORD
-# environment variable, checked with salted scrypt. If DEMO_PASSWORD is empty,
-# nobody can sign in. Roles are operator or admin; agents are never seeded.
+# Credentials come from MCV_WEB_PASSWORDS_FILE or from DEMO_PASSWORD for a shared demo.
+# Roles are operator or admin. Operator accounts have assigned Maker or Checker workspaces.
 label: SIMULATED
 users:
   - {username: maker1, staff_id: NAC800, role: operator}        # submits cases

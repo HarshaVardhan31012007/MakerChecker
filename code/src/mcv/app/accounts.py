@@ -1,8 +1,8 @@
 """SIMULATED demo accounts and sign-in (AGENTS 11.2, 11.3, 11.7).
 
 Accounts come from ``code/config/users.yaml``, read only through the strict
-loader and validated whole: a bad file loads nothing. Every account shares the
-demo-only ``DEMO_PASSWORD``; when it is unset or blank nobody can sign in.
+loader and validated whole. A configured credential file selects individual
+passwords for both web and CLI. DEMO_PASSWORD enables shared demo sign-in.
 Passwords are checked with salted scrypt and ``hmac.compare_digest``; no
 plaintext is kept after a call returns.
 
@@ -11,8 +11,10 @@ only re-validates an actor they have already put on ``request.state.actor``.
 """
 
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 import hashlib
 import hmac
+import json
 import os
 from pathlib import Path
 import re
@@ -35,6 +37,15 @@ NOT_SIGNED_IN = "refused: not signed in"
 
 # scrypt cost: n=2**14, r=8, p=1 (about 16 MiB), 16-byte salt, 32-byte hash.
 _N, _R, _P, _SALT, _LEN = 2 ** 14, 8, 1, 16, 32
+_DUMMY_HASH = "scrypt$16384$8$1$" + "00" * 16 + "$" + "00" * 32
+_OPERATOR_DESKS = {"maker1": "maker", "checker1": "checker", "checker2": "checker",
+                   "requestor101": "checker", "approver0": "checker"}
+
+
+def workspace_for(actor):
+    if actor.role == "admin":
+        return "admin"
+    return _OPERATOR_DESKS.get(actor.user) if actor.role == "operator" else None
 
 
 class AccountsRefused(ValueError):
@@ -113,22 +124,53 @@ def verify_password(password, encoded) -> bool:
     return hmac.compare_digest(_scrypt(password, salt), expected)
 
 
-def sign_in(username, password, *, users_path=None) -> Actor:
-    """Return the Actor for a correct username and DEMO_PASSWORD, else raise Refused.
+@dataclass(frozen=True)
+class AccountCredential:
+    actor: Actor | None
+    individual: bool
+    verifier: str = field(repr=False)
 
-    Unknown user and wrong password fail the same way and cost the same work.
-    """
-    users = load_users(users_path)
-    demo = os.environ.get("DEMO_PASSWORD", "")
-    if not demo.strip():
-        raise Refused(SIGN_IN_FAILED)
+    def session_key(self, secret):
+        """Bind a session signature to the credential and assigned identity at sign-in."""
+        context = [self.actor.user, self.actor.staff_id, self.actor.role, workspace_for(self.actor),
+                   self.individual, self.verifier]
+        return hmac.digest(secret, json.dumps(context, separators=(",", ":")).encode(), "sha256")
+
+
+def account_credential(username, *, users_path=None):
+    account = next((u for u in load_users(users_path) if u["username"] == username), None)
+    actor = Actor(account["username"], account["staff_id"], account["role"]) if account else None
+    path = os.environ.get("MCV_WEB_PASSWORDS_FILE")
+    if path:
+        try:
+            with Path(path).open(encoding="utf-8") as source:
+                credentials = json.load(source)
+            if not isinstance(credentials, dict):
+                raise ValueError
+        except (OSError, ValueError) as error:
+            raise Refused(SIGN_IN_FAILED) from error
+        verifier = credentials.get(username) if isinstance(username, str) else None
+        return AccountCredential(actor, True, verifier if isinstance(verifier, str) else "")
+    return AccountCredential(actor, False, os.environ.get("DEMO_PASSWORD", ""))
+
+
+def authenticate(username, password, *, users_path=None):
+    account = account_credential(username, users_path=users_path)
     usable = isinstance(password, str) and 0 < len(password) <= _MAX_PASSWORD
-    account = next((u for u in users if isinstance(username, str) and u["username"] == username), None)
-    salt = os.urandom(_SALT)
-    matched = hmac.compare_digest(_scrypt(demo, salt), _scrypt(password if usable else "", salt))
-    if not (matched and usable and account is not None):
+    if account.individual:
+        matched = verify_password(password, account.verifier or _DUMMY_HASH)
+    elif account.verifier.strip():
+        salt = os.urandom(_SALT)
+        matched = hmac.compare_digest(_scrypt(account.verifier, salt), _scrypt(password if usable else "", salt))
+    else:
+        matched = False
+    if not (matched and usable and account.actor and account.verifier):
         raise Refused(SIGN_IN_FAILED)
-    return Actor(user=account["username"], staff_id=account["staff_id"], role=account["role"])
+    return account
+
+
+def sign_in(username, password, *, users_path=None) -> Actor:
+    return authenticate(username, password, users_path=users_path).actor
 
 
 def current_actor(request) -> Actor:
