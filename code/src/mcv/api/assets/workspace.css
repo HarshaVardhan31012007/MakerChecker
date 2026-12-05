@@ -126,3 +126,8 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .paper.back{background:var(--teal-wash)}
 .seal{background:var(--ink);color:var(--paper);border-radius:2px;font:500 .82rem var(--sans);box-shadow:0 8px 20px -6px rgba(27,43,44,.4)}
 .seal svg{color:var(--amber-wash)}
+.roles{display:block;border-top:1px solid var(--ink);padding-top:0}
+.roles-note{font-size:.86rem;color:var(--muted);padding:14px 0;border-bottom:1px solid var(--rule)}
+.role-row{display:grid;grid-template-columns:44px minmax(140px,1fr) 2.4fr auto;align-items:center;gap:20px;padding:26px 4px;border-bottom:1px solid var(--rule);color:inherit;text-decoration:none;transition:background-color .25s var(--ease-out),padding .35s var(--ease-out)}
+.role-row h2{font:400 2rem/1 var(--serif);letter-spacing:-.02em;margin:0}
+.role-row p{margin:0;font-size:.98rem;color:var(--ink-soft)}
