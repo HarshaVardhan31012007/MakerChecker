@@ -226,3 +226,4 @@ nav a[aria-current]{box-shadow:none}
 .landing{padding:0 20px 56px}
 .mast{padding:0 20px}
 }
+@media(max-width:700px){.env-row{grid-template-columns:1fr;gap:8px}.env-actions{justify-self:start}.stat{padding:12px}}
