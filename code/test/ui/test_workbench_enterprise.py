@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from dataclasses import replace
 import pytest
@@ -196,4 +197,66 @@ def test_live_drafts_find_patterns_while_protecting_code_values(workbench_servic
     checker_drafts = {row["kind"]: row for row in service.rule_drafts(checker)}
     assert checker_drafts["code_table_entry"]["change"] == {"code": "99", "meaning": "Mail"}
 
+
+def test_authenticated_desks_and_upload_handoff(monkeypatch, workbench_service):
+    monkeypatch.setenv("SESSION_SECRET", "S" * 40)
+    monkeypatch.setenv("DEMO_PASSWORD", "workspace-demo")
+    with TestClient(create_app(service_factory=lambda: workbench_service)) as client:
+        def login(user, role):
+            return client.post("/api/auth/login", json={"username": user, "password": "workspace-demo", "workspace": role})
+
+        assert client.get("/workspace/maker/intake", follow_redirects=False).status_code == 303
+        assert login("maker1", "admin").status_code == 401
+        assert client.get("/api/updates").status_code == 401
+        assert login("maker1", "maker").status_code == 200
+        assert client.get("/workspace/maker/intake").status_code == 200
+        assert client.get("/workspace/checker/review").status_code == 403
+        assert client.get("/api/analytics/checker").status_code == 403
+        path = "/api/cases/REQ-1001"
+        payload = {"submission_id": "files-1", "files": [{"name": "note.txt", "content": "aGVsbG8="}]}
+        invalid = {**payload, "files": [{"name": "../note.txt", "content": "aGVsbG8="}]}
+        assert client.post(path + "/upload", json=invalid).status_code == 422
+        res = client.post(path + "/upload", json=payload)
+        assert res.status_code == 200, res.text
+        run = res.json()["run_id"]
+        docs = path + "/runs/" + run + "/documents"
+        assert client.get(docs).status_code == 403
+        assert client.post(path + "/upload", json=payload).json()["run_id"] == run
+        payload["files"][0]["content"] = "Yg=="
+        assert client.post(path + "/upload", json=payload).status_code == 400
+        assert client.get("/api/analytics/maker").json()["submitted_count"] == 1
+        assert login("checker1", "checker").status_code == 200
+        assert client.post(path + "/upload", json=payload).status_code == 403
+        assert any("REQ-1001" in u["message"] for u in client.get("/api/updates").json()["updates"])
+        doc, = client.get(docs).json()
+        assert doc["size"] == 5 and "content" not in doc
+        assert doc["sha256"] == "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        assert client.get(docs + "/0").content == b"hello"
+        assert client.get(docs + "/1").status_code == 404
+        assert login("approver0", "checker").status_code == 200
+        assert client.get(docs + "/0").status_code == 403
+        assert login("admin1", "admin").status_code == 200
+        assert client.get("/workspace/admin/approvals").status_code == 200
+        assert client.get(docs).status_code == 403
+        assert client.get("/api/verify").json()["ok"]
+
+
+def test_individual_passwords_override_the_shared_demo_password(tmp_path, monkeypatch, workbench_service):
+    from mcv.app.accounts import hash_password
+
+    passwords = tmp_path / "passwords.json"
+    passwords.write_text(json.dumps({"maker1": hash_password("maker-secret"), "checker1": hash_password("checker-secret")}))
+    monkeypatch.setenv("MCV_WEB_PASSWORDS_FILE", str(passwords))
+    monkeypatch.setenv("DEMO_PASSWORD", "shared")
+    monkeypatch.setenv("SESSION_SECRET", "S" * 40)
+    with TestClient(create_app(service_factory=lambda: workbench_service)) as client:
+        def login(user, role, password):
+            return client.post("/api/auth/login", json={"workspace": role, "username": user, "password": password})
+        assert login("maker1", "maker", "maker-secret").status_code == 200
+        assert login("checker1", "checker", "maker-secret").status_code == 401
+        assert login("checker1", "checker", "shared").status_code == 401
+        assert login("admin1", "admin", "shared").status_code == 401
+        assert login("checker1", "checker", "checker-secret").status_code == 200
+        passwords.write_text("{}")
+        assert login("maker1", "maker", "maker-secret").status_code == 401
 
