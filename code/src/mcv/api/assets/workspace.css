@@ -69,3 +69,6 @@ textarea:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 1px var(--
 label{font-family:var(--sans);font-weight:500;font-size:.82rem;color:var(--ink-soft);letter-spacing:.01em}
 input[type=file]{border:0;padding:6px 0;font-size:.85rem}
 input[type=file]::file-selector-button{font:500 .85rem var(--sans);background:transparent;border:1px solid var(--ink);border-radius:3px;padding:.4rem .8rem;margin-right:12px;color:var(--ink);cursor:pointer}
+.panel{background:transparent;border:0;border-top:1px solid var(--ink);border-radius:0;padding:20px 0 30px}
+.panel>h2{margin-bottom:14px}
+.stack{gap:6px}
