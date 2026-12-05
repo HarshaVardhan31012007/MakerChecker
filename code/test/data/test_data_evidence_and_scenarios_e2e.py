@@ -174,8 +174,14 @@ def test_evidence_stricter_wins_and_unverified_documents_label() -> None:
     )
     ruleset = parse_ruleset(RAW_RULESET)
 
-    # Unverified label when Inputs.documents is not supplied (default None from load_inputs).
-    no_docs_cases = {c["request_id"]: c for c in validate(loaded, ruleset)}
+    # load_inputs now fingerprints the register's documents, so its result counts as checked.
+    assert loaded.documents is not None
+    checked = {c["request_id"]: c for c in validate(loaded, ruleset)}
+    routing_fld = next(f for f in checked["REQ-1001"]["fields"] if f["field"] == "settlement_routing")
+    assert "UNVERIFIED: document files not checked" not in routing_fld["labels"]
+
+    # Unverified label when Inputs.documents is not supplied (None: register trusted, files unchecked).
+    no_docs_cases = {c["request_id"]: c for c in validate(replace(loaded, documents=None), ruleset)}
     routing_fld = next(
         f for f in no_docs_cases["REQ-1001"]["fields"] if f["field"] == "settlement_routing"
     )
