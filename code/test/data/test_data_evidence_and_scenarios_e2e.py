@@ -174,8 +174,8 @@ def test_evidence_stricter_wins_and_unverified_documents_label() -> None:
     )
     ruleset = parse_ruleset(RAW_RULESET)
 
-    # Unverified label when Inputs.documents is not supplied (default None from load_inputs).
-    no_docs_cases = {c["request_id"]: c for c in validate(loaded, ruleset)}
+    # Exercise validation without file verification; the live adapter supplies fingerprints.
+    no_docs_cases = {c["request_id"]: c for c in validate(replace(loaded, documents=None), ruleset)}
     routing_fld = next(
         f for f in no_docs_cases["REQ-1001"]["fields"] if f["field"] == "settlement_routing"
     )
