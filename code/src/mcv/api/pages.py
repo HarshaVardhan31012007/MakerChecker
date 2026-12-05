@@ -335,6 +335,41 @@ def verify_ledger(request: Request):
         _raise_mapped(error)
 
 
+@router.get("/api/rules/inbox")
+def get_inbox_ruleset(request: Request):
+    require_actor(request)
+    try:
+        path = CONFIG / "ruleset.yaml"
+        text = path.read_bytes()[: 1024 * 1024 + 1].decode("utf-8-sig")
+        return {"text": text, "kind": "yaml", "source": "code/config/ruleset.yaml"}
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/analytics")
+def get_role_analytics(request: Request):
+    actor = require_actor(request)
+    service = require_service(request)
+    result = {"maker": None, "checker": None}
+    maker_fn = getattr(service, "maker_analytics", None)
+    checker_fn = getattr(service, "checker_analytics", None)
+    if callable(maker_fn):
+        try:
+            result["maker"] = maker_fn(actor)
+        except (Refused, AuthzRefused, PermissionError):
+            result["maker"] = None
+        except Exception as error:
+            _raise_mapped(error)
+    if callable(checker_fn):
+        try:
+            result["checker"] = checker_fn(actor)
+        except (Refused, AuthzRefused, PermissionError):
+            result["checker"] = None
+        except Exception as error:
+            _raise_mapped(error)
+    return result
+
+
 @router.get("/api/proposals")
 def list_proposals(request: Request):
     actor = require_actor(request)
