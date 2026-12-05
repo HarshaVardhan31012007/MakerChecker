@@ -1,0 +1,9 @@
+*** SYNTHETIC DOCUMENT - NOT REAL ***
+Document: Settlement Instruction Change Letter
+Request: REQ-1001
+Customer: CUST-9001 (Example Bank)
+Field: Setl Rt
+Old routing number: 011000015
+New routing number: 121000248
+Signed by (synthetic): Authorized Signer 9001
+Signature verified: YES

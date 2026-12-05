@@ -1,0 +1,6 @@
+*** SYNTHETIC DOCUMENT - NOT REAL ***
+Document: Customer Delivery Preference Form
+Request: REQ-1004
+Customer: CUST-9004
+Delivery method: Mail
+NOTE: no ACH hold authorisation or settlement change is included.

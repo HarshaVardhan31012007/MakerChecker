@@ -1,0 +1,5 @@
+schema_version: 1
+code_tables:
+  delivery_codes:
+    values: {01: Mail, 03: Email}
+flag: true

@@ -1,0 +1,2219 @@
+{
+  "schema_version": 1,
+  "ruleset_version": "2026-12-05.1",
+  "architecture_ref": "Architecture-Maker-Checker-UC01-v2.pdf",
+  "simulated_label": "SIMULATED_TEST_DATA",
+  "synthetic": true,
+  "seeded_evidence_register": [
+    {
+      "request_id": "REQ-1001",
+      "request_change_id": 1,
+      "document_ref": "docs/DOC-2001_REQ-1001_settlement_instruction_letter.txt",
+      "sha256": "c1902881778c7251c70bc20774b8d68b68a9cf2b8a3b2da5fb516c17089cf384",
+      "expected_sha256": "c1902881778c7251c70bc20774b8d68b68a9cf2b8a3b2da5fb516c17089cf384",
+      "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+      "file_format": "TXT",
+      "extracted_value": "121000248",
+      "signature_verified": "Y",
+      "document_status": "ACCEPTED",
+      "doc_customer_id": "CUST-9001",
+      "uploaded_at": "2026-01-05T09:45:00Z",
+      "expires_at": "2026-06-30T23:59:59Z",
+      "hash_verified": "Y",
+      "synthetic_flag": "Y"
+    },
+    {
+      "request_id": "REQ-1002",
+      "request_change_id": 4,
+      "document_ref": "docs/DOC-2002_REQ-1002_settlement_instruction_letter.txt",
+      "sha256": "4deed2cb5795bbebc25cfc2866877d12e5d430eabf547d5c74ab2ca3c8d23e80",
+      "expected_sha256": "4deed2cb5795bbebc25cfc2866877d12e5d430eabf547d5c74ab2ca3c8d23e80",
+      "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+      "file_format": "TXT",
+      "extracted_value": "121000248",
+      "signature_verified": "Y",
+      "document_status": "ACCEPTED",
+      "doc_customer_id": "CUST-9002",
+      "uploaded_at": "2026-01-06T09:45:00Z",
+      "expires_at": "2026-06-30T23:59:59Z",
+      "hash_verified": "Y",
+      "synthetic_flag": "Y"
+    },
+    {
+      "request_id": "REQ-1003",
+      "request_change_id": 7,
+      "document_ref": "docs/DOC-2003_REQ-1003_settlement_instruction_letter.txt",
+      "sha256": "0d5a93a8e2766741b4d3e07f1a813344e0c1e6e74b24de4e4399881058527a24",
+      "expected_sha256": "0d5a93a8e2766741b4d3e07f1a813344e0c1e6e74b24de4e4399881058527a24",
+      "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+      "file_format": "TXT",
+      "extracted_value": "121000248",
+      "signature_verified": "Y",
+      "document_status": "ACCEPTED",
+      "doc_customer_id": "CUST-9003",
+      "uploaded_at": "2026-01-07T09:45:00Z",
+      "expires_at": "2026-06-30T23:59:59Z",
+      "hash_verified": "Y",
+      "synthetic_flag": "Y"
+    },
+    {
+      "request_id": "REQ-1004",
+      "request_change_id": 10,
+      "document_ref": "docs/DOC-2004_REQ-1004_delivery_preference_form.txt",
+      "sha256": "5477e062918fe9a51fce89fa4591bf47b3371ea71d7003109e43df1b4f3e8a08",
+      "expected_sha256": "5477e062918fe9a51fce89fa4591bf47b3371ea71d7003109e43df1b4f3e8a08",
+      "document_type": "DELIVERY_PREFERENCE_FORM",
+      "file_format": "TXT",
+      "extracted_value": "Mail",
+      "signature_verified": "Y",
+      "document_status": "ACCEPTED",
+      "doc_customer_id": "CUST-9004",
+      "uploaded_at": "2026-01-08T09:45:00Z",
+      "expires_at": "2026-06-30T23:59:59Z",
+      "hash_verified": "Y",
+      "synthetic_flag": "Y"
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario_id": "REQ-2001",
+      "scenario_key": "old-value-mismatch",
+      "category": "core_reason_code",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2001",
+        "customer_id": "CUST-9101",
+        "requestor_id": "NAC201",
+        "approver_id": "NAC910",
+        "approved_at": "2026-02-01T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 101,
+          "request_id": "REQ-2001",
+          "customer_id": "CUST-9101",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 101,
+          "request_id": "REQ-2001",
+          "Request_id": "Request-2001",
+          "company_id": "CUST-9101",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "099999999",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-01T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2001",
+          "request_change_id": 101,
+          "document_ref": "DOC-3001_REQ-2001.pdf",
+          "sha256": "2153102682f943da952b06b8deab1940080f387c4ebc34208b6cbdda2d350bd2",
+          "expected_sha256": "2153102682f943da952b06b8deab1940080f387c4ebc34208b6cbdda2d350bd2",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9101",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "OLD_VALUE_MISMATCH"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Audit old_value (099999999) differs from request current_value (011000015) under old_value_must_match=true"
+      }
+    },
+    {
+      "scenario_id": "REQ-2002",
+      "scenario_key": "invalid-format-aba-checksum",
+      "category": "core_reason_code",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2002",
+        "customer_id": "CUST-9102",
+        "requestor_id": "NAC202",
+        "approver_id": "NAC911",
+        "approved_at": "2026-02-02T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 102,
+          "request_id": "REQ-2002",
+          "customer_id": "CUST-9102",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000249",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 102,
+          "request_id": "REQ-2002",
+          "Request_id": "Request-2002",
+          "company_id": "CUST-9102",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000249",
+          "event_timestamp": "2026-02-02T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2002",
+          "request_change_id": 102,
+          "document_ref": "DOC-3002_REQ-2002.csv",
+          "sha256": "763c4ba381d476b06103fd7a714b350a122c9067ef501a216ca5490932fe1381",
+          "expected_sha256": "763c4ba381d476b06103fd7a714b350a122c9067ef501a216ca5490932fe1381",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "CSV",
+          "extracted_value": "121000249",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9102",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "INVALID_FORMAT"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Routing number 121000249 matches request but fails ABA 3-7-1 checksum"
+      }
+    },
+    {
+      "scenario_id": "REQ-2003",
+      "scenario_key": "invalid-format-excel-scientific",
+      "category": "core_reason_code",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2003",
+        "customer_id": "CUST-9103",
+        "requestor_id": "NAC203",
+        "approver_id": "NAC912",
+        "approved_at": "2026-02-03T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 103,
+          "request_id": "REQ-2003",
+          "customer_id": "CUST-9103",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "1.21E+08",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 103,
+          "request_id": "REQ-2003",
+          "Request_id": "Request-2003",
+          "company_id": "CUST-9103",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-03T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2003",
+          "request_change_id": 103,
+          "document_ref": "DOC-3003_REQ-2003.xlsx",
+          "sha256": "a1cd23ef3e19e6b7db866897cdbae5e02ab7b111d537200d3af97ffb361ae32d",
+          "expected_sha256": "a1cd23ef3e19e6b7db866897cdbae5e02ab7b111d537200d3af97ffb361ae32d",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "XLSX",
+          "extracted_value": "1.21E+08",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9103",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "INVALID_FORMAT"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Excel scientific notation (1.21E+08) cannot be trusted as routing number text"
+      }
+    },
+    {
+      "scenario_id": "REQ-2004",
+      "scenario_key": "multiple-changes-conflicting",
+      "category": "core_reason_code",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2004",
+        "customer_id": "CUST-9104",
+        "requestor_id": "NAC204",
+        "approver_id": "NAC913",
+        "approved_at": "2026-02-04T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 104,
+          "request_id": "REQ-2004",
+          "customer_id": "CUST-9104",
+          "field_code": "ACH_HOLD",
+          "field_label": "ACH Hold",
+          "change_action": "UPDATE",
+          "current_value": "N",
+          "requested_value": "Y",
+          "data_type": "BOOLEAN",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 0,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 104,
+          "request_id": "REQ-2004",
+          "Request_id": "Request-2004",
+          "company_id": "CUST-9104",
+          "updated column": "ACH_HOLD",
+          "action_type": "CHANGE",
+          "old_value": "N",
+          "new_value": "Y",
+          "event_timestamp": "2026-02-04T10:00:00Z"
+        },
+        {
+          "audit_event_id": 105,
+          "request_id": "REQ-2004",
+          "Request_id": "Request-2004",
+          "company_id": "CUST-9104",
+          "updated column": "ACH_HOLD",
+          "action_type": "CHANGE",
+          "old_value": "Y",
+          "new_value": "N",
+          "event_timestamp": "2026-02-04T10:01:00Z"
+        }
+      ],
+      "evidence_rows": [],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "MULTIPLE_CHANGES"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "ACH_HOLD changed twice (N->Y, then Y->N); engine never guesses which event counts"
+      }
+    },
+    {
+      "scenario_id": "REQ-2005",
+      "scenario_key": "unknown-field-ambiguous-ml",
+      "category": "core_reason_code",
+      "stage": "3_ADMIN_ML_ALIAS",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2005",
+        "customer_id": "CUST-9105",
+        "requestor_id": "NAC205",
+        "approver_id": "NAC914",
+        "approved_at": "2026-02-05T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 105,
+          "request_id": "REQ-2005",
+          "customer_id": "CUST-9105",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 106,
+          "request_id": "REQ-2005",
+          "Request_id": "Request-2005",
+          "company_id": "CUST-9105",
+          "updated column": "Sett_Rtg_Code",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-05T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2005",
+          "request_change_id": 105,
+          "document_ref": "DOC-3005_REQ-2005.pdf",
+          "sha256": "7d6d0ace180b80a09f3e3d8a57a271f732250415b6a79524349f692712fbb9df",
+          "expected_sha256": "7d6d0ace180b80a09f3e3d8a57a271f732250415b6a79524349f692712fbb9df",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9105",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [
+        {
+          "control_type": "ML_ALIAS_SUGGESTION",
+          "status": "AMBIGUOUS_CANDIDATES",
+          "detail": "Sett_Rtg_Code -> settlement_routing (0.54) vs settlement_account (0.51); Admin manual map required"
+        }
+      ],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "UNKNOWN_FIELD",
+          "NOT_IMPLEMENTED"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Unmapped column Sett_Rtg_Code raises UNKNOWN_FIELD (I3) and escalates close ML candidates to Admin"
+      }
+    },
+    {
+      "scenario_id": "REQ-2006",
+      "scenario_key": "unknown-value-code-table",
+      "category": "core_reason_code",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2006",
+        "customer_id": "CUST-9106",
+        "requestor_id": "NAC206",
+        "approver_id": "NAC915",
+        "approved_at": "2026-02-06T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 106,
+          "request_id": "REQ-2006",
+          "customer_id": "CUST-9106",
+          "field_code": "DELIVERY_METHOD",
+          "field_label": "Delivery Method",
+          "change_action": "UPDATE",
+          "current_value": "Email",
+          "requested_value": "Mail",
+          "data_type": "CODE",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 0,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 107,
+          "request_id": "REQ-2006",
+          "Request_id": "Request-2006",
+          "company_id": "CUST-9106",
+          "updated column": "DELIVERY_METHOD",
+          "action_type": "CHANGE",
+          "old_value": "03",
+          "new_value": "99",
+          "event_timestamp": "2026-02-06T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "UNKNOWN_VALUE"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Code 99 is not in delivery_codes table ({01: Mail, 03: Email})"
+      }
+    },
+    {
+      "scenario_id": "REQ-2007",
+      "scenario_key": "unsupported-action",
+      "category": "core_reason_code",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2007",
+        "customer_id": "CUST-9107",
+        "requestor_id": "NAC207",
+        "approver_id": "NAC916",
+        "approved_at": "2026-02-07T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 107,
+          "request_id": "REQ-2007",
+          "customer_id": "CUST-9107",
+          "field_code": "ACH_HOLD",
+          "field_label": "ACH Hold",
+          "change_action": "ARCHIVE",
+          "current_value": "N",
+          "requested_value": "Y",
+          "data_type": "BOOLEAN",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 0,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 108,
+          "request_id": "REQ-2007",
+          "Request_id": "Request-2007",
+          "company_id": "CUST-9107",
+          "updated column": "ACH_HOLD",
+          "action_type": "ARCHIVE",
+          "old_value": "N",
+          "new_value": "Y",
+          "event_timestamp": "2026-02-07T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "UNSUPPORTED_ACTION"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "change_action ARCHIVE is outside supported actions (UPDATE, ADD, DELETE)"
+      }
+    },
+    {
+      "scenario_id": "REQ-2008",
+      "scenario_key": "key-conflict-wrong-customer",
+      "category": "core_reason_code",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2008",
+        "customer_id": "CUST-9108",
+        "requestor_id": "NAC208",
+        "approver_id": "NAC917",
+        "approved_at": "2026-02-08T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 108,
+          "request_id": "REQ-2008",
+          "customer_id": "CUST-9108",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 109,
+          "request_id": "REQ-2008",
+          "Request_id": "Request-2008",
+          "company_id": "CUST-9998",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-08T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2008",
+          "request_change_id": 108,
+          "document_ref": "DOC-3008_REQ-2008.pdf",
+          "sha256": "17c0a1d21771750b69d6b50b115fe46ca4e3e7564105c7eaae557542d6cbdbd2",
+          "expected_sha256": "17c0a1d21771750b69d6b50b115fe46ca4e3e7564105c7eaae557542d6cbdbd2",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9108",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "KEY_CONFLICT"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Audit company_id (CUST-9998) disagrees with request customer_id (CUST-9108); halted before field pairing"
+      }
+    },
+    {
+      "scenario_id": "REQ-2009",
+      "scenario_key": "key-conflict-request-ref-mismatch",
+      "category": "core_reason_code",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2009",
+        "customer_id": "CUST-9109",
+        "requestor_id": "NAC209",
+        "approver_id": "NAC918",
+        "approved_at": "2026-02-09T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 109,
+          "request_id": "REQ-2009",
+          "customer_id": "CUST-9109",
+          "field_code": "ACH_HOLD",
+          "field_label": "ACH Hold",
+          "change_action": "UPDATE",
+          "current_value": "N",
+          "requested_value": "Y",
+          "data_type": "BOOLEAN",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 0,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 110,
+          "request_id": "REQ-2009",
+          "Request_id": "Request-9999",
+          "company_id": "CUST-9109",
+          "updated column": "ACH_HOLD",
+          "action_type": "CHANGE",
+          "old_value": "N",
+          "new_value": "Y",
+          "event_timestamp": "2026-02-09T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "KEY_CONFLICT"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Audit request_id (REQ-2009) and Request_id (Request-9999) disagree; event cannot be trusted"
+      }
+    },
+    {
+      "scenario_id": "REQ-2010",
+      "scenario_key": "input-rejected-source-unreadable",
+      "category": "core_reason_code",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2010",
+        "customer_id": "CUST-9110",
+        "requestor_id": "NAC210",
+        "approver_id": "NAC919",
+        "approved_at": "2026-02-10T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 110,
+          "request_id": "REQ-2010",
+          "customer_id": "CUST-9110",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [],
+      "evidence_rows": [],
+      "supplemental_controls": [
+        {
+          "control_type": "SOURCE_READINESS_CHECK",
+          "status": "SOURCE_UNREADABLE",
+          "detail": "Audit feed header-only / unreadable; never guessed as NOT_IMPLEMENTED"
+        }
+      ],
+      "expected": {
+        "verdict": "VALIDATION_INCOMPLETE",
+        "reason_codes": [
+          "INPUT_REJECTED"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Source feed unreadable or empty; run marked Validation incomplete so Checker retries"
+      }
+    },
+    {
+      "scenario_id": "REQ-2011",
+      "scenario_key": "evidence-value-mismatch",
+      "category": "evidence_lifecycle",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2011",
+        "customer_id": "CUST-9111",
+        "requestor_id": "NAC211",
+        "approver_id": "NAC920",
+        "approved_at": "2026-02-11T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 111,
+          "request_id": "REQ-2011",
+          "customer_id": "CUST-9111",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 111,
+          "request_id": "REQ-2011",
+          "Request_id": "Request-2011",
+          "company_id": "CUST-9111",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-11T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2011",
+          "request_change_id": 111,
+          "document_ref": "DOC-3011_REQ-2011.pdf",
+          "sha256": "8c9a8fe7a2ff2fe3fff318fc441b0f06fb6b8fa827e62de43fd86402b7a93f14",
+          "expected_sha256": "8c9a8fe7a2ff2fe3fff318fc441b0f06fb6b8fa827e62de43fd86402b7a93f14",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "111000025",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9111",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "EVIDENCE_MISSING",
+          "VALUE_MISMATCH"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Supporting letter states 111000025 while request and audit use 121000248"
+      }
+    },
+    {
+      "scenario_id": "REQ-2012",
+      "scenario_key": "evidence-unsigned-rejected",
+      "category": "evidence_lifecycle",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2012",
+        "customer_id": "CUST-9112",
+        "requestor_id": "NAC212",
+        "approver_id": "NAC921",
+        "approved_at": "2026-02-12T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 112,
+          "request_id": "REQ-2012",
+          "customer_id": "CUST-9112",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 112,
+          "request_id": "REQ-2012",
+          "Request_id": "Request-2012",
+          "company_id": "CUST-9112",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-12T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2012",
+          "request_change_id": 112,
+          "document_ref": "DOC-3012_REQ-2012.docx",
+          "sha256": "e3c4b691064d8066303c83d2789b785785bfcb9024877a64233db19b6d6b1519",
+          "expected_sha256": "e3c4b691064d8066303c83d2789b785785bfcb9024877a64233db19b6d6b1519",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "DOCX",
+          "extracted_value": "121000248",
+          "signature_verified": "N",
+          "document_status": "REJECTED",
+          "doc_customer_id": "CUST-9112",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "EVIDENCE_MISSING"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Supporting DOCX document lacks verified signature and is REJECTED"
+      }
+    },
+    {
+      "scenario_id": "REQ-2013",
+      "scenario_key": "evidence-sha256-tampered",
+      "category": "evidence_lifecycle",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2013",
+        "customer_id": "CUST-9113",
+        "requestor_id": "NAC213",
+        "approver_id": "NAC922",
+        "approved_at": "2026-02-13T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 113,
+          "request_id": "REQ-2013",
+          "customer_id": "CUST-9113",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 113,
+          "request_id": "REQ-2013",
+          "Request_id": "Request-2013",
+          "company_id": "CUST-9113",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-13T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2013",
+          "request_change_id": 113,
+          "document_ref": "DOC-3013_REQ-2013.pdf",
+          "sha256": "9482aaa30b9324714a728571a6a5bf70d093f42b6bce7971cdb561b786a71478",
+          "expected_sha256": "09bd893bdefe929bfa97e6f6bcdf3d053fdca5460aff62d89acc96ffecc10939",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9113",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "N",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "EVIDENCE_MISSING"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Stored evidence sha256 does not match upload-time digest (altered document)"
+      }
+    },
+    {
+      "scenario_id": "REQ-2014",
+      "scenario_key": "evidence-expired",
+      "category": "evidence_lifecycle",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2014",
+        "customer_id": "CUST-9114",
+        "requestor_id": "NAC214",
+        "approver_id": "NAC923",
+        "approved_at": "2026-02-14T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 114,
+          "request_id": "REQ-2014",
+          "customer_id": "CUST-9114",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 114,
+          "request_id": "REQ-2014",
+          "Request_id": "Request-2014",
+          "company_id": "CUST-9114",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-14T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2014",
+          "request_change_id": 114,
+          "document_ref": "DOC-3014_REQ-2014.pdf",
+          "sha256": "dc60339be2c6de02719d4da0defbc0790c9f4c023c952d93dee39376a6ace3ac",
+          "expected_sha256": "dc60339be2c6de02719d4da0defbc0790c9f4c023c952d93dee39376a6ace3ac",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9114",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-01-15T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "EVIDENCE_MISSING"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Supporting document expired 2026-01-15 before request date 2026-02-14"
+      }
+    },
+    {
+      "scenario_id": "REQ-2015",
+      "scenario_key": "evidence-wrong-customer",
+      "category": "evidence_lifecycle",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2015",
+        "customer_id": "CUST-9115",
+        "requestor_id": "NAC215",
+        "approver_id": "NAC924",
+        "approved_at": "2026-02-15T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 115,
+          "request_id": "REQ-2015",
+          "customer_id": "CUST-9115",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 115,
+          "request_id": "REQ-2015",
+          "Request_id": "Request-2015",
+          "company_id": "CUST-9115",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-15T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2015",
+          "request_change_id": 115,
+          "document_ref": "DOC-3015_REQ-2015.xlsx",
+          "sha256": "ad03438e0d6764e4f0a86e5f028494b20d4fed9ed75fbceb1cc3292337a008d5",
+          "expected_sha256": "ad03438e0d6764e4f0a86e5f028494b20d4fed9ed75fbceb1cc3292337a008d5",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "XLSX",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9999",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "KEY_CONFLICT",
+          "EVIDENCE_MISSING"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Evidence document belongs to CUST-9999 instead of CUST-9115"
+      }
+    },
+    {
+      "scenario_id": "REQ-2016",
+      "scenario_key": "evidence-wrong-doc-type",
+      "category": "evidence_lifecycle",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2016",
+        "customer_id": "CUST-9116",
+        "requestor_id": "NAC216",
+        "approver_id": "NAC925",
+        "approved_at": "2026-02-16T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 116,
+          "request_id": "REQ-2016",
+          "customer_id": "CUST-9116",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 116,
+          "request_id": "REQ-2016",
+          "Request_id": "Request-2016",
+          "company_id": "CUST-9116",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-16T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2016",
+          "request_change_id": 116,
+          "document_ref": "DOC-3016_REQ-2016.pdf",
+          "sha256": "94d14acb77869dc0173373ce922e49ee4ff7e9ee1b35ba18ddd591dd9fb0c299",
+          "expected_sha256": "94d14acb77869dc0173373ce922e49ee4ff7e9ee1b35ba18ddd591dd9fb0c299",
+          "document_type": "DELIVERY_PREFERENCE_FORM",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9116",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "EVIDENCE_MISSING"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "DELIVERY_PREFERENCE_FORM uploaded where SETTLEMENT_INSTRUCTION_LETTER is required"
+      }
+    },
+    {
+      "scenario_id": "REQ-2017",
+      "scenario_key": "evidence-uploaded-after-impl",
+      "category": "evidence_lifecycle",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2017",
+        "customer_id": "CUST-9117",
+        "requestor_id": "NAC217",
+        "approver_id": "NAC926",
+        "approved_at": "2026-02-17T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 117,
+          "request_id": "REQ-2017",
+          "customer_id": "CUST-9117",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 117,
+          "request_id": "REQ-2017",
+          "Request_id": "Request-2017",
+          "company_id": "CUST-9117",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-17T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2017",
+          "request_change_id": 117,
+          "document_ref": "DOC-3017_REQ-2017.pdf",
+          "sha256": "5e344745cb131240db36258d9764d35808cf9e64a58ffc45003d3f30e6c11297",
+          "expected_sha256": "5e344745cb131240db36258d9764d35808cf9e64a58ffc45003d3f30e6c11297",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9117",
+          "uploaded_at": "2026-02-17T14:00:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "EVIDENCE_MISSING"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Retroactive evidence uploaded at 14:00 after change was implemented at 10:00"
+      }
+    },
+    {
+      "scenario_id": "REQ-2018",
+      "scenario_key": "evidence-unsupported-format-or-corrupt",
+      "category": "evidence_lifecycle",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2018",
+        "customer_id": "CUST-9118",
+        "requestor_id": "NAC218",
+        "approver_id": "NAC927",
+        "approved_at": "2026-02-18T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 118,
+          "request_id": "REQ-2018",
+          "customer_id": "CUST-9118",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 118,
+          "request_id": "REQ-2018",
+          "Request_id": "Request-2018",
+          "company_id": "CUST-9118",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-18T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2018",
+          "request_change_id": 118,
+          "document_ref": "DOC-3018_REQ-2018.zip",
+          "sha256": "74ef0797c053ce686292e29c4bf3788681a71e88cee590eb74ccff51704f7eee",
+          "expected_sha256": "74ef0797c053ce686292e29c4bf3788681a71e88cee590eb74ccff51704f7eee",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "ZIP",
+          "extracted_value": "",
+          "signature_verified": "N",
+          "document_status": "REJECTED",
+          "doc_customer_id": "CUST-9118",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [],
+      "expected": {
+        "verdict": "VALIDATION_INCOMPLETE",
+        "reason_codes": [
+          "INPUT_REJECTED"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Unsupported archive format ZIP rejected at ingestion (allowed: PDF, CSV, TSV, XLSX, DOCX, EML, JSON, JSONL, TXT)"
+      }
+    },
+    {
+      "scenario_id": "REQ-2019",
+      "scenario_key": "segregation-of-duties-violation",
+      "category": "banking_controls",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2019",
+        "customer_id": "CUST-9119",
+        "requestor_id": "NAC219",
+        "approver_id": "NAC219",
+        "approved_at": "2026-02-19T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 119,
+          "request_id": "REQ-2019",
+          "customer_id": "CUST-9119",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 119,
+          "request_id": "REQ-2019",
+          "Request_id": "Request-2019",
+          "company_id": "CUST-9119",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-19T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2019",
+          "request_change_id": 119,
+          "document_ref": "DOC-3019_REQ-2019.pdf",
+          "sha256": "b8800b3abf63582a1bbcea013bc7fb5613f3bce71e5742826aab0df30aa8693a",
+          "expected_sha256": "b8800b3abf63582a1bbcea013bc7fb5613f3bce71e5742826aab0df30aa8693a",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9119",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [
+        {
+          "control_type": "SEGREGATION_OF_DUTIES",
+          "status": "VIOLATION",
+          "detail": "requestor_id == approver_id (NAC219); application layer blocks self-approval"
+        }
+      ],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "KEY_CONFLICT"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Requestor and approver are the same staff ID (NAC219)"
+      }
+    },
+    {
+      "scenario_id": "REQ-2020",
+      "scenario_key": "secondary-approval-two-checkers-required",
+      "category": "banking_controls",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2020",
+        "customer_id": "CUST-9120",
+        "requestor_id": "NAC220",
+        "approver_id": "NAC928",
+        "approved_at": "2026-02-20T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 120,
+          "request_id": "REQ-2020",
+          "customer_id": "CUST-9120",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 1,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 120,
+          "request_id": "REQ-2020",
+          "Request_id": "Request-2020",
+          "company_id": "CUST-9120",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-20T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2020",
+          "request_change_id": 120,
+          "document_ref": "DOC-3020_REQ-2020.pdf",
+          "sha256": "d2500b493130983c21c4f9a9b46fa36f4e6e955eac8880d3635c934da80833d9",
+          "expected_sha256": "d2500b493130983c21c4f9a9b46fa36f4e6e955eac8880d3635c934da80833d9",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9120",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [
+        {
+          "control_type": "SECONDARY_APPROVAL_MEMO",
+          "status": "MISSING",
+          "detail": "secondary_approval_required=1 raises min_checkers to 2 (I5) and requires secondary memo"
+        }
+      ],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "EVIDENCE_MISSING"
+        ],
+        "min_checkers": 2,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "secondary_approval_required=1 requires 2 distinct Checkers (I5) and secondary approval evidence"
+      }
+    },
+    {
+      "scenario_id": "REQ-2021",
+      "scenario_key": "callback-and-signatory-failed",
+      "category": "banking_controls",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2021",
+        "customer_id": "CUST-9121",
+        "requestor_id": "NAC221",
+        "approver_id": "NAC929",
+        "approved_at": "2026-02-21T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 121,
+          "request_id": "REQ-2021",
+          "customer_id": "CUST-9121",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 121,
+          "request_id": "REQ-2021",
+          "Request_id": "Request-2021",
+          "company_id": "CUST-9121",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-21T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2021",
+          "request_change_id": 121,
+          "document_ref": "DOC-3021_REQ-2021.pdf",
+          "sha256": "61b6497a46fa8b13d28f0611e73215d9be43bfb84f5519e926790c8f8929f412",
+          "expected_sha256": "61b6497a46fa8b13d28f0611e73215d9be43bfb84f5519e926790c8f8929f412",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9121",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [
+        {
+          "control_type": "CALLBACK_VERIFICATION_LOG",
+          "status": "FAILED",
+          "detail": "Customer did not confirm routing change on registered KYC phone"
+        },
+        {
+          "control_type": "AUTHORIZED_SIGNATORY_LIST",
+          "status": "REVOKED",
+          "detail": "Signer SIG-4410 authority revoked 2026-01-20"
+        }
+      ],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "EVIDENCE_MISSING"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Mandatory KYC callback failed and document signer authority was revoked"
+      }
+    },
+    {
+      "scenario_id": "REQ-2022",
+      "scenario_key": "ach-hold-lift-clearance-missing",
+      "category": "banking_controls",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2022",
+        "customer_id": "CUST-9122",
+        "requestor_id": "NAC222",
+        "approver_id": "NAC930",
+        "approved_at": "2026-02-22T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 122,
+          "request_id": "REQ-2022",
+          "customer_id": "CUST-9122",
+          "field_code": "ACH_HOLD",
+          "field_label": "ACH Hold",
+          "change_action": "UPDATE",
+          "current_value": "Y",
+          "requested_value": "N",
+          "data_type": "BOOLEAN",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 122,
+          "request_id": "REQ-2022",
+          "Request_id": "Request-2022",
+          "company_id": "CUST-9122",
+          "updated column": "ACH_HOLD",
+          "action_type": "CHANGE",
+          "old_value": "Y",
+          "new_value": "N",
+          "event_timestamp": "2026-02-22T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [],
+      "supplemental_controls": [
+        {
+          "control_type": "ACH_RISK_CLEARANCE",
+          "status": "MISSING",
+          "detail": "No fraud/compliance clearance on file to lift ACH_HOLD (Y->N)"
+        }
+      ],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "EVIDENCE_MISSING"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Lifting ACH_HOLD requires ACH_RISK_CLEARANCE evidence"
+      }
+    },
+    {
+      "scenario_id": "REQ-2023",
+      "scenario_key": "email-unverified-domain",
+      "category": "banking_controls",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2023",
+        "customer_id": "CUST-9123",
+        "requestor_id": "NAC223",
+        "approver_id": "NAC931",
+        "approved_at": "2026-02-23T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 123,
+          "request_id": "REQ-2023",
+          "customer_id": "CUST-9123",
+          "field_code": "DELIVERY_METHOD",
+          "field_label": "Delivery Method",
+          "change_action": "UPDATE",
+          "current_value": "Email",
+          "requested_value": "Mail",
+          "data_type": "CODE",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 123,
+          "request_id": "REQ-2023",
+          "Request_id": "Request-2023",
+          "company_id": "CUST-9123",
+          "updated column": "DELIVERY_METHOD",
+          "action_type": "CHANGE",
+          "old_value": "03",
+          "new_value": "01",
+          "event_timestamp": "2026-02-23T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2023",
+          "request_change_id": 123,
+          "document_ref": "DOC-3023_REQ-2023.eml",
+          "sha256": "fb6b39ab528847d8ebab209a488622b2e601deecf6449f2b418cbfc701139cad",
+          "expected_sha256": "fb6b39ab528847d8ebab209a488622b2e601deecf6449f2b418cbfc701139cad",
+          "document_type": "CUSTOMER_REQUEST_EMAIL",
+          "file_format": "EML",
+          "extracted_value": "Mail",
+          "signature_verified": "N",
+          "document_status": "REJECTED",
+          "doc_customer_id": "CUST-9123",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [
+        {
+          "control_type": "EMAIL_DOMAIN_CHECK",
+          "status": "DOMAIN_MISMATCH",
+          "detail": "Email sent from unverified free webmail instead of KYC corporate domain"
+        }
+      ],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "EVIDENCE_MISSING"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Customer request EML originates from unverified external domain"
+      }
+    },
+    {
+      "scenario_id": "REQ-2024",
+      "scenario_key": "multi-format-high-risk-pass",
+      "category": "banking_controls",
+      "stage": "2_CHECKER_VALIDATE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2024",
+        "customer_id": "CUST-9124",
+        "requestor_id": "NAC224",
+        "approver_id": "NAC932",
+        "approved_at": "2026-02-24T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 124,
+          "request_id": "REQ-2024",
+          "customer_id": "CUST-9124",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 1,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 124,
+          "request_id": "REQ-2024",
+          "Request_id": "Request-2024",
+          "company_id": "CUST-9124",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "0011000015",
+          "new_value": "0121000248",
+          "event_timestamp": "2026-02-24T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2024",
+          "request_change_id": 124,
+          "document_ref": "DOC-3024_REQ-2024.xlsx",
+          "sha256": "b9222839cdae7650a4cf3c0084ff934e7eee7e35a376f732103ad1967757ba0d",
+          "expected_sha256": "b9222839cdae7650a4cf3c0084ff934e7eee7e35a376f732103ad1967757ba0d",
+          "document_type": "SETTLEMENT_INSTRUCTION_SHEET",
+          "file_format": "XLSX",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9124",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [
+        {
+          "control_type": "CALLBACK_VERIFICATION_LOG",
+          "status": "VERIFIED",
+          "detail": "KYC phone confirmed 121000248"
+        },
+        {
+          "control_type": "AUTHORIZED_SIGNATORY_LIST",
+          "status": "ACTIVE",
+          "detail": "Signer SIG-8820 verified active"
+        },
+        {
+          "control_type": "ABA_DIRECTORY_VERIFICATION",
+          "status": "ACTIVE_ROUTING",
+          "detail": "Fedwire/ACH participant active"
+        },
+        {
+          "control_type": "SECONDARY_APPROVAL_MEMO",
+          "status": "APPROVED",
+          "detail": "Second Checker NAC990 approved"
+        }
+      ],
+      "expected": {
+        "verdict": "PASS",
+        "reason_codes": [
+          "MATCH"
+        ],
+        "min_checkers": 2,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "High-risk XLSX settlement change passes all normalisation, evidence, and 2-Checker controls"
+      }
+    },
+    {
+      "scenario_id": "REQ-2025",
+      "scenario_key": "rule-prospective-grandfathered",
+      "category": "rule_governance",
+      "stage": "3_ADMIN_RULE_REPLAY",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2025",
+        "customer_id": "CUST-9125",
+        "requestor_id": "NAC225",
+        "approver_id": "NAC933",
+        "approved_at": "2026-02-26T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 125,
+          "request_id": "REQ-2025",
+          "customer_id": "CUST-9125",
+          "field_code": "DELIVERY_METHOD",
+          "field_label": "Delivery Method",
+          "change_action": "UPDATE",
+          "current_value": "Email",
+          "requested_value": "Mail",
+          "data_type": "CODE",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 0,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 125,
+          "request_id": "REQ-2025",
+          "Request_id": "Request-2025",
+          "company_id": "CUST-9125",
+          "updated column": "DELIVERY_METHOD",
+          "action_type": "CHANGE",
+          "old_value": "03",
+          "new_value": "01",
+          "event_timestamp": "2026-02-26T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [],
+      "supplemental_controls": [
+        {
+          "control_type": "RULE_VERSION_SNAPSHOT",
+          "status": "GRANDFATHERED",
+          "detail": "Evaluated under 2026-12-05.1 before prospective 2026-12-06.1 (effective 2026-03-01); original PASS persists"
+        }
+      ],
+      "expected": {
+        "verdict": "PASS",
+        "reason_codes": [
+          "MATCH"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Historical decision stays pinned to ruleset 2026-12-05.1 after prospective rule tightening"
+      }
+    },
+    {
+      "scenario_id": "REQ-2026",
+      "scenario_key": "rule-retrospective-revalidation-preserved",
+      "category": "rule_governance",
+      "stage": "3_ADMIN_RULE_REPLAY",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2026",
+        "customer_id": "CUST-9126",
+        "requestor_id": "NAC226",
+        "approver_id": "NAC934",
+        "approved_at": "2026-02-27T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 126,
+          "request_id": "REQ-2026",
+          "customer_id": "CUST-9126",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 126,
+          "request_id": "REQ-2026",
+          "Request_id": "Request-2026",
+          "company_id": "CUST-9126",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-02-27T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2026",
+          "request_change_id": 126,
+          "document_ref": "DOC-3026_REQ-2026.pdf",
+          "sha256": "b643da667bd4acc56804818b168e0f74fa033bedf816eccf9d3bfa1e8df52f1d",
+          "expected_sha256": "b643da667bd4acc56804818b168e0f74fa033bedf816eccf9d3bfa1e8df52f1d",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9126",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [
+        {
+          "control_type": "RETROSPECTIVE_REVALIDATION_LOG",
+          "status": "REMEDIATION_REQUIRED",
+          "detail": "Original 2026-12-05.1 PASS preserved; retrospective 2026-12-06.2 flags missing callback log"
+        }
+      ],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "EVIDENCE_MISSING"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-06.2",
+        "reason": "Original PASS persists in audit log while retrospective sweep appends remediation finding"
+      }
+    },
+    {
+      "scenario_id": "REQ-2027",
+      "scenario_key": "unapproved-ruleset-decision-blocked",
+      "category": "rule_governance",
+      "stage": "3_ADMIN_RULE_REPLAY",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2027",
+        "customer_id": "CUST-9127",
+        "requestor_id": "NAC227",
+        "approver_id": "NAC935",
+        "approved_at": "2026-03-01T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 127,
+          "request_id": "REQ-2027",
+          "customer_id": "CUST-9127",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 127,
+          "request_id": "REQ-2027",
+          "Request_id": "Request-2027",
+          "company_id": "CUST-9127",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "121000248",
+          "event_timestamp": "2026-03-01T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2027",
+          "request_change_id": 127,
+          "document_ref": "DOC-3027_REQ-2027.pdf",
+          "sha256": "03e3981336755444f12c50ad34444607c59efadaa06aec1b35bd196e51ac93dd",
+          "expected_sha256": "03e3981336755444f12c50ad34444607c59efadaa06aec1b35bd196e51ac93dd",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9127",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [
+        {
+          "control_type": "RULE_CHANGE_APPROVAL",
+          "status": "UNAPPROVED_RULESET",
+          "detail": "Loosening rule edit lacks second-person approval; stamped UNAPPROVED RULESET and decisions disabled"
+        }
+      ],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "INPUT_REJECTED"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-06.3-unapproved",
+        "reason": "Results under an edited, unapproved ruleset are stamped UNAPPROVED RULESET and nobody can decide on them"
+      }
+    },
+    {
+      "scenario_id": "REQ-2028",
+      "scenario_key": "rule-replay-regression-blocked",
+      "category": "rule_governance",
+      "stage": "3_ADMIN_RULE_REPLAY",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2028",
+        "customer_id": "CUST-9128",
+        "requestor_id": "NAC228",
+        "approver_id": "NAC936",
+        "approved_at": "2026-03-02T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 128,
+          "request_id": "REQ-2028",
+          "customer_id": "CUST-9128",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 128,
+          "request_id": "REQ-2028",
+          "Request_id": "Request-2028",
+          "company_id": "CUST-9128",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "091000019",
+          "event_timestamp": "2026-03-02T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2028",
+          "request_change_id": 128,
+          "document_ref": "DOC-3028_REQ-2028.pdf",
+          "sha256": "4bbc4960832ab2228c1547dea95db14a171fd4a2f2fd29ac7c5143387d7ec890",
+          "expected_sha256": "4bbc4960832ab2228c1547dea95db14a171fd4a2f2fd29ac7c5143387d7ec890",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9128",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [
+        {
+          "control_type": "RULE_REPLAY_GATE",
+          "status": "REGRESSION_BLOCKED",
+          "detail": "Proposed loosening rule flipped REQ-1002 mismatch to PASS in Rule Replay; second-person review rejected"
+        }
+      ],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "VALUE_MISMATCH"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Rule Replay caught regression on real mismatch and blocked publication"
+      }
+    },
+    {
+      "scenario_id": "REQ-2029",
+      "scenario_key": "maker-intake-rejected-and-handoff-integrity",
+      "category": "flow_integrity",
+      "stage": "1_MAKER_INTAKE",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2029",
+        "customer_id": "",
+        "requestor_id": "NAC229",
+        "approver_id": "NAC937",
+        "approved_at": "2026-03-03T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 129,
+          "request_id": "REQ-2029",
+          "customer_id": "",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [],
+      "evidence_rows": [],
+      "supplemental_controls": [
+        {
+          "control_type": "MAKER_INTAKE_VALIDATION",
+          "status": "REJECTED_AT_INTAKE",
+          "detail": "Blank customer_id rejected by Maker Core; nothing edited on Maker's behalf"
+        }
+      ],
+      "expected": {
+        "verdict": "REJECTED_AT_INTAKE",
+        "reason_codes": [
+          "INPUT_REJECTED"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Maker intake checks identifiers/required fields and returns exact errors without silently editing"
+      }
+    },
+    {
+      "scenario_id": "REQ-2030",
+      "scenario_key": "checker-decision-note-and-fingerprint",
+      "category": "flow_integrity",
+      "stage": "4_CHECKER_AUDIT_HISTORY",
+      "synthetic_flag": "Y",
+      "request_header": {
+        "request_id": "REQ-2030",
+        "customer_id": "CUST-9130",
+        "requestor_id": "NAC230",
+        "approver_id": "NAC938",
+        "approved_at": "2026-03-04T09:00:00Z"
+      },
+      "request_rows": [
+        {
+          "request_change_id": 130,
+          "request_id": "REQ-2030",
+          "customer_id": "CUST-9130",
+          "field_code": "Settlement Rate",
+          "field_label": "Setl Rt",
+          "change_action": "UPDATE",
+          "current_value": "011000015",
+          "requested_value": "121000248",
+          "data_type": "NUMERIC",
+          "is_required": 1,
+          "secondary_approval_required": 0,
+          "supporting_document_required": 1,
+          "sequence_number": 1
+        }
+      ],
+      "change_log_rows": [
+        {
+          "audit_event_id": 130,
+          "request_id": "REQ-2030",
+          "Request_id": "Request-2030",
+          "company_id": "CUST-9130",
+          "updated column": "Setl Rt",
+          "action_type": "CHANGE",
+          "old_value": "011000015",
+          "new_value": "091000019",
+          "event_timestamp": "2026-03-04T10:00:00Z"
+        }
+      ],
+      "evidence_rows": [
+        {
+          "request_id": "REQ-2030",
+          "request_change_id": 130,
+          "document_ref": "DOC-3030_REQ-2030.pdf",
+          "sha256": "07b662f7a365ccb04e11e50c8ab7c01563ab332dbf5e2d6d4805fe5bedf2f6d3",
+          "expected_sha256": "07b662f7a365ccb04e11e50c8ab7c01563ab332dbf5e2d6d4805fe5bedf2f6d3",
+          "document_type": "SETTLEMENT_INSTRUCTION_LETTER",
+          "file_format": "PDF",
+          "extracted_value": "121000248",
+          "signature_verified": "Y",
+          "document_status": "ACCEPTED",
+          "doc_customer_id": "CUST-9130",
+          "uploaded_at": "2026-02-01T08:45:00Z",
+          "expires_at": "2026-05-01T23:59:59Z",
+          "hash_verified": "Y",
+          "synthetic_flag": "Y"
+        }
+      ],
+      "supplemental_controls": [
+        {
+          "control_type": "CHECKER_DECISION_AUDIT",
+          "status": "NOTE_REQUIRED",
+          "detail": "Approve on EXCEPTION blocked without mandatory justification note pinned to input fingerprint + ruleset version"
+        }
+      ],
+      "expected": {
+        "verdict": "EXCEPTION",
+        "reason_codes": [
+          "VALUE_MISMATCH"
+        ],
+        "min_checkers": 1,
+        "ruleset_version": "2026-12-05.1",
+        "reason": "Checker decision must record a justification note tied to exact input fingerprint and ruleset version"
+      }
+    }
+  ]
+}
