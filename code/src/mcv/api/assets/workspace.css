@@ -113,3 +113,5 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .page-heading p{max-width:62ch;font-size:1rem}
 #refresh{border-color:var(--rule);color:var(--ink-soft);font-size:.84rem}
 #refresh:hover{border-color:var(--ink);color:var(--ink);background:transparent}
+.mast{min-height:68px;border-bottom:1px solid var(--rule);padding:0 max(28px,calc((100vw - 1160px)/2))}
+.landing{max-width:1160px;padding:0 28px 80px}
