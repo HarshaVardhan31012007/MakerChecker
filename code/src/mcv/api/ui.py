@@ -61,7 +61,7 @@ def shell(title, body, role="", page="", staff=""):
 
 
 def landing(role=None):
-    header = f'<header class="mast">{brand()}<span class="environment"><i></i> SIMULATED data</span></header>'
+    header = f'<header class="mast">{brand()}</header>'
     if role:
         content = f"""<main id="mainWorkspace" class="signin" role="main">
 <a class="subtle back" href="/">{icon("arrow")}All workspaces</a><div class="panel login"><span class="role-icon {role}">{icon(role)}</span>
