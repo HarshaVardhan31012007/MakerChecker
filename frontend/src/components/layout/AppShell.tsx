@@ -331,7 +331,7 @@ export function SignInModal() {
           scrypt and <code className="font-mono">HttpOnly</code> cookies.
         </p>
 
-        {appState && !appState.demo_password_configured && (
+        {appState && appState.demo_password_configured === false && (
           <div className="mb-3 pb-2 border-b border-hairline text-[12px] text-ink-secondary">
             <code className="font-mono">DEMO_PASSWORD</code> is not set in the server environment. Sign-in is refused
             until configured.
