@@ -52,7 +52,7 @@ def test_committed_file_is_labelled_simulated_and_holds_no_secrets():
     text = USERS_FILE.read_text(encoding="utf-8")
     assert text.startswith("# SIMULATED demo accounts")
     assert "password:" not in text
-    assert "scrypt" not in text
+    assert "scrypt$" not in text and "password_hash" not in text
 
 
 def test_load_users_returns_copies():
