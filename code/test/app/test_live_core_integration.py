@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 import os
+import json
 from pathlib import Path
 import secrets
 from shutil import copyfile
@@ -144,6 +145,55 @@ def live_environment(tmp_path, monkeypatch):
 
 def test_live_core_and_approved_scoped_alias(live_environment):
     assert exercise_live_alias()["after"] == "PASS"
+
+
+def test_sessions_restart_signout_password_rotation_and_disabling(live_environment, monkeypatch, tmp_path):
+    from mcv.app.accounts import hash_password
+    from mcv.api.pages import SESSION_COOKIE
+
+    credentials = tmp_path / "individual.json"
+    password = secrets.token_urlsafe(24)
+    def change(value):
+        credentials.write_text(json.dumps({"admin1": hash_password(value)} if value else {}), encoding="utf-8")
+
+    change(password)
+    monkeypatch.setenv("MCV_WEB_PASSWORDS_FILE", str(credentials))
+    monkeypatch.setenv("SESSION_SECRET", secrets.token_hex(32))
+    def login(client, value):
+        assert client.post("/api/auth/login", json={"username": "admin1", "password": value}).status_code == 200
+        return client.cookies[SESSION_COOKIE]
+
+    with TestClient(create_app()) as first:
+        original = login(first, password)
+    with TestClient(create_app()) as client:
+        client.cookies.set(SESSION_COOKIE, original, domain="testserver.local", path="/")
+        assert client.get("/api/proposals").status_code == 200
+        assert client.post("/api/auth/logout").status_code == 200
+        client.cookies.set(SESSION_COOKIE, original, domain="testserver.local", path="/")
+        assert client.get("/api/proposals").status_code == 401
+        login(client, password)
+        new_password = secrets.token_urlsafe(24)
+        change(new_password)
+        assert client.get("/api/proposals").status_code == 401
+        login(client, new_password)
+        change(None)
+        assert client.get("/api/proposals").status_code == 401
+
+
+def test_session_expires_after_eight_hours(live_environment, monkeypatch):
+    from types import SimpleNamespace
+    from mcv.api import access
+
+    now = 1_800_000_000
+    monkeypatch.setattr(access, "time", SimpleNamespace(time=lambda: now))
+    monkeypatch.setenv("SESSION_SECRET", secrets.token_hex(32))
+    with TestClient(create_app()) as client:
+        assert client.post("/api/auth/login", json={"username": "checker1", "workspace": "checker",
+                           "password": os.environ["DEMO_PASSWORD"]}).status_code == 200
+        now += 8 * 3600 - 1
+        assert client.get("/api/proposals").status_code == 200
+        now += 1
+        assert client.get("/api/proposals").status_code == 401
 
 
 @pytest.mark.parametrize("kind", ["zero_pad", "code_table_entry"])

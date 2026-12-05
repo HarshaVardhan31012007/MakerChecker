@@ -1,96 +1,33 @@
 """Web UI and JSON API router mounted by mcv.api.main."""
 
 import base64
-import hashlib
-import hmac
 import json
 from dataclasses import asdict, is_dataclass
 from datetime import datetime, timezone
-import os
 from pathlib import Path
+from typing import Literal
+from urllib.parse import quote
 import sqlite3
-import time
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 
-from mcv.app.accounts import ROLES, current_actor, load_users, sign_in
+from mcv.app.accounts import authenticate, workspace_for
 from mcv.app.authz import Actor, Refused as AuthzRefused
-from mcv.app.keys import KeyRefused, get_key
 from mcv.app.masking import mask
 from mcv.app.views import masked_case
 from mcv.app.service import CONFIG, Refused, Unavailable, ValidationIncomplete, optional_module, preview_alias
 from mcv.store import IntegrityError
+from mcv.api.access import TTL as SESSION_TTL_SECONDS, end_session, session_actor, start_session
 
 
 SESSION_COOKIE = "mcv_session"
-SESSION_TTL_SECONDS = 8 * 3600
-
-
-def _session_key() -> bytes:
-    try:
-        return get_key("session")
-    except (KeyRefused, OSError, AttributeError) as error:
-        raise HTTPException(503, "Session key unavailable. Check SESSION_SECRET or the key directory.") from error
-
-
-def _b64_encode(data: bytes) -> str:
-    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
-
-
-def _b64_decode(text: str) -> bytes:
-    padding = "=" * (-len(text) % 4)
-    return base64.urlsafe_b64decode(text + padding)
-
-
-def create_session_token(actor: Actor, *, ttl: int = SESSION_TTL_SECONDS) -> str:
-    payload = json.dumps(
-        {
-            "user": actor.user,
-            "staff_id": actor.staff_id,
-            "role": actor.role,
-            "exp": int(time.time()) + ttl,
-        },
-        separators=(",", ":"),
-        sort_keys=True,
-    ).encode("utf-8")
-    body = _b64_encode(payload)
-    sig = hmac.new(_session_key(), body.encode("ascii"), hashlib.sha256).digest()
-    return f"{body}.{_b64_encode(sig)}"
-
-
-def parse_session_token(token: str) -> dict | None:
-    if not isinstance(token, str) or "." not in token:
-        return None
-    body, sig = token.split(".", 1)
-    expected = _b64_encode(hmac.new(_session_key(), body.encode("ascii"), hashlib.sha256).digest())
-    if not sig.isascii() or not hmac.compare_digest(sig, expected):
-        return None
-    try:
-        data = json.loads(_b64_decode(body).decode("utf-8"))
-    except (ValueError, UnicodeDecodeError):
-        return None
-    if not isinstance(data, dict) or data.get("exp", 0) <= int(time.time()):
-        return None
-    if data.get("role") not in ROLES:
-        return None
-    return {"user": data.get("user"), "staff_id": data.get("staff_id"), "role": data.get("role")}
 
 
 def resolve_actor(request: Request) -> Actor | None:
-    token = request.cookies.get(SESSION_COOKIE)
-    if not token:
-        return None
-    parsed = parse_session_token(token)
-    if parsed is None:
-        return None
-    request.state.actor = parsed
-    try:
-        return current_actor(request)
-    except AuthzRefused:
-        return None
+    return session_actor(request, request.cookies.get(SESSION_COOKIE))
 
 
 def require_actor(request: Request) -> Actor:
@@ -139,6 +76,7 @@ def _decorate_preview_result(result: dict) -> dict:
 
 
 class LoginBody(BaseModel):
+    workspace: Literal['maker', 'checker', 'admin'] | None = None
     username: str = Field(..., min_length=1, max_length=64)
     password: str = Field(..., min_length=1, max_length=1024)
 
@@ -155,6 +93,7 @@ class DecideBody(BaseModel):
 
 
 class ProposeBody(BaseModel):
+    base_hash: str | None = None
     text: str = Field(default="", max_length=1024 * 1024)
     kind: str = Field(default="yaml")
     use_inbox: bool = Field(default=False)
@@ -205,6 +144,13 @@ class _SecurityHeadersRoute(APIRoute):
 router = APIRouter(route_class=_SecurityHeadersRoute)
 
 
+def require_workspace(request, *allowed):
+    actor = require_actor(request)
+    if workspace_for(actor) not in allowed:
+        raise HTTPException(403, "This account cannot access this workspace")
+    return actor
+
+
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
 def workbench_page():
     from mcv.api.ui import render_workbench_html
@@ -225,20 +171,12 @@ def get_state(request: Request):
             health = {"status": "ok" if ready else "baseline_pending", "ready": ready}
         except (Unavailable, IntegrityError, sqlite3.DatabaseError, ValueError, OSError):
             health = {"status": "failed", "ready": False}
-    demo_configured = bool(os.environ.get("DEMO_PASSWORD", "").strip())
-    demo_users = []
-    try:
-        demo_users = [{"username": u["username"], "role": u["role"]} for u in load_users()]
-    except Exception:
-        demo_users = []
     return {
         "health": health,
         "source_status": getattr(request.app.state, "source_status", None),
         "service_available": service is not None and health["status"] != "failed",
-        "startup": startup_info,
+        "startup": startup_info if actor else None,
         "actor": {"user": actor.user, "staff_id": actor.staff_id, "role": actor.role} if actor else None,
-        "demo_password_configured": demo_configured,
-        "demo_users": demo_users,
     }
 
 
@@ -246,14 +184,18 @@ def get_state(request: Request):
 def login(body: LoginBody, request: Request, response: Response):
     service = request.app.state.service
     try:
-        actor = sign_in(body.username.strip(), body.password)
+        account = authenticate(body.username.strip(), body.password)
+        actor = account.actor
+        workspace = workspace_for(actor)
+        if workspace is None or (body.workspace and body.workspace != workspace):
+            raise AuthzRefused("Workspace mismatch")
     except AuthzRefused as error:
         if service:
             service.session_event("sign_in_failed")
-        raise HTTPException(status_code=401, detail="Sign-in failed. Check username, password, and DEMO_PASSWORD.") from error
+        raise HTTPException(status_code=401, detail="Sign-in failed. Check your workspace and credentials.") from error
     except Exception as error:
         _raise_mapped(error)
-    token = create_session_token(actor)
+    token = start_session(request, account, request.cookies.get(SESSION_COOKIE))
     if service:
         service.session_event("sign_in", actor)
     response.set_cookie(
@@ -271,6 +213,7 @@ def login(body: LoginBody, request: Request, response: Response):
 @router.post("/api/auth/logout")
 def logout(request: Request, response: Response):
     actor = resolve_actor(request)
+    end_session(request, request.cookies.get(SESSION_COOKIE))
     if actor and request.app.state.service:
         request.app.state.service.session_event("sign_out", actor)
     response.delete_cookie(key=SESSION_COOKIE, path="/", httponly=True, secure=request.url.scheme == "https", samesite="strict")
@@ -299,7 +242,7 @@ def list_cases(request: Request):
 
 @router.get("/api/analytics/maker")
 def maker_analytics(request: Request):
-    actor = require_actor(request)
+    actor = require_workspace(request, "maker")
     try:
         return require_service(request).maker_analytics(actor)
     except Exception as error:
@@ -308,7 +251,7 @@ def maker_analytics(request: Request):
 
 @router.get("/api/analytics/checker")
 def checker_analytics(request: Request):
-    actor = require_actor(request)
+    actor = require_workspace(request, "checker")
     try:
         return require_service(request).checker_analytics(actor)
     except Exception as error:
@@ -330,14 +273,14 @@ def get_case(request_id: str, request: Request):
     actor = require_actor(request)
     service = require_service(request)
     try:
-        return _decorate_case(service.get_case(actor, request_id))
+        return _decorate_case(service.get_case(actor, request_id, inspect=workspace_for(actor) == 'checker'))
     except Exception as error:
         _raise_mapped(error)
 
 
 @router.post("/api/cases/{request_id}/submit")
 def submit_case(request_id: str, body: SubmitBody, request: Request):
-    actor = require_actor(request)
+    actor = require_workspace(request, "maker")
     service = require_service(request)
     try:
         return _decorate_case(service.submit(actor, request_id, body.submission_id.strip()))
@@ -347,7 +290,7 @@ def submit_case(request_id: str, body: SubmitBody, request: Request):
 
 @router.post("/api/cases/{request_id}/decide")
 def decide_case(request_id: str, body: DecideBody, request: Request):
-    actor = require_actor(request)
+    actor = require_workspace(request, "checker")
     service = require_service(request)
     try:
         return _decorate_case(
@@ -362,11 +305,12 @@ def export_case_packet(request_id: str, request: Request):
     actor = require_actor(request)
     service = require_service(request)
     try:
-        case = service.get_case(actor, request_id)
+        case = service.get_case(actor, request_id, inspect=workspace_for(actor) == 'checker')
         if case.get("can_inspect_values"):
             case = masked_case(case)
         raw_result = dict(case.get("result") or {})
-        masked_customer = raw_result.get("customer_id_masked") or mask(raw_result.pop("customer_id", None))
+        customer_id = raw_result.pop("customer_id", None)
+        masked_customer = raw_result.get("customer_id_masked") or mask(customer_id)
         return {
             "packet_version": 1,
             "label": "SIMULATED",
@@ -393,7 +337,7 @@ def export_case_packet(request_id: str, request: Request):
 
 @router.get("/api/cases/{request_id}/aliases")
 def get_case_aliases(request_id: str, request: Request):
-    actor = require_actor(request)
+    actor = require_workspace(request, "checker")
     service = require_service(request)
     suggest_fn = getattr(service, "suggest_case_aliases", None)
     if not callable(suggest_fn):
@@ -407,7 +351,7 @@ def get_case_aliases(request_id: str, request: Request):
 @router.post("/api/cases/{request_id}/aliases")
 @router.post("/api/cases/{request_id}/aliases/propose")
 def propose_case_alias_route(request_id: str, body: ProposeCaseAliasBody, request: Request):
-    actor = require_actor(request)
+    actor = require_workspace(request, "checker")
     service = require_service(request)
     propose_fn = getattr(service, "propose_case_alias", None)
     if not callable(propose_fn):
@@ -420,7 +364,7 @@ def propose_case_alias_route(request_id: str, body: ProposeCaseAliasBody, reques
 
 @router.post("/api/runs/{run_id}/replay")
 def replay_run(run_id: str, request: Request):
-    actor = require_actor(request)
+    actor = require_workspace(request, "checker", "admin")
     service = require_service(request)
     try:
         return service.replay(actor, run_id)
@@ -497,6 +441,7 @@ def get_rule_drafts(request: Request):
         return {"supported": False, "drafts": [], "evidence_missing_excluded": True}
     try:
         if service is not None and actor is not None and service.startup().get("active_ruleset"):
+            require_workspace(request, "checker", "admin")
             drafts = service.rule_drafts(actor)
             mode = "live"
         else:
@@ -520,14 +465,14 @@ def get_role_analytics(request: Request):
     result = {"maker": None, "checker": None}
     maker_fn = getattr(service, "maker_analytics", None)
     checker_fn = getattr(service, "checker_analytics", None)
-    if callable(maker_fn):
+    if workspace_for(actor) == "maker" and callable(maker_fn):
         try:
             result["maker"] = maker_fn(actor)
         except (Refused, AuthzRefused, PermissionError):
             result["maker"] = None
         except Exception as error:
             _raise_mapped(error)
-    if callable(checker_fn):
+    if workspace_for(actor) == "checker" and callable(checker_fn):
         try:
             result["checker"] = checker_fn(actor)
         except (Refused, AuthzRefused, PermissionError):
@@ -539,7 +484,7 @@ def get_role_analytics(request: Request):
 
 @router.get("/api/proposals")
 def list_proposals(request: Request):
-    actor = require_actor(request)
+    actor = require_workspace(request, "checker", "admin")
     service = require_service(request)
     try:
         return {"proposals": service.list_proposals(actor)}
@@ -565,9 +510,11 @@ def import_baseline(body: ProposeBody, request: Request):
 
 @router.post("/api/proposals")
 def propose_ruleset(body: ProposeBody, request: Request):
-    actor = require_actor(request)
+    actor = require_workspace(request, "checker", "admin")
     service = require_service(request)
     try:
+        if body.base_hash is not None:
+            return service.propose_for_review(actor, body.text, body.kind, body.base_hash)
         if body.use_inbox:
             return service.propose_inbox(actor)
         return service.propose(actor, body.text, body.kind)
@@ -577,7 +524,7 @@ def propose_ruleset(body: ProposeBody, request: Request):
 
 @router.get("/api/proposals/{proposal_id}")
 def replay_proposal(proposal_id: str, request: Request):
-    actor = require_actor(request)
+    actor = require_workspace(request, "checker", "admin")
     service = require_service(request)
     try:
         return service.replay_proposal(actor, proposal_id)
@@ -622,6 +569,7 @@ def suggest_alias(body: SuggestAliasBody, request: Request):
     source = body.source.strip() if isinstance(body.source, str) and body.source.strip() else None
     if service is not None and actor is not None:
         try:
+            require_workspace(request, "checker")
             startup = service.startup()
             if startup.get("active_ruleset"):
                 return {"mode": "live", "can_propose": True, **service.suggest_alias(actor, body.label, source)}
@@ -635,7 +583,7 @@ def suggest_alias(body: SuggestAliasBody, request: Request):
 
 @router.post("/api/aliases/propose")
 def propose_alias(body: ProposeAliasBody, request: Request):
-    actor = require_actor(request)
+    actor = require_workspace(request, "checker")
     service = require_service(request)
     source = body.source.strip() if isinstance(body.source, str) and body.source.strip() else None
     try:
