@@ -63,7 +63,7 @@ def test_db_file_is_private(env):
 
 
 def test_migrate_on_fresh_directory(tmp_path, env):
-    from mcv.store import Store
+    from mcv.store.store import Store
     s = Store(tmp_path / "new" / "mcv.db", env.KEY, tmp_path / "new" / "head.json")
     s.migrate()
     assert s.verify().ok
@@ -72,7 +72,7 @@ def test_migrate_on_fresh_directory(tmp_path, env):
 
 @pytest.mark.parametrize("bad", [b"", b"short", "a-string-key-that-is-long-enough-000"])
 def test_store_refuses_weak_or_wrong_type_key(tmp_path, bad):
-    from mcv.store import Store
+    from mcv.store.store import Store
     with pytest.raises(ValueError):
         Store(tmp_path / "mcv.db", bad, tmp_path / "head.json")
 

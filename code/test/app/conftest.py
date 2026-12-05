@@ -9,18 +9,11 @@ from __future__ import annotations
 import hashlib
 import itertools
 import json
-import sys
 from pathlib import Path
 
 import pytest
 
-# Until the root pytest.ini (pythonpath = code/src) lands on main, make
-# `mcv` importable from here. Harmless once it exists.
-_SRC = Path(__file__).resolve().parents[2] / "src"
-if str(_SRC) not in sys.path:
-    sys.path.insert(0, str(_SRC))
-
-from mcv.store import Store  # noqa: E402
+from mcv.store.store import Store
 
 TEST_KEY = b"store-test-key-0123456789abcdef!!"  # 33 bytes, test only
 OTHER_KEY = b"another-test-key-0123456789abcdef"

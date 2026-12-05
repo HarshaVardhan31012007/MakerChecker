@@ -6,7 +6,8 @@ import sqlite3
 
 import pytest
 
-from mcv.store import NotFound, Refused, Store
+from mcv.store import NotFound, Refused
+from mcv.store.store import Store
 
 
 def _rs(env, label: str) -> dict:

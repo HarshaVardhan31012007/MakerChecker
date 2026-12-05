@@ -17,7 +17,8 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from mcv.store import Store, audit
+from mcv.store import audit
+from mcv.store.store import Store
 
 PROMPT_ACTIONS = {
     "SUBMITTED", "VALIDATION_RUN", "RESULT_OPENED", "DECISION_RECORDED", "ACTION_REFUSED",

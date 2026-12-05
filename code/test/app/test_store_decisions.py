@@ -7,7 +7,8 @@ import threading
 
 import pytest
 
-from mcv.store import Refused, Store
+from mcv.store import Refused
+from mcv.store.store import Store
 
 EXC = [{"field": "settlement_routing", "code": "VALUE_MISMATCH"}]
 
