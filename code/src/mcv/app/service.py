@@ -392,16 +392,13 @@ class Service:
             raise ValueError("Rule publication requires a complete validation replay")
         comparisons = diff_results(before, after)
         current_hash = digest(snapshot)
-        snapshots_by_case = {}
+        historical = {}
         for entry in ledger.events("validation"):
             body = entry["body"]
-            for row in body["results"]:
-                snapshots_by_case[row["request_id"]] = body["snapshot"]
-        historical = {}
-        for request_id, archived in snapshots_by_case.items():
-            snapshot_hash = digest(archived)
+            snapshot_hash = digest(body["snapshot"])
             if snapshot_hash != current_hash:
-                historical.setdefault(snapshot_hash, (archived, set()))[1].add(request_id)
+                ids = historical.setdefault(snapshot_hash, (body["snapshot"], set()))[1]
+                ids.update(row["request_id"] for row in body["results"])
         for snapshot_hash, (archived, request_ids) in historical.items():
             old, _ = self._read(archived, current["raw"])
             new, _ = self._read(archived, proposed)
