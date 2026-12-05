@@ -55,3 +55,5 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 td,.stat strong,.distribution strong{font-variant-numeric:tabular-nums}
 button,.button{font-family:var(--sans);font-weight:500;font-size:.9rem;background:transparent;color:var(--ink);border:1px solid var(--ink);border-radius:3px;padding:.56rem 1rem;gap:.5rem;transition:background-color .18s var(--ease-out),color .18s var(--ease-out),border-color .18s var(--ease-out)}
 button:hover,.button:hover{background:var(--paper-deep)}
+button.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+button.primary:hover{background:var(--teal-ink);border-color:var(--teal-ink)}
