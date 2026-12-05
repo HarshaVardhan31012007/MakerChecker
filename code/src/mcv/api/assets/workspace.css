@@ -191,3 +191,4 @@ details[open]>summary::before{transform:rotate(45deg)}
 .panel>p+.stats,.panel>p+div>.stats{margin-top:18px}
 .stats{max-width:620px}
 .panel label:has(>select){display:grid;gap:4px;max-width:560px}
+.panel textarea{max-width:680px;min-height:84px}
