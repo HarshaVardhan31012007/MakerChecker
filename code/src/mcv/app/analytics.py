@@ -9,6 +9,8 @@ from mcv.app.cases import case_view, verdict
 def current_cases(ledger):
     current = {}
     for run in ledger.events("validation"):
+        if run["body"]["request_id"] is None:
+            current.clear()
         for result in run["body"]["results"]:
             current[result["request_id"]] = (run, result)
     return current
@@ -22,11 +24,11 @@ def maker_dashboard(ledger, staff):
         if body["submitter"] != staff or not body["submission_id"]:
             continue
         request_id = body["request_id"]
-        run, result = current[request_id]
+        run, result = current.get(request_id, (entry, body["results"][0]))
         view = case_view(ledger, run, result)
         submissions.append({"submission_id": body["submission_id"], "request_id": request_id,
                             "submitted_at": entry["at"], "run_id": view["run_id"],
-                            "status": view["status"], "verdict": verdict(result)})
+                            "status": view["status"] if request_id in current else "Archived", "verdict": verdict(result)})
     failures = [{"at": entry["at"], **entry["body"]} for entry in reversed(ledger.events("intake_refused"))
                 if entry["actor"] == staff]
     latest_own_cases = {row["request_id"]: row for row in submissions}

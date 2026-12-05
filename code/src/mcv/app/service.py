@@ -313,11 +313,7 @@ class Service:
     def list_cases(self, actor):
         with self.store.transaction() as ledger:
             self._actor(ledger, actor, "list_cases")
-            current = {}
-            for entry in ledger.events("validation"):
-                for result in entry["body"]["results"]:
-                    current[result["request_id"]] = case_view(ledger, entry, result)
-            rows = [current[key] for key in sorted(current)]
+            rows = [case_view(ledger, run, result) for _, (run, result) in sorted(current_cases(ledger).items())]
             if isinstance(actor, Agent):
                 return [{"verdict": verdict(row["result"]), "status": row["status"]} for row in rows]
             return rows
@@ -653,10 +649,7 @@ class Service:
 
         with self.store.transaction(write=True) as ledger:
             identity = self._actor(ledger, actor, "export_csv")
-            current = {}
-            for entry in ledger.events("validation"):
-                for result in entry["body"]["results"]:
-                    current[result["request_id"]] = case_view(ledger, entry, result)
+            current = {key: case_view(ledger, run, result) for key, (run, result) in current_cases(ledger).items()}
             out = io.StringIO(newline="")
             writer = csv.writer(out)
             writer.writerow(["request_id", "verdict", "status", "approvals", "required_checkers"])

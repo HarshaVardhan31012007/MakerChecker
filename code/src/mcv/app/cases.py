@@ -22,6 +22,8 @@ def current_run(ledger, request_id):
     for entry in reversed(ledger.events("validation")):
         if any(case["request_id"] == request_id for case in entry["body"]["results"]):
             return entry
+        if entry["body"]["request_id"] is None:
+            break
     raise KeyError(request_id)
 
 
