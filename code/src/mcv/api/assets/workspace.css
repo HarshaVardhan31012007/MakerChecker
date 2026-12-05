@@ -150,3 +150,5 @@ nav a svg{width:18px;height:18px;color:var(--faint)}nav a[aria-current] svg{colo
 .login button.primary{width:100%;justify-content:space-between;padding:.85rem 1.1rem;margin-top:8px;font-size:.95rem}
 .login button.primary svg{width:18px;height:18px;transition:transform .35s var(--ease-out)}
 .login button.primary:hover svg{transform:translateX(4px)}
+.feedback,.error{color:var(--alert)}
+.feedback:not(:empty){font-size:.88rem;padding:10px 12px;background:var(--alert-wash);border-radius:2px}
