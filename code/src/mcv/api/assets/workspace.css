@@ -217,3 +217,12 @@ nav a[aria-current]{box-shadow:none}
 .bar{position:static}
 .content{padding:24px 18px 64px}
 }
+@media(max-width:700px){
+.role-row{grid-template-columns:40px 1fr;row-gap:6px;padding:20px 0}
+.role-row p{grid-column:2}
+.role-row .card-link{grid-column:2;justify-self:start}
+.role-row h2{font-size:1.7rem}
+.hero h1{font-size:clamp(3rem,14vw,4rem)}
+.landing{padding:0 20px 56px}
+.mast{padding:0 20px}
+}
