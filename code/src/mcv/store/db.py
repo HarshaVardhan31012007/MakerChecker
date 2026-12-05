@@ -71,6 +71,8 @@ REFUSAL_MESSAGES: dict[str, str] = {
     "refused: reviewer fixed": "A proposal's reviewer never changes.",
     "refused: reviewer not admin": "Only an Admin can approve a rule change.",
     "refused: agent cannot approve": "Agents never approve rule changes.",
+    "refused: auto-publish has no reviewer": "An automatic publication has no reviewer; a reviewed change is APPROVED.",
+    "refused: submission frozen": "A submission cannot change once a run has used it.",
     "refused: agent proposal cannot auto-publish": "Proposals from agents never publish by themselves.",
     "refused: looser change cannot auto-publish": "Only stricter changes publish by themselves.",
     "refused: replay after decision": "The replay of a decided proposal never changes.",

@@ -216,3 +216,11 @@ def test_replay_cannot_change_after_a_decision(env):
     with pytest.raises(Refused) as ei:
         env.store.save_replay(pid, {"cases_changed": []}, env.actor("u-admin2"), env.at())
     assert ei.value.code == "refused: replay after decision"
+
+
+def test_auto_publication_has_no_reviewer(env):
+    pid = env.proposal(_rs(env, "auto"), author="u-checker1", direction="STRICTER")
+    with pytest.raises(Refused) as ei:
+        env.store.set_proposal_state(pid, "AUTO_PUBLISHED", "u-admin2", env.actor("u-admin2"), env.at())
+    assert ei.value.code == "refused: auto-publish has no reviewer"
+    assert _row(env, pid)["state"] == "PROPOSED"

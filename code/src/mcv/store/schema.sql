@@ -236,6 +236,9 @@ CREATE TRIGGER IF NOT EXISTS snapshot_fields_no_replace BEFORE INSERT ON snapsho
 BEGIN
     SELECT RAISE(ABORT, 'append-only: snapshot_fields')
      WHERE EXISTS (SELECT 1 FROM snapshot_fields WHERE submission_id = NEW.submission_id AND line_id = NEW.line_id);
+    -- once a run has used the submission, its snapshot is what was checked; no line is added after
+    SELECT RAISE(ABORT, 'refused: submission frozen')
+     WHERE EXISTS (SELECT 1 FROM runs WHERE submission_id = NEW.submission_id);
 END;
 CREATE TRIGGER IF NOT EXISTS findings_no_replace BEFORE INSERT ON findings
 BEGIN
@@ -393,6 +396,8 @@ BEGIN
     SELECT RAISE(ABORT, 'refused: reviewer not admin')
      WHERE NEW.state IS NOT OLD.state AND NEW.state = 'APPROVED'
        AND (SELECT role FROM users WHERE user_id = NEW.reviewer_id) IS NOT 'ADMIN';
+    SELECT RAISE(ABORT, 'refused: auto-publish has no reviewer')
+     WHERE NEW.state = 'AUTO_PUBLISHED' AND NEW.reviewer_id IS NOT NULL;
     SELECT RAISE(ABORT, 'refused: agent proposal cannot auto-publish')
      WHERE NEW.state = 'AUTO_PUBLISHED' AND OLD.state IS NOT 'AUTO_PUBLISHED' AND NEW.author_type = 'agent';
     SELECT RAISE(ABORT, 'refused: looser change cannot auto-publish')

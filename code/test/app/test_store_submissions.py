@@ -146,3 +146,17 @@ def test_header_staff_ids_are_required(env):
     with pytest.raises((Refused, ValueError)):
         env.store.save_submission(_sub(env, requestor_staff_id=None), env.FIELDS_1001,
                                   env.actor("u-maker1"), env.at())
+
+
+def test_snapshot_is_frozen_once_a_run_uses_it(env):
+    """A line added after the run (e.g. second_approval = 1) would silently change what was checked."""
+    import sqlite3
+    sid = env.submit()
+    env.run(submission_id=sid)
+    conn = env.raw()
+    try:
+        with pytest.raises(sqlite3.IntegrityError, match="^refused: submission frozen$"):
+            conn.execute("INSERT INTO snapshot_fields VALUES (?, '99', 'ach_hold', 'UPDATE', 'N', 'Y', 0, 1, 'x')",
+                         (sid,))
+    finally:
+        conn.close()
