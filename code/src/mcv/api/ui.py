@@ -789,6 +789,7 @@ def render_workbench_html() -> str:
         </span>
         <span id="navCasesCount" class="nav-count">0</span>
       </button>
+      <button class="nav-btn hidden" id="analyticsNav" data-tab="analytics">My analytics</button>
       <button class="nav-btn" data-tab="rules">
         <span class="nav-btn-left">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
@@ -933,6 +934,14 @@ def render_workbench_html() -> str:
         <div id="caseDetailView" class="hidden"></div>
       </section>
 
+      <section id="tab-analytics" class="hidden">
+        <h1>My analytics</h1>
+        <div class="toolbar" aria-label="Analytics views">
+          <button class="btn" id="makerMetrics">Maker submissions</button>
+          <button class="btn" id="checkerMetrics">Checker queue</button>
+        </div>
+        <div class="card" id="analyticsReport" aria-live="polite"></div>
+      </section>
       <!-- TAB: RULES -->
       <section id="tab-rules" class="hidden">
         <div class="split">
@@ -971,7 +980,6 @@ def render_workbench_html() -> str:
             </div>
           </div>
 
-          <div id="roleAnalyticsPanel" class="hidden"></div>
 
           <div class="card">
             <div class="card-title">
@@ -1239,8 +1247,9 @@ def render_workbench_html() -> str:
     window.switchTab = function(tab) {
       state.activeTab = tab;
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-      ['cases', 'rules', 'aliases', 'admin'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
+      ['cases', 'analytics', 'rules', 'aliases', 'admin'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
       showError('');
+      if (tab === 'analytics') loadAnalytics(state.analyticsRole || 'maker');
       if (tab === 'rules' && state.app?.actor && state.app?.service_available) loadProposals();
     };
 
@@ -1250,6 +1259,7 @@ def render_workbench_html() -> str:
         state.app = await api('/api/state');
         renderHeader();
         await loadCasesOrPreview();
+        if (state.activeTab === 'analytics') await loadAnalytics(state.analyticsRole || 'maker');
         if (state.activeTab === 'rules' && state.app.actor && state.app.service_available) {
           await loadProposals();
         }
@@ -1310,6 +1320,7 @@ def render_workbench_html() -> str:
       $('revertRuleBtn').classList.toggle('hidden', !(isLive && isAdmin && hasRuleset));
       $('proposeCardTitle').textContent = hasRuleset ? 'Propose Ruleset Change' : 'Import Baseline Ruleset (Admin Only)';
 
+      $('analyticsNav').classList.toggle('hidden', !(isLive && actor.role === 'operator'));
       $('issueTokenBtn').closest('.card').classList.toggle('hidden', !(isLive && isAdmin));
       $('verifyBtn').disabled = !isLive;
       $('proposeInboxBtn').disabled = $('submitRuleBtn').disabled = !(isLive && (hasRuleset || isAdmin));
@@ -2244,6 +2255,10 @@ def render_workbench_html() -> str:
       if (item) item.run();
     };
 
+    function caseLink(id) {
+      return '<button type="button" class="btn btn-sm" data-case="' + esc(id) + '">' + esc(id) + '</button>';
+    }
+
     function reportTable(headings, rows, empty) {
       if (!rows.length) return '<p class="muted">' + esc(empty) + '</p>';
       return '<div class="table-wrap"><table><thead><tr>' +
@@ -2251,6 +2266,53 @@ def render_workbench_html() -> str:
         '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(cell => '<td>' + cell + '</td>').join('') +
         '</tr>').join('') + '</tbody></table></div>';
     }
+
+    async function loadAnalytics(role) {
+      state.analyticsRole = role;
+      const isMaker = role === 'maker';
+      const panel = $('analyticsReport');
+      $('makerMetrics').setAttribute('aria-pressed', String(isMaker));
+      $('checkerMetrics').setAttribute('aria-pressed', String(!isMaker));
+      panel.textContent = 'Loading your records…';
+      try {
+        const data = await api('/api/analytics/' + role);
+        if (state.analyticsRole !== role) return;
+        const metrics = isMaker ? [
+          ['Submissions', data.submitted_count, 'submissions'], ['Cases', data.unique_case_count, 'submissions'],
+          ['Intake refusals', data.intake_failure_count, 'refusals']
+        ] : [
+          ['Awaiting your review', data.pending_case_count, 'queue'],
+          ['Exceptions', data.exception_case_count, 'exceptions'], ['Findings', data.finding_count, 'findings']
+        ];
+        const cards = metrics.map(([name, count, target]) =>
+          '<a class="kpi" href="#analytics-' + target + '"><div class="kpi-label">' + name +
+          '</div><div class="kpi-val">' + esc(count) + '</div></a>').join('');
+        const heading = (key, label) => '<h2 id="analytics-' + key + '" tabindex="-1">' + label + '</h2>';
+        const queueRows = rows => rows.map(r => [caseLink(r.request_id), verdictBadge(r.verdict),
+          esc(r.validation_age_hours), esc(r.approvals_remaining)]);
+        const queueHead = ['Request', 'Verdict', 'Age in hours', 'Signatures left'];
+        panel.innerHTML = '<div class="grid-kpi">' + cards + '</div>' + (isMaker ?
+          heading('submissions', 'Your submissions') + reportTable(['Request', 'Submission', 'Review status', 'Submitted'],
+            data.submissions.map(r => [r.status === 'Archived' ? esc(r.request_id) : caseLink(r.request_id), esc(r.submission_id), statusBadge(r.status),
+            esc(new Date(r.submitted_at).toLocaleString())]), 'Your submitted cases will appear here.') +
+          heading('refusals', 'Intake refusals') + reportTable(['Request', 'Reason', 'When'],
+            data.intake_failures.map(r => [esc(r.request_id || 'Unavailable'), esc(r.reason), esc(new Date(r.at).toLocaleString())]),
+            'No intake refusals recorded.') :
+          heading('queue', 'Cases you can review') + reportTable(queueHead, queueRows(data.queue), 'Your review queue is clear.') +
+          heading('exceptions', 'Cases with exceptions') + reportTable(queueHead, queueRows(data.queue.filter(r => r.verdict === 'EXCEPTION')), 'No exceptions in your queue.') +
+          heading('findings', 'Findings by reason') + reportTable(['Reason', 'Findings', 'Cases'],
+            data.findings_by_reason.map(r => [esc(r.reason), esc(r.finding_count), r.request_ids.map(caseLink).join(' ')]), 'No findings recorded.') +
+          heading('fields', 'Affected fields') + reportTable(['Field', 'Findings', 'Cases'],
+            data.findings_by_field.map(r => [esc(r.field), esc(r.finding_count), r.request_ids.map(caseLink).join(' ')]), 'No affected fields.'));
+      } catch (err) { if (state.analyticsRole === role) panel.textContent = err.message; }
+    }
+
+    $('makerMetrics').onclick = () => loadAnalytics('maker');
+    $('checkerMetrics').onclick = () => loadAnalytics('checker');
+    $('analyticsReport').onclick = event => {
+      const button = event.target.closest('[data-case]');
+      if (button) { switchTab('cases'); openCase(button.dataset.case); }
+    };
 
     // Event bindings
     document.querySelectorAll('.nav-btn').forEach(btn => {

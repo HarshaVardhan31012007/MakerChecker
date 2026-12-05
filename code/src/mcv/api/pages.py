@@ -271,6 +271,24 @@ def list_cases(request: Request):
         _raise_mapped(error)
 
 
+@router.get("/api/analytics/maker")
+def maker_analytics(request: Request):
+    actor = require_actor(request)
+    try:
+        return require_service(request).maker_analytics(actor)
+    except Exception as error:
+        _raise_mapped(error)
+
+
+@router.get("/api/analytics/checker")
+def checker_analytics(request: Request):
+    actor = require_actor(request)
+    try:
+        return require_service(request).checker_analytics(actor)
+    except Exception as error:
+        _raise_mapped(error)
+
+
 @router.post("/api/cases/run-all")
 def run_all_cases(request: Request):
     actor = require_actor(request)

@@ -213,6 +213,7 @@ def test_combined_workbench_bootstrap_and_live_actions(live_environment, monkeyp
         assert root.status_code == 200 and "Maker–Checker" in root.text
         assert client.get("/health").json() == {"status": "baseline_pending", "ready": False}
         assert client.get("/api/cases").status_code == 401
+        assert client.get("/api/analytics/maker").status_code == 401
 
         login("admin1")
         baseline_id = post("/api/proposals/baseline", {"use_inbox": True})["proposal_id"]
@@ -229,11 +230,14 @@ def test_combined_workbench_bootstrap_and_live_actions(live_environment, monkeyp
         expected = run()
         assert expected == {"REQ-1001": "PASS", **{f"REQ-{i}": "EXCEPTION" for i in range(1002, 1006)}}
         case = post("/api/cases/REQ-1001/submit", {"submission_id": "http-smoke-1001"})
+        assert client.get("/api/analytics/maker").json()["submitted_count"] == 1
+        assert not client.get("/api/analytics/checker").json()["queue"]
         own_case = client.get("/api/cases/REQ-1001").json()
         assert not own_case["can_decide"] and "expected" not in own_case["result"]["fields"][0]
         decision = {"run_id": case["run_id"], "result_hash": case["result_hash"], "choice": "Approve", "note": "Checked the approved request"}
         assert client.post("/api/cases/REQ-1001/decide", json=decision).status_code == 403
         login("checker1")
+        assert client.get("/api/analytics/checker").json()["queue"][0]["request_id"] == "REQ-1001"
         opened = client.get("/api/cases/REQ-1001").json()
         assert opened["can_decide"] and opened["result"]["fields"][0]["expected"]["source"]
         assert post("/api/cases/REQ-1001/decide", decision)["status"] == "Approved"
