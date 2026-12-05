@@ -1629,7 +1629,7 @@ def render_workbench_html() -> str:
         try {
           await api(`/api/cases/${encodeURIComponent(requestId)}/submit`, {
             method: 'POST',
-            body: JSON.stringify({ submission_id: `sub-${requestId.toLowerCase()}-${Date.now().toString().slice(-5)}` })
+            body: JSON.stringify({ submission_id: `sub-${requestId.toLowerCase()}-${crypto.randomUUID()}` })
           });
           toast(`Submitted ${requestId}`, 'ok');
           await refreshAll();
@@ -1896,8 +1896,8 @@ def render_workbench_html() -> str:
             <div class="card-title">Maker Submission</div>
             <p class="muted" style="margin-top:0;">Records your staff ID as the case submitter for separation-of-duty enforcement.</p>
             <div style="display:flex;gap:8px;">
-              <input id="submissionIdInput" class="input mono" value="sub-${esc(c.request_id.toLowerCase())}-${Date.now().toString().slice(-4)}" />
-              <button class="btn btn-primary" onclick="submitCase('${esc(c.request_id)}', this)">Submit Case</button>
+              <input id="submissionIdInput" class="input mono" value="sub-${esc(c.request_id.toLowerCase())}-${crypto.randomUUID()}" />
+              <button class="btn btn-primary" data-arg0="${esc(c.request_id)}" onclick="submitCase(this.dataset.arg0, this)">Submit Case</button>
             </div>
           </div>
           <div class="card">
