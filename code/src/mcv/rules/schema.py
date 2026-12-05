@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from mcv.core.blocks import name_key
 from mcv.core.model import CodeTable, FieldRule, Policies, Ruleset, Step
 from mcv.core.registry import FINDING_CODES
 from mcv.rules.loader import RulesetRefused
@@ -198,9 +199,12 @@ def _fields(value: Any, tables: set[str]) -> tuple[FieldRule, ...]:
         _keys(spec, FIELD_REQUIRED, FIELD_OPTIONAL, where)
         aliases = _text_list(spec["aliases"], f"{where}.aliases")
         for alias in aliases:
-            if alias in seen_aliases:
-                _refuse(f"{where}.aliases: {alias!r} is already an alias of {seen_aliases[alias]}")
-            seen_aliases[alias] = name
+            key = name_key(alias)      # compared the way the engine resolves names
+            if not key:
+                _refuse(f"{where}.aliases: {alias!r} has no visible characters")
+            if key in seen_aliases:
+                _refuse(f"{where}.aliases: {alias!r} is already an alias of {seen_aliases[key]}")
+            seen_aliases[key] = name
         steps = spec["normalise"]
         if not isinstance(steps, list):
             _refuse(f"{where}.normalise must be a list")
