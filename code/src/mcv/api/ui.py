@@ -766,9 +766,29 @@ def render_workbench_html() -> str:
       .grid-kpi { grid-template-columns: repeat(2, 1fr); }
       .cmd-trigger { min-width: auto; }
     }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      z-index: 100;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+    @media print {
+      .sidebar, .topbar, .no-print, .modal-backdrop, .toast-stack { display: none !important; }
+      body { background: #fff !important; color: #000 !important; display: block !important; }
+      .content { padding: 0 !important; max-width: 100% !important; }
+      .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
+  <a href="#mainWorkspace" class="skip-link">Skip to main workspace</a>
   <aside class="sidebar">
     <div class="brand">
       <div class="brand-logo" aria-hidden="true">
@@ -845,7 +865,7 @@ def render_workbench_html() -> str:
       </div>
     </header>
 
-    <main class="content">
+    <main id="mainWorkspace" class="content" role="main">
       <div id="globalBanner"></div>
       <div id="errorBanner" class="banner banner-exc hidden"></div>
 
@@ -951,6 +971,13 @@ def render_workbench_html() -> str:
               <strong>Drop a <code>.yaml</code>, <code>.yml</code>, or <code>.json</code> ruleset file here</strong>, or click to browse
               <input id="ruleFileInput" type="file" accept=".yaml,.yml,.json" class="hidden" />
             </div>
+            <div class="form-group">
+              <label>One-Click Configurability Demo Presets</label>
+              <div class="demo-chips" style="margin-top:4px;">
+                <button type="button" class="demo-chip rule-preset" data-preset="dual_checker">Require 2 Checkers (min_checkers: 2)</button>
+                <button type="button" class="demo-chip rule-preset" data-preset="optional_evidence">Relax Evidence Rule (What-If Demo)</button>
+              </div>
+            </div>
             <div class="form-group" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
               <div style="flex:1;">
                 <label for="ruleFormat">Format</label>
@@ -970,8 +997,6 @@ def render_workbench_html() -> str:
               <button id="revertRuleBtn" class="btn btn-danger hidden" type="button">Revert to Previous Human-Approved</button>
             </div>
           </div>
-
-          <div id="roleAnalyticsPanel" class="hidden"></div>
 
           <div class="card">
             <div class="card-title">
@@ -994,6 +1019,7 @@ def render_workbench_html() -> str:
             </div>
           </div>
         </div>
+        <div id="ruleDraftsCard" class="card"></div>
         <div id="proposalDetailCard" class="card hidden"></div>
       </section>
 
@@ -1240,7 +1266,10 @@ def render_workbench_html() -> str:
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
       ['cases', 'rules', 'aliases', 'admin'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== tab));
       showError('');
-      if (tab === 'rules' && state.app?.actor && state.app?.service_available) loadProposals();
+      if (tab === 'rules') {
+        if (state.app?.actor && state.app?.service_available) loadProposals();
+        loadRuleDrafts();
+      }
     };
 
     async function refreshAll() {
@@ -1249,8 +1278,9 @@ def render_workbench_html() -> str:
         state.app = await api('/api/state');
         renderHeader();
         await loadCasesOrPreview();
-        if (state.activeTab === 'rules' && state.app.actor && state.app.service_available) {
-          await loadProposals();
+        if (state.activeTab === 'rules') {
+          if (state.app.actor && state.app.service_available) await loadProposals();
+          await loadRuleDrafts();
         }
       } catch (e) {
         showError(e.message);
@@ -1830,14 +1860,29 @@ def render_workbench_html() -> str:
           </div>`).join('')
         : '<p class="muted">No Checker decisions recorded on this run yet.</p>';
 
+      const scenarioBar = state.cases.length ? `
+        <div class="demo-chips no-print" style="margin-top:0;margin-bottom:14px;">
+          ${state.cases.map(item => {
+            const vd = item.result?.verdict || '';
+            const dotCol = vd === 'PASS' ? '#10b981' : (vd === 'EXCEPTION' ? '#f43f5e' : '#f59e0b');
+            const activeStyle = item.request_id === c.request_id ? 'border-color:var(--primary);background:var(--info-bg);color:var(--primary);font-weight:700;' : '';
+            return `<button type="button" class="demo-chip mono" style="${activeStyle}" onclick="openCase('${esc(item.request_id)}')">
+              <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${dotCol};margin-right:5px;"></span>${esc(item.request_id)}
+            </button>`;
+          }).join('')}
+        </div>` : '';
+
       $('caseDetailView').innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+        ${scenarioBar}
+        <div class="no-print" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
           <div style="display:flex;gap:8px;align-items:center;">
             <button class="btn btn-sm" onclick="closeCaseDetail()">← Queue (Esc)</button>
             <button class="btn btn-sm" ${hasPrev ? '' : 'disabled'} onclick="stepCase(-1)">‹ Prev</button>
             <button class="btn btn-sm" ${hasNext ? '' : 'disabled'} onclick="stepCase(1)">Next ›</button>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm" onclick="exportCompliancePacket('${esc(c.request_id)}', this)">Export Audit Packet (.json)</button>
+            <button class="btn btn-sm" onclick="window.print()">Print Audit Slip</button>
             ${c.result_hash ? `<button class="btn btn-sm" onclick="copyText('${esc(c.result_hash)}','Result hash copied')">Copy Result Hash</button>` : ''}
             ${canLive && c.run_id ? `<button class="btn btn-sm" onclick="replayRun('${esc(c.run_id)}', this)">Verify Replay</button>` : ''}
           </div>
@@ -1911,6 +1956,7 @@ def render_workbench_html() -> str:
         </div>` : ''}
 
         ${explainCard}
+        <div id="caseAliasCard" class="hidden"></div>
         ${findingsHtml}
 
         <div class="card">
@@ -1941,10 +1987,116 @@ def render_workbench_html() -> str:
         </div>
 
         <div class="card">
-          <div class="card-title">Decision Audit History</div>
+          <div class="card-title">Cryptographic Audit Seals &amp; Decision History</div>
+          <div class="pipeline" style="margin-bottom:12px;">
+            ${c.engine_hash ? `<span class="chip">engine: ${esc(c.engine_hash.slice(0, 12))}…</span>` : ''}
+            ${c.ruleset_hash ? `<span class="chip">ruleset: ${esc(c.ruleset_hash.slice(0, 12))}…</span>` : ''}
+            ${c.input_hash ? `<span class="chip">input: ${esc(c.input_hash.slice(0, 12))}…</span>` : ''}
+            ${c.result_hash ? `<span class="chip">result: ${esc(c.result_hash.slice(0, 12))}…</span>` : ''}
+          </div>
           ${decisionsHtml}
         </div>
       `;
+      if (canLive) loadCaseAliases(c.request_id);
+    }
+
+    window.exportCompliancePacket = async function(requestId, btn) {
+      await withBusy(btn, 'Exporting…', async () => {
+        try {
+          let packet;
+          if (!state.isPreview && state.app?.actor) {
+            packet = await api(`/api/cases/${encodeURIComponent(requestId)}/packet`);
+          } else {
+            const c = state.cases.find(x => x.request_id === requestId) || {};
+            const r = { ...(c.result || {}) };
+            delete r.customer_id;
+            packet = {
+              packet_version: 1,
+              label: 'SIMULATED_PREVIEW',
+              generated_at: new Date().toISOString(),
+              request_id: requestId,
+              customer_id_masked: c.customer_id_masked || '••••',
+              status: c.status,
+              result: r,
+              decisions: []
+            };
+          }
+          const blob = new Blob([JSON.stringify(packet, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `compliance-packet-${requestId}.json`;
+          a.click();
+          URL.revokeObjectURL(a.href);
+          toast(`Downloaded compliance-packet-${requestId}.json`, 'ok');
+        } catch (e) { showError(e.message); }
+      });
+    };
+
+    async function loadCaseAliases(requestId) {
+      const box = $('caseAliasCard');
+      if (!box) return;
+      try {
+        const res = await api(`/api/cases/${encodeURIComponent(requestId)}/aliases`);
+        const list = res.suggestions || [];
+        if (!res.supported || !list.length) { box.classList.add('hidden'); return; }
+        box.className = 'card';
+        box.innerHTML = `
+          <div class="card-title">
+            <span>Case-Scoped ML Alias Assistant (<code>change_log</code>)</span>
+            <span class="badge badge-info">Human-Reviewed Proposal Only</span>
+          </div>
+          ${list.map(s => `
+            <div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span>Unmapped label: <strong class="mono">${esc(s.finding_label)}</strong> → ${s.recommended_field ? `<strong class="mono" style="color:var(--pass-fg);">${esc(s.recommended_field)}</strong>` : '<span class="muted">Abstained</span>'}</span>
+                ${s.recommended_field ? `<button class="btn btn-primary btn-sm" onclick="proposeScopedCaseAlias('${esc(requestId)}','${esc(s.finding_label)}','${esc(s.recommended_field)}','${esc(res.run_id)}','${esc(res.result_hash)}', this)">Propose Scoped Alias →</button>` : statusBadge(s.status)}
+              </div>
+              <div class="muted" style="margin-top:4px;">${esc(s.reason || '')}</div>
+            </div>`).join('')}
+        `;
+      } catch (_) {
+        box.classList.add('hidden');
+      }
+    }
+
+    window.proposeScopedCaseAlias = async function(requestId, label, field, runId, resultHash, btn) {
+      showError('');
+      await withBusy(btn, 'Proposing…', async () => {
+        try {
+          const res = await api(`/api/cases/${encodeURIComponent(requestId)}/aliases/propose`, {
+            method: 'POST',
+            body: JSON.stringify({ label, field, run_id: runId, result_hash: resultHash })
+          });
+          toast(`Scoped alias proposal created (${res.proposal_id.slice(0, 10)})`, 'ok');
+          switchTab('rules');
+        } catch (e) { showError(e.message); }
+      });
+    };
+
+    async function loadRuleDrafts() {
+      const card = $('ruleDraftsCard');
+      if (!card) return;
+      try {
+        const res = await api('/api/rules/drafts');
+        const drafts = res.drafts || [];
+        card.innerHTML = `
+          <div class="card-title">
+            <span>Pattern-Detected Rule Proposal Drafts (${drafts.length})</span>
+            <span class="badge badge-pass">Safety Guard: EVIDENCE_MISSING Excluded</span>
+          </div>
+          <p class="muted" style="margin-top:0;">Offline pattern analyzer scans recurring width/code discrepancies for human review without ever proposing to weaken missing-evidence controls.</p>
+          ${drafts.length ? `<div class="table-wrap"><table><thead><tr><th>Kind</th><th>Target Field</th><th>Affected Cases</th><th>Rationale</th></tr></thead><tbody>
+            ${drafts.map(d => `<tr>
+              <td><span class="badge badge-info">${esc(d.kind)}</span></td>
+              <td class="mono"><strong>${esc(d.target)}</strong></td>
+              <td class="mono">${esc((d.case_ids || []).join(', '))}</td>
+              <td>${esc(d.rationale)}</td>
+            </tr>`).join('')}
+          </tbody></table></div>` : '<div class="muted">No automatic loosening patterns detected in current run.</div>'}
+        `;
+      } catch (_) {
+        card.classList.add('hidden');
+      }
     }
 
     window.updateNoteHint = function(isException) {
@@ -2348,6 +2500,28 @@ def render_workbench_html() -> str:
       updateRuleStats();
       toast(`Loaded ${file.name}`, 'ok');
     }
+
+    document.querySelectorAll('.rule-preset').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        showError('');
+        try {
+          const res = await api('/api/rules/inbox');
+          let text = res.text || '';
+          if (btn.dataset.preset === 'dual_checker') {
+            text = text.includes('min_checkers:')
+              ? text.replace(/min_checkers:\\s*\\d+/, 'min_checkers: 2')
+              : text + '\\nmin_checkers: 2\\n';
+            toast('Applied preset: min_checkers: 2 — click Submit Proposal to preview in Rule Replay', 'ok');
+          } else if (btn.dataset.preset === 'optional_evidence') {
+            text = text.replace(/evidence_required:\\s*true/i, 'evidence_required: false');
+            toast('Applied preset: relaxed evidence_required — click Submit Proposal to see Rule Replay impact', 'ok');
+          }
+          $('ruleText').value = text;
+          $('ruleFormat').value = 'yaml';
+          updateRuleStats();
+        } catch (err) { showError(err.message); }
+      });
+    });
 
     $('editInboxBtn').addEventListener('click', async (e) => {
       showError('');
