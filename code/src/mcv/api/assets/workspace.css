@@ -336,3 +336,23 @@ nav a[aria-current]{box-shadow:none}
 @media print{body{background:white}.panel{border-top-color:#000}}
 td.mono,td>div{white-space:nowrap}
 .env-list~table td,.env-list~div table td{font-family:var(--mono);font-size:.8rem}
+
+/* Sidebar colors are local because the content area uses a light surface. */
+@media screen {
+  .layout > aside {
+    --ink: #ffffff;
+    --ink-soft: #e6f2ed;
+    --muted: #c3dad3;
+    --faint: #bccfc9;
+    --teal: #96dfc4;
+    --amber: #ffc887;
+    --rule: #75958c;
+    background: #163c3a;
+    color: var(--ink);
+  }
+  .layout > aside nav a:hover,
+  .layout > aside .account button:hover { background: #29534f; color: white; }
+  .layout > aside nav a[aria-current] { background: #d7e7dc; color: #173e2e; }
+  .layout > aside nav a svg { color: currentColor; }
+  .layout > aside :focus-visible { outline: 3px solid #ffc887; outline-offset: 2px; }
+}
